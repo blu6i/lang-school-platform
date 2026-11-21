@@ -1,0 +1,17 @@
+{
+  "name": "lang-school-frontend",
+  "private": true,
+  "workspaces": [
+    "crm",
+    "client",
+    "shared"
+  ],
+  "scripts": {
+    "dev:crm": "npm --workspace=@lang-school/crm run dev",
+    "dev:client": "npm --workspace=@lang-school/client run dev",
+    "build": "npm --workspaces --if-present run build",
+    "build:crm": "npm --workspace=@lang-school/crm run build",
+    "build:client": "npm --workspace=@lang-school/client run build",
+    "lint": "npm --workspaces --if-present run lint"
+  }
+}

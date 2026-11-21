@@ -1,0 +1,62 @@
+"""Модели справочников: языки, уровни (A1–C2), кабинеты, форматы обучения."""
+from django.db import models
+
+from src.core.models import TimestampedModel
+
+
+class Language(TimestampedModel):
+    """Изучаемый язык."""
+
+    code = models.CharField(max_length=16, unique=True)
+    name = models.CharField(max_length=100)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Level(TimestampedModel):
+    """Уровень владения языком (A1–C2)."""
+
+    code = models.CharField(max_length=8, unique=True)
+    name = models.CharField(max_length=100)
+    order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("order", "code")
+
+    def __str__(self) -> str:
+        return f"{self.code} — {self.name}"
+
+
+class Classroom(TimestampedModel):
+    """Учебный кабинет или виртуальная аудитория."""
+
+    name = models.CharField(max_length=100, unique=True)
+    capacity = models.PositiveSmallIntegerField(default=12)
+    is_online = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class StudyFormat(TimestampedModel):
+    """Формат обучения (очный, онлайн, гибрид и т.д.)."""
+
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=100)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self) -> str:
+        return self.name

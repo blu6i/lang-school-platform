@@ -1,0 +1,29 @@
+export interface Language {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
+}
+
+export interface Level {
+  id: number;
+  code: string;
+  name: string;
+  order: number;
+  is_active: boolean;
+}
+
+export interface Classroom {
+  id: number;
+  name: string;
+  capacity: number;
+  is_online: boolean;
+  is_active: boolean;
+}
+
+export interface StudyFormat {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
+}

@@ -1,0 +1,27 @@
+FROM python:3.14-slim AS base
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
+WORKDIR /app
+
+# Install dependencies first for better layer caching
+COPY backend/pyproject.toml backend/uv.lock* backend/.python-version ./
+RUN uv sync --frozen --no-install-project --no-dev
+
+# Copy application code
+COPY backend/ ./
+RUN uv sync --frozen --no-dev
+
+# Copy container runtime configs
+COPY docker/python/gunicorn.conf.py /app/gunicorn.conf.py
+COPY docker/python/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+
+EXPOSE 8000
+
+ENTRYPOINT ["/app/entrypoint.sh"]
