@@ -1,4 +1,5 @@
-export { API_BASE_URL, apiClient } from "./shared/api/axios";
+export { API_BASE_URL, apiClient, tokenStorage, type StoredTokens } from "./shared/api/axios";
+export { figmaIcons } from "./shared/assets/icons";
 export {
   useClassrooms,
   useDictionaries,
@@ -41,8 +42,9 @@ export * from "./entities/user/api";
 export * from "./entities/user/types";
 
 export { ApplicationSubmitForm } from "./features/application-submit/ApplicationSubmitForm";
+export { AuthFlow, type AuthFlowProps } from "./features/auth/AuthFlow";
 export { LoginForm, type LoginFormProps } from "./features/auth/LoginForm";
-export { useAuth, type LoginCredentials } from "./features/auth/useAuth";
+export { useAuth, type LoginCredentials, type RestoreAccountPayload } from "./features/auth/useAuth";
 export {
   CertificateDownloadButton,
   type CertificateDownloadButtonProps,

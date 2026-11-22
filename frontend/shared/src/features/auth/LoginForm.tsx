@@ -7,7 +7,7 @@ import { Input } from "../../shared/ui/input";
 import { useAuth } from "./useAuth";
 
 const loginSchema = z.object({
-  username: z.string().min(1, "Введите логин"),
+  email: z.string().email("Введите корректный email"),
   password: z.string().min(1, "Введите пароль"),
 });
 
@@ -35,10 +35,10 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       <div>
-        <label className="mb-1 block text-sm font-medium">Логин</label>
-        <Input {...register("username")} placeholder="username" />
-        {errors.username && (
-          <p className="mt-1 text-xs text-red-600">{errors.username.message}</p>
+        <label className="mb-1 block text-sm font-medium">Почта</label>
+        <Input {...register("email")} placeholder="ivanov@speakflow.ru" />
+        {errors.email && (
+          <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
         )}
       </div>
 

@@ -16,18 +16,28 @@ help:
 	@echo "  backend-migrate         Применить миграции Django в контейнере"
 	@echo "  backend-makemigrations  Создать новые миграции Django в контейнере"
 	@echo "  backend-cleanup         Удалить истёкшие токены из denylist в контейнере"
+	@echo "  test                    Запустить все тесты в контейнере (алиас backend-test)"
 	@echo "  backend-test            Запустить тесты backend через pytest в контейнере"
+	@echo "  backend-test-nomig      Запустить тесты backend без миграций (--no-migrations)"
 	@echo "  backend-lint            Запустить линтер ruff для backend в контейнере"
 	@echo "  backend-shell           Открыть интерактивную оболочку в контейнере backend"
+	@echo "  frontend-build          Собрать Docker-образы frontend (crm и client)"
+	@echo "  frontend-up             Пересобрать и запустить контейнеры crm и client"
+	@echo "  frontend-logs           Выводить журналы контейнеров crm и client"
+	@echo "  crm-dev                 Запустить Vite dev-сервер CRM в Docker (порт 5173)"
+	@echo "  client-dev              Запустить Vite dev-сервер Client в Docker (порт 5174)"
 	@echo "  clean                   Остановить контейнеры и удалить тома"
 	@echo "  check_comment           Проверка на наличие валидных комментариев в Python коде"
 
+.env:
+	@test -f .env || cp .env.example .env
+
 .PHONY: up
-up:
+up: .env
 	$(COMPOSE) up -d
 
 .PHONY: dev
-dev:
+dev: .env
 	$(COMPOSE) up -d --build
 	$(COMPOSE) exec backend uv sync
 	$(COMPOSE) exec backend uv run python manage.py migrate
@@ -37,7 +47,7 @@ down:
 	$(COMPOSE) down
 
 .PHONY: build
-build:
+build: .env
 	$(COMPOSE) build
 
 .PHONY: restart
@@ -68,9 +78,16 @@ backend-makemigrations:
 backend-cleanup:
 	$(COMPOSE) exec backend uv run python manage.py cleanup_expired
 
+.PHONY: test
+test: backend-test
+
 .PHONY: backend-test
 backend-test:
-	$(COMPOSE) exec backend uv run pytest
+	$(COMPOSE) exec backend uv run pytest -v
+
+.PHONY: backend-test-nomig
+backend-test-nomig:
+	$(COMPOSE) exec backend uv run pytest -v --no-migrations
 
 .PHONY: backend-lint
 backend-lint:
@@ -79,6 +96,27 @@ backend-lint:
 .PHONY: backend-shell
 backend-shell:
 	$(COMPOSE) exec backend sh
+
+.PHONY: frontend-build
+frontend-build: .env
+	$(COMPOSE) build crm client
+
+.PHONY: frontend-up
+frontend-up: .env
+	$(COMPOSE) up -d --build crm client
+	$(COMPOSE) restart nginx
+
+.PHONY: frontend-logs
+frontend-logs:
+	$(COMPOSE) logs -f crm client
+
+.PHONY: crm-dev
+crm-dev:
+	docker run --rm -it -v "$(CURDIR)/frontend:/app" -w /app -p 5173:5173 node:22-alpine sh -c "npm install && npm run dev:crm -- --host 0.0.0.0"
+
+.PHONY: client-dev
+client-dev:
+	docker run --rm -it -v "$(CURDIR)/frontend:/app" -w /app -p 5174:5174 node:22-alpine sh -c "npm install && npm run dev:client -- --host 0.0.0.0"
 
 .PHONY: clean
 clean:
