@@ -103,6 +103,11 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     """Объединённая модель физического лица и учётной записи (persons + user_accounts)."""
 
+    password = models.CharField(
+        "password",
+        max_length=128,
+        db_column="hash_password",
+    )
     username = models.CharField(
         max_length=64,
         unique=True,
