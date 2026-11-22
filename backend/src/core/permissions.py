@@ -5,7 +5,15 @@ from rest_framework.views import APIView
 
 
 def _get_employee_role(request: Request) -> str | None:
-    """Возвращает роль сотрудника, если у пользователя есть профиль сотрудника."""
+    """
+    Возвращает роль сотрудника, если у пользователя есть профиль сотрудника.
+
+    Args:
+        request (Request): Входящий HTTP-запрос DRF.
+
+    Returns:
+        str | None: Код роли сотрудника или None.
+    """
     user = request.user
     if not user or not user.is_authenticated:
         return None
@@ -17,6 +25,16 @@ class IsStudent(BasePermission):
     """Разрешает доступ аутентифицированным ученикам (ClientProfile)."""
 
     def has_permission(self, request: Request, view: APIView) -> bool:
+        """
+        Проверяет наличие профиля клиента у аутентифицированного пользователя.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+            view (APIView): Целевой класс представления DRF.
+
+        Returns:
+            bool: True, если пользователь является учеником.
+        """
         user = request.user
         return bool(
             user
@@ -29,6 +47,16 @@ class IsTeacher(BasePermission):
     """Разрешает доступ преподавателям."""
 
     def has_permission(self, request: Request, view: APIView) -> bool:
+        """
+        Проверяет, что текущий пользователь имеет роль преподавателя.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+            view (APIView): Целевой класс представления DRF.
+
+        Returns:
+            bool: True, если пользователь является преподавателем.
+        """
         return _get_employee_role(request) == "teacher"
 
 
@@ -36,6 +64,16 @@ class IsManager(BasePermission):
     """Разрешает доступ менеджерам и администраторам."""
 
     def has_permission(self, request: Request, view: APIView) -> bool:
+        """
+        Проверяет права менеджера, администратора или суперпользователя.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+            view (APIView): Целевой класс представления DRF.
+
+        Returns:
+            bool: True, если доступ разрешён.
+        """
         user = request.user
         if not user or not user.is_authenticated:
             return False
@@ -48,6 +86,16 @@ class IsAdmin(BasePermission):
     """Разрешает доступ администраторам платформы."""
 
     def has_permission(self, request: Request, view: APIView) -> bool:
+        """
+        Проверяет права администратора или суперпользователя.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+            view (APIView): Целевой класс представления DRF.
+
+        Returns:
+            bool: True, если пользователь является администратором.
+        """
         user = request.user
         if not user or not user.is_authenticated:
             return False

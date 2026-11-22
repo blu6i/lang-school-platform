@@ -15,6 +15,7 @@ class Language(TimestampedModel):
         ordering = ("name",)
 
     def __str__(self) -> str:
+        """Возвращает строковое представление языка."""
         return self.name
 
 
@@ -30,6 +31,7 @@ class Level(TimestampedModel):
         ordering = ("order", "code")
 
     def __str__(self) -> str:
+        """Возвращает код и название уровня владения языком."""
         return f"{self.code} — {self.name}"
 
 
@@ -45,6 +47,7 @@ class Classroom(TimestampedModel):
         ordering = ("name",)
 
     def __str__(self) -> str:
+        """Возвращает строковое представление языка."""
         return self.name
 
 
@@ -59,4 +62,5 @@ class StudyFormat(TimestampedModel):
         ordering = ("name",)
 
     def __str__(self) -> str:
+        """Возвращает строковое представление языка."""
         return self.name

@@ -13,5 +13,14 @@ class CurrentUserView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request) -> Response:
+        """
+        Возвращает сериализованные данные текущего пользователя.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+
+        Returns:
+            Response: JSON-ответ с профилем пользователя.
+        """
         serializer = UserSerializer(request.user)
         return Response(serializer.data)

@@ -12,7 +12,7 @@ from src.core.views import health_check
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health", health_check, name="health-check"),
-    path("api/auth/", include("dj_rest_auth.urls")),
+    path("api/auth/", include("src.authn.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
     path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),

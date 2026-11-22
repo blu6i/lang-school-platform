@@ -4,28 +4,33 @@ COMPOSE = docker compose
 
 .PHONY: help
 help:
-	@echo "Доступные команды:"
+	@echo "Доступные команды (Docker):"
 	@echo "  up                      Запустить все сервисы в фоновом режиме"
+	@echo "  dev                     Развернуть dev-среду (сборка, запуск, uv sync, migrate)"
 	@echo "  down                    Остановить все сервисы"
 	@echo "  build                   Собрать все Docker-образы"
 	@echo "  restart                 Перезапустить все сервисы"
 	@echo "  logs                    Выводить журналы всех сервисов"
 	@echo "  ps                      Показать запущенные контейнеры"
-	@echo "  backend-sync            Установить или синхронизировать зависимости Python через uv"
-	@echo "  backend-dev             Запустить сервер разработки Django локально"
-	@echo "  backend-migrate         Применить миграции Django"
-	@echo "  backend-makemigrations  Создать новые миграции Django"
-	@echo "  backend-test            Запустить тесты backend через pytest"
-	@echo "  backend-lint            Запустить линтер ruff для backend"
-	@echo "  frontend-install        Установить зависимости npm workspace"
-	@echo "  frontend-build          Собрать все workspace frontend"
-	@echo "  crm-dev                 Запустить сервер разработки Vite для CRM"
-	@echo "  client-dev              Запустить сервер разработки Vite для клиентского портала"
+	@echo "  backend-sync            Синхронизировать зависимости Python через uv в контейнере"
+	@echo "  backend-migrate         Применить миграции Django в контейнере"
+	@echo "  backend-makemigrations  Создать новые миграции Django в контейнере"
+	@echo "  backend-cleanup         Удалить истёкшие токены из denylist в контейнере"
+	@echo "  backend-test            Запустить тесты backend через pytest в контейнере"
+	@echo "  backend-lint            Запустить линтер ruff для backend в контейнере"
+	@echo "  backend-shell           Открыть интерактивную оболочку в контейнере backend"
 	@echo "  clean                   Остановить контейнеры и удалить тома"
+	@echo "  check_comment           Проверка на наличие валидных комментариев в Python коде"
 
 .PHONY: up
 up:
 	$(COMPOSE) up -d
+
+.PHONY: dev
+dev:
+	$(COMPOSE) up -d --build
+	$(COMPOSE) exec backend uv sync
+	$(COMPOSE) exec backend uv run python manage.py migrate
 
 .PHONY: down
 down:
@@ -49,44 +54,36 @@ ps:
 
 .PHONY: backend-sync
 backend-sync:
-	cd backend && uv sync
-
-.PHONY: backend-dev
-backend-dev:
-	cd backend && uv run python manage.py runserver 0.0.0.0:8000
+	$(COMPOSE) exec backend uv sync
 
 .PHONY: backend-migrate
 backend-migrate:
-	cd backend && uv run python manage.py migrate
+	$(COMPOSE) exec backend uv run python manage.py migrate
 
 .PHONY: backend-makemigrations
 backend-makemigrations:
-	cd backend && uv run python manage.py makemigrations
+	$(COMPOSE) exec backend uv run python manage.py makemigrations
+
+.PHONY: backend-cleanup
+backend-cleanup:
+	$(COMPOSE) exec backend uv run python manage.py cleanup_expired
 
 .PHONY: backend-test
 backend-test:
-	cd backend && uv run pytest
+	$(COMPOSE) exec backend uv run pytest
 
 .PHONY: backend-lint
 backend-lint:
-	cd backend && uv run ruff check src tests
+	$(COMPOSE) exec backend uv run ruff check src tests
 
-.PHONY: frontend-install
-frontend-install:
-	cd frontend && npm install
-
-.PHONY: frontend-build
-frontend-build:
-	cd frontend && npm run build
-
-.PHONY: crm-dev
-crm-dev:
-	cd frontend && npm run dev:crm
-
-.PHONY: client-dev
-client-dev:
-	cd frontend && npm run dev:client
+.PHONY: backend-shell
+backend-shell:
+	$(COMPOSE) exec backend sh
 
 .PHONY: clean
 clean:
 	$(COMPOSE) down -v
+
+.PHONY: check_comment
+check_comment:
+	python .agents/skills/project-map-builder/scripts/generate_project_map.py --root "E:\Projects\lang-school-platform\backend" --output-dir "E:\Projects\lang-school-platform\.tmp"

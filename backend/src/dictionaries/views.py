@@ -24,6 +24,7 @@ class BaseDictionaryViewSet(viewsets.ModelViewSet):
         return self.queryset.model.objects.all()
 
     def get_permissions(self) -> list[permissions.BasePermission]:
+        """Возвращает права доступа в зависимости от действия ViewSet."""
         if self.action in ("list", "retrieve"):
             return [permissions.AllowAny()]
         return [IsManager()]
