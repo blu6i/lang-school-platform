@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from django.db import transaction
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from rest_framework.request import Request
 
@@ -327,3 +328,93 @@ def transition_application_status(
         )
 
     return application
+
+
+def update_application_details(
+    *,
+    application: GroupApplication,
+    validated_data: dict,
+    changed_employee: EmployeeProfile | None = None,
+) -> GroupApplication:
+    """
+    Обновляет поля заявки (группу, язык, уровень, комментарий) и пишет запись аудита.
+
+    Args:
+        application (GroupApplication): Редактируемая заявка.
+        validated_data (dict): Провалидированные изменяемые поля.
+        changed_employee (EmployeeProfile | None): Сотрудник, внесший изменения.
+
+    Returns:
+        GroupApplication: Обновлённая заявка.
+    """
+    field_mapping = {
+        "target_group_id": "target_group",
+        "target_language_id": "target_language",
+        "target_level_id": "target_level",
+        "client_description": "client_description",
+    }
+    changed_fields: list[str] = []
+    with transaction.atomic():
+        for src_key, attr_name in field_mapping.items():
+            if src_key in validated_data:
+                setattr(application, attr_name, validated_data[src_key])
+                changed_fields.append(attr_name)
+
+        if changed_fields:
+            application.save(update_fields=changed_fields)
+            GroupApplicationAudit.objects.create(
+                application=application,
+                previous_status=application.current_status,
+                new_status=application.current_status,
+                description=f"Обновлены поля заявки: {', '.join(changed_fields)}.",
+                changed_employee=changed_employee,
+            )
+
+    return application
+
+
+def get_related_applications(application: GroupApplication) -> QuerySet[GroupApplication]:
+    """
+    Возвращает связанные заявки по совпадению телефона или email заявителя.
+
+    Args:
+        application (GroupApplication): Исходная заявка.
+
+    Returns:
+        QuerySet[GroupApplication]: Связанные заявки (исключая текущую).
+    """
+    phones: set[str] = set()
+    emails: set[str] = set()
+
+    if application.guest_applicant is not None:
+        if application.guest_applicant.phone:
+            phones.add(application.guest_applicant.phone)
+        if application.guest_applicant.email:
+            emails.add(application.guest_applicant.email.lower())
+
+    if application.client_applicant is not None:
+        u = application.client_applicant.user
+        if u.primary_phone:
+            phones.add(u.primary_phone)
+        if u.email:
+            emails.add(u.email.lower())
+
+    if not phones and not emails:
+        return GroupApplication.objects.none()
+
+    contact_filter = Q()
+    for phone in phones:
+        contact_filter |= Q(guest_applicant__phone=phone) | Q(
+            client_applicant__user__primary_phone=phone
+        )
+    for email in emails:
+        contact_filter |= Q(guest_applicant__email__iexact=email) | Q(
+            client_applicant__user__email__iexact=email
+        )
+
+    return (
+        GroupApplication.objects.filter(contact_filter)
+        .exclude(pk=application.pk)
+        .select_related("guest_applicant", "target_guest_child", "target_group")
+        .order_by("-submitted_at")
+    )

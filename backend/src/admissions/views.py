@@ -1,4 +1,6 @@
 """Представления модуля приёма и обработки заявок."""
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -9,12 +11,15 @@ from src.admissions import services
 from src.admissions.models import GroupApplication, SubmissionChannel
 from src.admissions.serializers import (
     ApplicationStatusTransitionSerializer,
+    ApplicationUpdateSerializer,
+    GroupApplicationDetailSerializer,
     GroupApplicationSerializer,
     InternalApplicationCreateSerializer,
     PublicApplicationCreateSerializer,
+    RelatedApplicationBriefSerializer,
 )
 from src.core.permissions import IsManager
-from src.users.services import PersonInput
+from src.users.services import PersonInput, normalize_phone
 
 
 class PublicApplicationCreateView(APIView):
@@ -73,16 +78,16 @@ class PublicApplicationCreateView(APIView):
 
 
 class ApplicationListCreateView(APIView):
-    """Список заявок и подача внутренней заявки из ЛК или CRM."""
+    """Список заявок с фильтрацией по контактам и подача внутренней заявки."""
 
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request) -> Response:
         """
-        Возвращает заявки (менеджерам — все, клиентам — только свои).
+        Возвращает заявки (менеджерам — все, клиентам — только свои) с фильтрацией.
 
         Args:
-            request (Request): Авторизованный HTTP-запрос.
+            request (Request): Авторизованный HTTP-запрос с опциональными `phone`, `email`, `contact`.
 
         Returns:
             Response: Список заявок со статусом 200.
@@ -91,6 +96,8 @@ class ApplicationListCreateView(APIView):
         qs = GroupApplication.objects.select_related(
             "guest_applicant",
             "target_guest_child",
+            "client_applicant__user",
+            "target_group",
         ).prefetch_related("audits")
 
         if request.user.is_superuser or (
@@ -102,6 +109,39 @@ class ApplicationListCreateView(APIView):
             if client_profile is None:
                 return Response([], status=status.HTTP_200_OK)
             items = qs.filter(client_applicant=client_profile)
+
+        params = request.query_params
+        if phone := params.get("phone"):
+            norm_phone = normalize_phone(phone) or phone.strip()
+            items = items.filter(
+                Q(guest_applicant__phone__icontains=norm_phone)
+                | Q(client_applicant__user__primary_phone__icontains=norm_phone)
+            )
+        if email := params.get("email"):
+            clean_email = email.strip()
+            items = items.filter(
+                Q(guest_applicant__email__iexact=clean_email)
+                | Q(client_applicant__user__email__iexact=clean_email)
+            )
+        if contact := params.get("contact"):
+            c = contact.strip()
+            norm_c = normalize_phone(c)
+            contact_q = (
+                Q(guest_applicant__email__icontains=c)
+                | Q(client_applicant__user__email__icontains=c)
+                | Q(guest_applicant__phone__icontains=c)
+                | Q(client_applicant__user__primary_phone__icontains=c)
+            )
+            if norm_c:
+                contact_q |= Q(guest_applicant__phone=norm_c) | Q(
+                    client_applicant__user__primary_phone=norm_c
+                )
+            items = items.filter(contact_q)
+
+        if app_status := params.get("status") or params.get("current_status"):
+            items = items.filter(current_status=app_status)
+        if channel := params.get("submission_channel"):
+            items = items.filter(submission_channel=channel)
 
         return Response(GroupApplicationSerializer(items, many=True).data, status=status.HTTP_200_OK)
 
@@ -152,6 +192,105 @@ class ApplicationListCreateView(APIView):
         return Response(
             GroupApplicationSerializer(application).data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+class ApplicationDetailView(APIView):
+    """Детальная карточка заявки и обновление её полей в CRM."""
+
+    permission_classes = (IsManager,)
+
+    def _get_application(self, pk: int) -> GroupApplication:
+        """
+        Возвращает заявку с предзагруженными связями или 404.
+
+        Args:
+            pk (int): Идентификатор заявки.
+
+        Returns:
+            GroupApplication: Экземпляр заявки.
+        """
+        return get_object_or_404(
+            GroupApplication.objects.select_related(
+                "guest_applicant",
+                "target_guest_child",
+                "client_applicant__user",
+                "target_group",
+            ).prefetch_related("audits"),
+            pk=pk,
+        )
+
+    def get(self, request: Request, pk: int) -> Response:
+        """
+        Возвращает детальную информацию по заявке и связанные заявки.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор заявки.
+
+        Returns:
+            Response: Детальная заявка со статусом 200.
+        """
+        application = self._get_application(pk)
+        return Response(
+            GroupApplicationDetailSerializer(application).data,
+            status=status.HTTP_200_OK,
+        )
+
+    def patch(self, request: Request, pk: int) -> Response:
+        """
+        Частично обновляет поля заявки (группу, уровень, язык, комментарий).
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос с обновляемыми полями.
+            pk (int): Идентификатор заявки.
+
+        Returns:
+            Response: Обновлённая детальная заявка со статусом 200.
+        """
+        application = self._get_application(pk)
+        serializer = ApplicationUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+
+        employee = getattr(request.user, "employee_profile", None)
+        updated = services.update_application_details(
+            application=application,
+            validated_data=serializer.validated_data,
+            changed_employee=employee,
+        )
+        return Response(
+            GroupApplicationDetailSerializer(updated).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class ApplicationRelatedListView(APIView):
+    """Список связанных заявок по контактным данным заявителя."""
+
+    permission_classes = (IsManager,)
+
+    def get(self, request: Request, pk: int) -> Response:
+        """
+        Возвращает связанные заявки для указанной заявки.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор заявки.
+
+        Returns:
+            Response: Список связанных заявок со статусом 200.
+        """
+        application = get_object_or_404(
+            GroupApplication.objects.select_related(
+                "guest_applicant",
+                "client_applicant__user",
+            ),
+            pk=pk,
+        )
+        related = services.get_related_applications(application)
+        return Response(
+            RelatedApplicationBriefSerializer(related, many=True).data,
+            status=status.HTTP_200_OK,
         )
 
 
