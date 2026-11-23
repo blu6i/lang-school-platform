@@ -25,6 +25,7 @@ export interface GroupSelectModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedGroupId?: number | null;
+  ageCategory?: "adult" | "child";
   onSelect: (group: StudyGroupItem) => void;
 }
 
@@ -32,6 +33,7 @@ export function GroupSelectModal({
   open,
   onOpenChange,
   selectedGroupId,
+  ageCategory,
   onSelect,
 }: GroupSelectModalProps) {
   const languages = useLanguages();
@@ -46,8 +48,12 @@ export function GroupSelectModal({
   );
 
   const groupsQuery = useQuery({
-    queryKey: ["education", "groups", search],
-    queryFn: () => getStudyGroups({ search: search.trim() || undefined }),
+    queryKey: ["education", "groups", search, ageCategory],
+    queryFn: () =>
+      getStudyGroups({
+        search: search.trim() || undefined,
+        age_category: ageCategory,
+      }),
     enabled: open,
   });
 

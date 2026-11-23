@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "../lib/utils";
+import { CalendarDatePicker } from "./calendar";
 
 export interface InputHeaderProps {
   label: string;
@@ -123,7 +124,11 @@ const DEFAULT_PLACEHOLDERS: Record<InputFieldType, string> = {
 };
 
 function formatPhoneDigits(raw: string): string {
-  const digits = raw.replace(/\D/g, "").slice(0, 10);
+  let digits = raw.replace(/\D/g, "");
+  if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
+    digits = digits.slice(1);
+  }
+  digits = digits.slice(0, 10);
   if (!digits) return "";
   const p1 = digits.slice(0, 3);
   const p2 = digits.slice(3, 6);
@@ -138,6 +143,10 @@ function formatPhoneDigits(raw: string): string {
 }
 
 function formatDateDigits(raw: string): string {
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+  if (isoMatch) {
+    return `${isoMatch[3]}.${isoMatch[2]}.${isoMatch[1]}`;
+  }
   const digits = raw.replace(/\D/g, "").slice(0, 8);
   if (!digits) return "";
   const d = digits.slice(0, 2);
@@ -147,6 +156,30 @@ function formatDateDigits(raw: string): string {
   if (m) out += `.${m}`;
   if (y) out += `.${y}`;
   return out;
+}
+
+function parseRuDateToDate(ruDate: string): Date | null {
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(ruDate.trim());
+  if (!match) return null;
+  const d = Number(match[1]);
+  const m = Number(match[2]) - 1;
+  const y = Number(match[3]);
+  const dt = new Date(y, m, d);
+  if (
+    dt.getFullYear() !== y ||
+    dt.getMonth() !== m ||
+    dt.getDate() !== d
+  ) {
+    return null;
+  }
+  return dt;
+}
+
+function formatDateToRu(date: Date): string {
+  const d = String(date.getDate()).padStart(2, "0");
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const y = date.getFullYear();
+  return `${d}.${m}.${y}`;
 }
 
 function formatTimeDigits(raw: string): string {
@@ -186,6 +219,32 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const generatedId = React.useId();
     const inputId = id ?? generatedId;
     const [showPassword, setShowPassword] = React.useState(false);
+    const [calendarOpen, setCalendarOpen] = React.useState(false);
+    const wrapperRef = React.useRef<HTMLDivElement>(null);
+    const internalInputRef = React.useRef<HTMLInputElement | null>(null);
+
+    const setMergedRef = React.useCallback(
+      (node: HTMLInputElement | null) => {
+        internalInputRef.current = node;
+        if (typeof ref === "function") {
+          ref(node);
+        } else if (ref) {
+          (ref as React.MutableRefObject<HTMLInputElement | null>).current = node;
+        }
+      },
+      [ref],
+    );
+
+    React.useEffect(() => {
+      if (!calendarOpen) return;
+      const handleOutside = (e: MouseEvent) => {
+        if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+          setCalendarOpen(false);
+        }
+      };
+      document.addEventListener("mousedown", handleOutside);
+      return () => document.removeEventListener("mousedown", handleOutside);
+    }, [calendarOpen]);
 
     const resolvedFieldType: InputFieldType =
       fieldType ??
@@ -198,6 +257,15 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const isError = Boolean(error);
     const isLocked = locked;
     const isReadOnly = readOnly || isLocked;
+
+    const displayValue = React.useMemo(() => {
+      if (value === undefined || value === null) return value;
+      const str = String(value);
+      if (resolvedFieldType === "phone") return formatPhoneDigits(str);
+      if (resolvedFieldType === "date") return formatDateDigits(str);
+      if (resolvedFieldType === "time") return formatTimeDigits(str);
+      return value;
+    }, [value, resolvedFieldType]);
 
     const resolvedLeadingIcon = React.useMemo(() => {
       if (leadingIcon !== undefined) return leadingIcon;
@@ -231,6 +299,18 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       onChange(e);
     };
 
+    const handleCalendarSelect = (selectedDate: Date) => {
+      const formatted = formatDateToRu(selectedDate);
+      if (onChange) {
+        const syntheticEvent = {
+          target: { value: formatted },
+          currentTarget: { value: formatted },
+        } as React.ChangeEvent<HTMLInputElement>;
+        onChange(syntheticEvent);
+      }
+      setCalendarOpen(false);
+    };
+
     const controlBaseClasses = cn(
       "flex h-[40px] w-full items-center gap-[var(--space-xs,8px)] rounded-[var(--radius-md,8px)] px-[var(--space-sm,12px)] text-[14px] leading-[20px] transition-all",
       disabled
@@ -259,18 +339,28 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               ? type
               : "text";
 
+    const parsedDateValue =
+      resolvedFieldType === "date" && typeof displayValue === "string"
+        ? parseRuDateToDate(displayValue)
+        : null;
+
     const controlElement =
       resolvedFieldType === "select" ? (
-        <div className={cn(controlBaseClasses, "relative", className)}>
+        <div className={cn(controlBaseClasses, "relative px-0", className)}>
           {resolvedLeadingIcon && (
-            <span className="inline-flex shrink-0 items-center">{resolvedLeadingIcon}</span>
+            <span className="pointer-events-none inline-flex shrink-0 items-center pl-[var(--space-sm,12px)]">
+              {resolvedLeadingIcon}
+            </span>
           )}
           <select
             id={inputId}
             disabled={disabled || isLocked}
             value={value as string | undefined}
             onChange={onChange as unknown as React.ChangeEventHandler<HTMLSelectElement>}
-            className="w-full appearance-none bg-transparent pr-6 text-[14px] leading-[20px] text-[var(--text-primary,#1a202c)] outline-none disabled:cursor-not-allowed"
+            className={cn(
+              "h-full w-full flex-1 cursor-pointer appearance-none bg-transparent pr-9 text-[14px] leading-[20px] text-[var(--text-primary,#1a202c)] outline-none disabled:cursor-not-allowed",
+              !resolvedLeadingIcon && "pl-[var(--space-sm,12px)]",
+            )}
           >
             {resolvedPlaceholder && (
               <option value="" disabled>
@@ -284,65 +374,94 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             ))}
           </select>
           <ChevronDown
-            className="pointer-events-none size-5 shrink-0 text-[var(--text-secondary,#4a5568)]"
+            className="pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 text-[var(--text-secondary,#4a5568)]"
             aria-hidden="true"
           />
         </div>
       ) : (
-        <div className={cn(controlBaseClasses, className)}>
-          {resolvedLeadingIcon && (
-            <span className="inline-flex shrink-0 items-center">{resolvedLeadingIcon}</span>
-          )}
+        <div ref={wrapperRef} className="relative w-full">
+          <div className={cn(controlBaseClasses, className)}>
+            {resolvedLeadingIcon && (
+              <span className="inline-flex shrink-0 items-center">{resolvedLeadingIcon}</span>
+            )}
 
-          {resolvedFieldType === "phone" && (
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="text-[14px] leading-[20px] text-[var(--text-secondary,#4a5568)]">
-                +7
-              </span>
-              <span className="h-5 w-px bg-[var(--border-input,#d9d5ca)]" aria-hidden="true" />
-            </div>
-          )}
+            {resolvedFieldType === "phone" && (
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="text-[14px] leading-[20px] text-[var(--text-secondary,#4a5568)]">
+                  +7
+                </span>
+                <span className="h-5 w-px bg-[var(--border-input,#d9d5ca)]" aria-hidden="true" />
+              </div>
+            )}
 
-          <input
-            ref={ref}
-            id={inputId}
-            type={htmlInputType}
-            disabled={disabled}
-            readOnly={isReadOnly}
-            value={value}
-            onChange={handleMaskedChange}
-            placeholder={resolvedPlaceholder}
-            className="min-w-0 flex-1 bg-transparent text-[14px] leading-[20px] text-[var(--text-primary,#1a202c)] placeholder:text-[var(--text-muted,#718096)] outline-none disabled:cursor-not-allowed"
-            {...props}
-          />
-
-          {resolvedFieldType === "password" && (
-            <button
-              type="button"
-              tabIndex={-1}
+            <input
+              ref={setMergedRef}
+              id={inputId}
+              type={htmlInputType}
               disabled={disabled}
-              onClick={() => setShowPassword((prev) => !prev)}
-              className="inline-flex shrink-0 items-center text-[var(--text-muted,#718096)] hover:text-[var(--text-primary,#1a202c)] disabled:pointer-events-none"
-              aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
-            >
-              {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
-            </button>
-          )}
-
-          {(resolvedFieldType === "date" || resolvedFieldType === "time") && !trailingIcon && (
-            <ChevronDown
-              className="size-5 shrink-0 text-[var(--text-secondary,#4a5568)]"
-              aria-hidden="true"
+              readOnly={isReadOnly}
+              value={displayValue}
+              onChange={handleMaskedChange}
+              placeholder={resolvedPlaceholder}
+              className="min-w-0 flex-1 bg-transparent text-[14px] leading-[20px] text-[var(--text-primary,#1a202c)] placeholder:text-[var(--text-muted,#718096)] outline-none disabled:cursor-not-allowed"
+              {...props}
             />
-          )}
 
-          {trailingIcon && (
-            <span className="inline-flex shrink-0 items-center">{trailingIcon}</span>
+            {resolvedFieldType === "password" && (
+              <button
+                type="button"
+                tabIndex={-1}
+                disabled={disabled}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="inline-flex shrink-0 items-center text-[var(--text-muted,#718096)] hover:text-[var(--text-primary,#1a202c)] disabled:pointer-events-none cursor-pointer"
+                aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+              >
+                {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+              </button>
+            )}
+
+            {resolvedFieldType === "date" && !trailingIcon && (
+              <button
+                type="button"
+                tabIndex={-1}
+                disabled={disabled || isReadOnly}
+                onClick={() => setCalendarOpen((prev) => !prev)}
+                className="inline-flex shrink-0 items-center text-[var(--text-secondary,#4a5568)] hover:text-[var(--text-primary,#1a202c)] disabled:pointer-events-none cursor-pointer"
+                aria-label="Открыть календарь"
+              >
+                <ChevronDown
+                  className={cn(
+                    "size-5 transition-transform",
+                    calendarOpen && "rotate-180",
+                  )}
+                />
+              </button>
+            )}
+
+            {resolvedFieldType === "time" && !trailingIcon && (
+              <ChevronDown
+                className="size-5 shrink-0 text-[var(--text-secondary,#4a5568)]"
+                aria-hidden="true"
+              />
+            )}
+
+            {trailingIcon && (
+              <span className="inline-flex shrink-0 items-center">{trailingIcon}</span>
+            )}
+          </div>
+
+          {resolvedFieldType === "date" && calendarOpen && !disabled && !isReadOnly && (
+            <div className="absolute left-0 top-full z-50 mt-2">
+              <CalendarDatePicker
+                value={parsedDateValue}
+                onChange={handleCalendarSelect}
+                onClose={() => setCalendarOpen(false)}
+              />
+            </div>
           )}
         </div>
       );
 
-    // If used as a standalone input without header/supporting text, return control directly
     if (!label && !supportingText && !error) {
       return controlElement;
     }

@@ -1,3 +1,5 @@
+import type { ClientDetail } from "../user/types";
+
 export type ApplicationStatus =
   | "new"
   | "in_progress"
@@ -92,7 +94,28 @@ export interface RelatedApplicationBrief {
 export interface GroupApplicationDetail extends GroupApplication {
   target_group_name: string | null;
   has_existing_client: boolean;
+  matched_client_id: number | null;
+  matched_client: ClientDetail | null;
   related_applications: RelatedApplicationBrief[];
+}
+
+export interface ApplicationCreateClientPayload {
+  is_child?: boolean;
+  first_name: string;
+  last_name: string;
+  middle_name?: string;
+  birth_date?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
+export interface ApplicationEnrollPayload {
+  group_id?: number | null;
+  client_id?: number | null;
+}
+
+export interface ApplicationNotePayload {
+  description: string;
 }
 
 export interface PublicApplicationCreatePayload {

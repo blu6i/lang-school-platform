@@ -1,7 +1,11 @@
 import { apiClient } from "../../shared/api/axios";
+import type { ClientProfile } from "../user/types";
 import type {
   Application,
+  ApplicationCreateClientPayload,
   ApplicationCreatePayload,
+  ApplicationEnrollPayload,
+  ApplicationNotePayload,
   ApplicationStatusTransitionPayload,
   ApplicationUpdatePayload,
   GroupApplication,
@@ -84,6 +88,49 @@ export async function transitionApplicationStatus(
 ): Promise<GroupApplicationDetail> {
   const { data } = await apiClient.post<GroupApplicationDetail>(
     `/admissions/applications/${id}/status/`,
+    payload,
+  );
+  return data;
+}
+
+export async function createClientFromApplication(
+  id: number,
+  payload: ApplicationCreateClientPayload,
+): Promise<{ application: GroupApplicationDetail; client: ClientProfile }> {
+  const { data } = await apiClient.post<{
+    application: GroupApplicationDetail;
+    client: ClientProfile;
+  }>(`/admissions/applications/${id}/create-client/`, payload);
+  return data;
+}
+
+export async function enrollApplication(
+  id: number,
+  payload: ApplicationEnrollPayload,
+): Promise<GroupApplicationDetail> {
+  const { data } = await apiClient.post<GroupApplicationDetail>(
+    `/admissions/applications/${id}/enroll/`,
+    payload,
+  );
+  return data;
+}
+
+export async function duplicateApplication(
+  id: number,
+): Promise<GroupApplicationDetail> {
+  const { data } = await apiClient.post<GroupApplicationDetail>(
+    `/admissions/applications/${id}/duplicate/`,
+    {},
+  );
+  return data;
+}
+
+export async function addApplicationNote(
+  id: number,
+  payload: ApplicationNotePayload,
+): Promise<GroupApplicationDetail> {
+  const { data } = await apiClient.post<GroupApplicationDetail>(
+    `/admissions/applications/${id}/notes/`,
     payload,
   );
   return data;

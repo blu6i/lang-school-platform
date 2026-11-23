@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
-import { AuthFlow, useAuth } from "@lang-school/shared";
+import { AuthFlow, ToastProvider, useAuth } from "@lang-school/shared";
 
 import { CrmLayout } from "./components/CrmLayout";
 import { ApplicationDetailPage } from "./pages/crm/ApplicationDetailPage";
@@ -52,9 +52,11 @@ function CrmAppShell() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter basename="/crm">
-        <CrmAppShell />
-      </BrowserRouter>
+      <ToastProvider>
+        <BrowserRouter basename="/crm">
+          <CrmAppShell />
+        </BrowserRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

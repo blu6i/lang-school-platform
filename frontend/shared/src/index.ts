@@ -134,6 +134,12 @@ export {
   type TooltipPlacement,
   type TooltipProps,
 } from "./shared/ui/tooltip";
+export {
+  ToastProvider,
+  useToast,
+  type ToastItem,
+  type ToastVariant,
+} from "./shared/ui/toast";
 
 export * from "./entities/application/api";
 export * from "./entities/application/types";

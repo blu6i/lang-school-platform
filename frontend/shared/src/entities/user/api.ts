@@ -1,9 +1,11 @@
 import { apiClient } from "../../shared/api/axios";
 import type {
+  AddChildToParentPayload,
   ClientDetail,
   ClientGroupMembership,
   ClientListItem,
   ClientListParams,
+  ClientProfile,
   ClientUpdatePayload,
   ConfirmPdnPayload,
   CreateClientPayload,
@@ -77,6 +79,17 @@ export async function getClientGroups(
 ): Promise<ClientGroupMembership[]> {
   const { data } = await apiClient.get<ClientGroupMembership[]>(
     `/users/clients/${id}/groups/`,
+  );
+  return data;
+}
+
+export async function createClientChild(
+  parentId: number,
+  payload: AddChildToParentPayload,
+): Promise<ClientProfile> {
+  const { data } = await apiClient.post<ClientProfile>(
+    `/users/clients/${parentId}/children/`,
+    payload,
   );
   return data;
 }

@@ -148,3 +148,12 @@ export interface ConfirmPdnPayload {
   document_version?: string;
   sign_identifier?: string;
 }
+
+export interface AddChildToParentPayload {
+  first_name: string;
+  last_name: string;
+  middle_name?: string;
+  birth_date: string;
+  relation_type_id: number;
+  application_id?: number;
+}
