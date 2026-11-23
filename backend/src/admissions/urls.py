@@ -10,9 +10,6 @@ from src.admissions.views import (
     ApplicationNoteCreateView,
     ApplicationRelatedListView,
     ApplicationStatusTransitionView,
-    NotificationListView,
-    NotificationMarkReadView,
-    NotificationReadAllView,
     PublicApplicationCreateView,
 )
 
@@ -48,11 +45,6 @@ urlpatterns = [
         name="application-note-create",
     ),
     path(
-        "applications/<int:pk>/mark-viewed/",
-        NotificationMarkReadView.as_view(),
-        name="application-mark-viewed",
-    ),
-    path(
         "applications/<int:pk>/create-client/",
         ApplicationCreateClientView.as_view(),
         name="application-create-client",
@@ -66,20 +58,5 @@ urlpatterns = [
         "applications/<int:pk>/duplicate/",
         ApplicationDuplicateView.as_view(),
         name="application-duplicate",
-    ),
-    path(
-        "notifications/",
-        NotificationListView.as_view(),
-        name="notifications-list",
-    ),
-    path(
-        "notifications/read-all/",
-        NotificationReadAllView.as_view(),
-        name="notifications-read-all",
-    ),
-    path(
-        "notifications/<int:pk>/read/",
-        NotificationMarkReadView.as_view(),
-        name="notification-mark-read",
     ),
 ]

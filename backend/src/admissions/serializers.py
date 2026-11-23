@@ -295,50 +295,6 @@ class ApplicationNoteSerializer(serializers.Serializer):
     description = serializers.CharField(min_length=1)
 
 
-class ApplicationNotificationSerializer(serializers.Serializer):
-    """Сериализатор элемента уведомлений о новых заявках для сотрудника CRM."""
-
-    id = serializers.IntegerField(source="pk")
-    application_id = serializers.IntegerField(source="pk")
-    applicant_name = serializers.SerializerMethodField()
-    phone = serializers.SerializerMethodField()
-    submitted_at = serializers.DateTimeField()
-    is_read = serializers.BooleanField()
-
-    def get_applicant_name(self, obj: GroupApplication) -> str:
-        """
-        Возвращает отображаемое имя заявителя (гостя или клиента).
-
-        Args:
-            obj (GroupApplication): Экземпляр заявки.
-
-        Returns:
-            str: Имя/ФИО заявителя.
-        """
-        if obj.guest_applicant is not None:
-            return f"{obj.guest_applicant.last_name} {obj.guest_applicant.first_name}".strip()
-        if obj.client_applicant is not None:
-            u = obj.client_applicant.user
-            return f"{u.last_name} {u.first_name}".strip() or str(u)
-        return f"Заявка #{obj.pk}"
-
-    def get_phone(self, obj: GroupApplication) -> str:
-        """
-        Возвращает телефон заявителя.
-
-        Args:
-            obj (GroupApplication): Экземпляр заявки.
-
-        Returns:
-            str: Номер телефона или пустая строка.
-        """
-        if obj.guest_applicant is not None:
-            return obj.guest_applicant.phone
-        if obj.client_applicant is not None:
-            return obj.client_applicant.user.primary_phone or ""
-        return ""
-
-
 class RelatedApplicationBriefSerializer(serializers.ModelSerializer):
     """Краткий сериализатор связанной заявки."""
 

@@ -4,14 +4,13 @@ from dataclasses import dataclass
 from datetime import date
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from rest_framework.request import Request
 
 from src.admissions.models import (
     ApplicationConsentAudit,
     ApplicationStatus,
-    ApplicationView,
     GroupApplication,
     GroupApplicationAudit,
     GuestApplicant,
@@ -609,81 +608,3 @@ def get_related_applications(application: GroupApplication) -> QuerySet[GroupApp
         .select_related("guest_applicant", "target_guest_child", "target_group")
         .order_by("-submitted_at")
     )
-
-
-def get_notifications_for_user(
-    user: object,
-    *,
-    limit: int = 20,
-) -> tuple[int, QuerySet[GroupApplication]]:
-    """
-    Возвращает количество непросмотренных новых заявок и список уведомлений для сотрудника.
-
-    Args:
-        user (object): Текущий аутентифицированный сотрудник (`User`).
-        limit (int): Максимальное количество возвращаемых уведомлений.
-
-    Returns:
-        tuple[int, QuerySet[GroupApplication]]: `(unread_count, queryset)`.
-    """
-    base_qs = GroupApplication.objects.filter(current_status=ApplicationStatus.NEW)
-    unread_count = base_qs.exclude(views__user=user).count()
-
-    items_qs = (
-        base_qs.select_related("guest_applicant", "client_applicant__user")
-        .annotate(
-            is_read=Exists(
-                ApplicationView.objects.filter(
-                    user=user,
-                    application_id=OuterRef("pk"),
-                )
-            )
-        )
-        .order_by("is_read", "-submitted_at")[:limit]
-    )
-    return unread_count, items_qs
-
-
-def mark_application_viewed(*, user: object, application_id: int) -> None:
-    """
-    Идемпотентно помечает заявку как просмотренную текущим сотрудником.
-
-    Args:
-        user (object): Текущий аутентифицированный сотрудник (`User`).
-        application_id (int): Идентификатор заявки.
-
-    Raises:
-        ApplicationServiceError: Если заявка не найдена.
-    """
-    if not GroupApplication.objects.filter(pk=application_id).exists():
-        raise ApplicationServiceError("Заявка не найдена.")
-
-    ApplicationView.objects.bulk_create(
-        [ApplicationView(user=user, application_id=application_id)],
-        ignore_conflicts=True,
-    )
-
-
-def mark_all_notifications_read(*, user: object) -> int:
-    """
-    Помечает все текущие непросмотренные новые заявки как прочитанные для сотрудника.
-
-    Args:
-        user (object): Текущий аутентифицированный сотрудник (`User`).
-
-    Returns:
-        int: Количество заявок, отмеченных как прочитанные.
-    """
-    with transaction.atomic():
-        unread_ids = list(
-            GroupApplication.objects.filter(current_status=ApplicationStatus.NEW)
-            .exclude(views__user=user)
-            .values_list("pk", flat=True)
-        )
-        if not unread_ids:
-            return 0
-        ApplicationView.objects.bulk_create(
-            [ApplicationView(user=user, application_id=app_id) for app_id in unread_ids],
-            ignore_conflicts=True,
-        )
-        return len(unread_ids)

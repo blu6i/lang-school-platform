@@ -13,7 +13,6 @@ from src.admissions.serializers import (
     ApplicationCreateClientSerializer,
     ApplicationEnrollSerializer,
     ApplicationNoteSerializer,
-    ApplicationNotificationSerializer,
     ApplicationStatusTransitionSerializer,
     ApplicationUpdateSerializer,
     GroupApplicationAuditSerializer,
@@ -502,75 +501,4 @@ class ApplicationNoteCreateView(APIView):
         return Response(
             GroupApplicationAuditSerializer(audit).data,
             status=status.HTTP_201_CREATED,
-        )
-
-
-class NotificationListView(APIView):
-    """Список уведомлений о новых заявках и точное число непрочитанных для сотрудника."""
-
-    permission_classes = (IsManager,)
-
-    def get(self, request: Request) -> Response:
-        """
-        Возвращает `unread_count` и список `results` новых заявок для текущего сотрудника.
-
-        Args:
-            request (Request): Авторизованный HTTP-запрос сотрудника CRM.
-
-        Returns:
-            Response: JSON с полями `unread_count` и `results`.
-        """
-        unread_count, items = services.get_notifications_for_user(request.user)
-        return Response(
-            {
-                "unread_count": unread_count,
-                "results": ApplicationNotificationSerializer(items, many=True).data,
-            },
-            status=status.HTTP_200_OK,
-        )
-
-
-class NotificationMarkReadView(APIView):
-    """Помечает заявку как просмотренную текущим сотрудником."""
-
-    permission_classes = (IsManager,)
-
-    def post(self, request: Request, pk: int) -> Response:
-        """
-        Фиксирует просмотр заявки `pk` текущим сотрудником.
-
-        Args:
-            request (Request): Авторизованный HTTP-запрос сотрудника CRM.
-            pk (int): Идентификатор заявки.
-
-        Returns:
-            Response: Статус 200 или 404, если заявка не найдена.
-        """
-        try:
-            services.mark_application_viewed(user=request.user, application_id=pk)
-        except services.ApplicationServiceError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
-
-        return Response({"application_id": pk, "is_read": True}, status=status.HTTP_200_OK)
-
-
-class NotificationReadAllView(APIView):
-    """Помечает все непросмотренные новые заявки как прочитанные для текущего сотрудника."""
-
-    permission_classes = (IsManager,)
-
-    def post(self, request: Request) -> Response:
-        """
-        Отмечает все текущие новые заявки как прочитанные.
-
-        Args:
-            request (Request): Авторизованный HTTP-запрос сотрудника CRM.
-
-        Returns:
-            Response: Количество отмеченных заявок и `unread_count: 0`.
-        """
-        marked_count = services.mark_all_notifications_read(user=request.user)
-        return Response(
-            {"marked_count": marked_count, "unread_count": 0},
-            status=status.HTTP_200_OK,
         )
