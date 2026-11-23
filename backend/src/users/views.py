@@ -264,6 +264,8 @@ class ClientDetailView(APIView):
             )
         except DuplicateClientError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except ClientServiceError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(ClientDetailSerializer(updated).data, status=status.HTTP_200_OK)
 
@@ -381,16 +383,19 @@ class ClientChildrenCreateView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        child_profile = create_child_for_existing_parent(
-            parent_profile=parent_profile,
-            child_data=PersonInput(
-                first_name=data["first_name"],
-                last_name=data["last_name"],
-                middle_name=data.get("middle_name", ""),
-                birth_date=data["birth_date"],
-            ),
-            relation_type=data["relation_type_id"],
-        )
+        try:
+            child_profile = create_child_for_existing_parent(
+                parent_profile=parent_profile,
+                child_data=PersonInput(
+                    first_name=data["first_name"],
+                    last_name=data["last_name"],
+                    middle_name=data.get("middle_name", ""),
+                    birth_date=data["birth_date"],
+                ),
+                relation_type=data["relation_type_id"],
+            )
+        except ClientServiceError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         application_id = data.get("application_id")
         if application_id is not None:

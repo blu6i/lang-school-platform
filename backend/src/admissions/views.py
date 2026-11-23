@@ -24,7 +24,7 @@ from src.admissions.serializers import (
 )
 from src.core.permissions import IsManager
 from src.users.serializers import ClientProfileSerializer
-from src.users.services import PersonInput, normalize_phone
+from src.users.services import ClientServiceError, PersonInput, normalize_phone
 
 
 class PublicApplicationCreateView(APIView):
@@ -383,7 +383,7 @@ class ApplicationCreateClientView(APIView):
                 relation_type=data.get("relation_type_id"),
                 changed_employee=employee,
             )
-        except services.ApplicationServiceError as exc:
+        except (services.ApplicationServiceError, ClientServiceError) as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         payload: dict = {
@@ -423,7 +423,7 @@ class ApplicationEnrollView(APIView):
                 client_profile=data.get("client_id"),
                 changed_employee=employee,
             )
-        except services.ApplicationServiceError as exc:
+        except (services.ApplicationServiceError, ClientServiceError) as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(

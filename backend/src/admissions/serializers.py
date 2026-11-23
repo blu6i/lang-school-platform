@@ -236,7 +236,7 @@ class ApplicationCreateClientSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=48)
     last_name = serializers.CharField(max_length=48)
     middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
-    birth_date = serializers.DateField(required=False, allow_null=True, default=None)
+    birth_date = serializers.DateField()
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True, allow_null=True)
     email = serializers.EmailField(required=False, allow_blank=True, allow_null=True)
     relation_type_id = serializers.PrimaryKeyRelatedField(

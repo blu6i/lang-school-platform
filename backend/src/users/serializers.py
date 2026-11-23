@@ -1,6 +1,4 @@
 """Сериализаторы пользователей, клиентов, контактов и согласий."""
-from datetime import date
-
 from rest_framework import serializers
 
 from src.dictionaries.models import RelationType
@@ -14,24 +12,7 @@ from src.users.models import (
     PersonContact,
     User,
 )
-
-
-def _calculate_age(birth_date: date | None) -> int | None:
-    """
-    Вычисляет возраст в полных годах по дате рождения.
-
-    Args:
-        birth_date (date | None): Дата рождения или None.
-
-    Returns:
-        int | None: Возраст в годах или None.
-    """
-    if birth_date is None:
-        return None
-    today = date.today()
-    return today.year - birth_date.year - (
-        (today.month, today.day) < (birth_date.month, birth_date.day)
-    )
+from src.users.services import calculate_age
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -93,7 +74,7 @@ class CreateClientSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=48)
     last_name = serializers.CharField(max_length=48)
     middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
-    birth_date = serializers.DateField(required=False, allow_null=True, default=None)
+    birth_date = serializers.DateField()
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True, allow_null=True)
     email = serializers.EmailField(required=False, allow_blank=True, allow_null=True)
     relation_type_id = serializers.PrimaryKeyRelatedField(
@@ -243,7 +224,7 @@ class ClientListItemSerializer(serializers.ModelSerializer):
         Returns:
             int | None: Возраст или None.
         """
-        return _calculate_age(obj.user.birth_date)
+        return calculate_age(obj.user.birth_date)
 
     def get_category(self, obj: ClientProfile) -> str:
         """
@@ -255,7 +236,7 @@ class ClientListItemSerializer(serializers.ModelSerializer):
         Returns:
             str: `child` (младше 18 или есть родительская связь) или `adult`.
         """
-        age = _calculate_age(obj.user.birth_date)
+        age = calculate_age(obj.user.birth_date)
         if age is not None and age < 18:
             return "child"
         if obj.parent_relationships.exists():

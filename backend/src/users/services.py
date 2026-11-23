@@ -32,6 +32,51 @@ class DuplicateClientError(ClientServiceError):
     """Выбрасывается при попытке создать дубликат пользователя по телефону или email."""
 
 
+MIN_STUDENT_AGE = 12
+ADULT_AGE = 18
+
+
+def calculate_age(birth_date: date | None) -> int | None:
+    """
+    Вычисляет возраст в полных годах по дате рождения.
+
+    Args:
+        birth_date (date | None): Дата рождения или None.
+
+    Returns:
+        int | None: Возраст в годах или None.
+    """
+    if birth_date is None:
+        return None
+    today = date.today()
+    return today.year - birth_date.year - (
+        (today.month, today.day) < (birth_date.month, birth_date.day)
+    )
+
+
+def validate_student_age(birth_date: date | None, *, has_parent: bool) -> None:
+    """
+    Проверяет возрастные ограничения: регистрация с 12 лет, до 18 лет — только с родителем.
+
+    Args:
+        birth_date (date | None): Дата рождения ученика.
+        has_parent (bool): Признак наличия родителя / законного представителя.
+
+    Raises:
+        ClientServiceError: При нарушении минимального возраста или отсутствии родителя у 12–17.
+    """
+    if birth_date is None:
+        raise ClientServiceError("Укажите дату рождения клиента.")
+    age = calculate_age(birth_date)
+    assert age is not None
+    if age < MIN_STUDENT_AGE:
+        raise ClientServiceError("Регистрация учеников возможна только с 12 лет.")
+    if age < ADULT_AGE and not has_parent:
+        raise ClientServiceError(
+            "Несовершеннолетних (до 18 лет) нельзя регистрировать без родителя."
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class PersonInput:
     """Входные персональные данные для создания или поиска физического лица."""
@@ -185,12 +230,21 @@ def create_client_without_password(
     """
     with transaction.atomic():
         if parent_data is None:
+            validate_student_age(client_data.birth_date, has_parent=False)
             adult_profile = _get_or_create_adult_client(
                 client_data,
                 reuse_existing=reuse_existing_adult,
                 lifecycle_status=lifecycle_status,
             )
             return adult_profile, None
+
+        validate_student_age(client_data.birth_date, has_parent=True)
+        if parent_data.birth_date is not None:
+            parent_age = calculate_age(parent_data.birth_date)
+            if parent_age is not None and parent_age < ADULT_AGE:
+                raise ClientServiceError(
+                    "Родитель (законный представитель) должен быть совершеннолетним (18+)."
+                )
 
         if relation_type is None:
             raise ClientServiceError("Для создания ребёнка необходимо указать тип родственной связи.")
@@ -267,6 +321,9 @@ def update_client_profile(
         for field in ("first_name", "last_name", "middle_name", "birth_date"):
             if field in validated_data:
                 val = validated_data[field]
+                if field == "birth_date":
+                    has_parent = client_profile.parent_relationships.exists()
+                    validate_student_age(val, has_parent=has_parent)
                 setattr(user, field, val.strip() if isinstance(val, str) else val)
 
         user.save()
@@ -401,6 +458,7 @@ def create_child_for_existing_parent(
     Returns:
         ClientProfile: Созданный профиль ребёнка.
     """
+    validate_student_age(child_data.birth_date, has_parent=True)
     with transaction.atomic():
         child_user = User.objects.create_user(
             email=None,
