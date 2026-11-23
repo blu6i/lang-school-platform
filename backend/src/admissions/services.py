@@ -18,12 +18,13 @@ from src.admissions.models import (
     SubmissionChannel,
 )
 from src.dictionaries.models import Language, Level, RelationType
-from src.education.models import StudyGroup
+from src.education.models import GroupMember, StudyGroup
 from src.users.models import (
     ClientLifecycleStatus,
     ClientProfile,
     ConsentActionType,
     ConsentSignMethod,
+    ContractConsentAudit,
     EmployeeProfile,
 )
 from src.users.services import PersonInput, create_client_without_password, normalize_phone
@@ -226,108 +227,294 @@ def transition_application_status(
     description: str = "",
 ) -> GroupApplication:
     """
-    Изменяет статус заявки, фиксирует аудит и при `approved` конвертирует гостя в клиента.
+    Изменяет статус заявки и фиксирует запись в `group_application_audits`.
 
-    При одобрении гостевой заявки создаёт `User` без пароля (`set_unusable_password()`),
-    `ClientProfile`, а при наличии `target_guest_child` ищет/создаёт родителя по
-    уникальному телефону и связывает его с ребёнком через `ClientRelationship`.
+    Статус является только указателем этапа воронки и не создаёт клиента
+    автоматически. Передача текущего статуса (`new_status == previous_status`)
+    разрешена для добавления заметки в историю аудита.
 
     Args:
         application_id (int): Идентификатор заявки.
-        new_status (str): Новый статус из `ApplicationStatus`.
+        new_status (str): Новый (или текущий) статус из `ApplicationStatus`.
         changed_employee (EmployeeProfile | None): Сотрудник, изменивший статус.
         rejection_reason (str): Причина отказа (для статуса `rejected`).
-        description (str): Комментарий к изменению статуса.
+        description (str): Комментарий/заметка к изменению статуса.
 
     Returns:
         GroupApplication: Обновлённая заявка.
 
     Raises:
-        InvalidStatusTransitionError: Если заявка не найдена, уже финализирована
-            или не указана причина отказа для `rejected`.
+        InvalidStatusTransitionError: Если заявка не найдена, финализирована
+            при попытке смены статуса или не указана причина отказа для `rejected`.
     """
     with transaction.atomic():
         application = (
             GroupApplication.objects.select_for_update()
-            .select_related(
-                "guest_applicant",
-                "target_guest_child__relation_type",
-                "client_applicant",
-                "target_client_child",
-            )
             .filter(pk=application_id)
             .first()
         )
         if application is None:
             raise InvalidStatusTransitionError("Заявка не найдена.")
 
-        if application.current_status in (
+        previous_status = application.current_status
+        is_same_status = new_status == previous_status
+
+        if not is_same_status and previous_status in (
             ApplicationStatus.APPROVED,
             ApplicationStatus.REJECTED,
             ApplicationStatus.CANCELED,
         ):
             raise InvalidStatusTransitionError("Заявка уже находится в финальном статусе.")
 
-        if new_status == ApplicationStatus.REJECTED and not rejection_reason.strip():
+        if not is_same_status and new_status == ApplicationStatus.REJECTED and not rejection_reason.strip():
             raise InvalidStatusTransitionError("Для отклонения заявки укажите причину.")
 
-        previous_status = application.current_status
-        application.current_status = new_status
-        if new_status == ApplicationStatus.REJECTED:
-            application.rejection_reason = rejection_reason.strip()
-
-        if new_status == ApplicationStatus.APPROVED and application.converted_client is None:
-            if application.target_client_child is not None:
-                application.converted_client = application.target_client_child
-            elif application.client_applicant is not None:
-                application.converted_client = application.client_applicant
-            elif application.guest_applicant is not None:
-                guest = application.guest_applicant
-                parent_input = PersonInput(
-                    first_name=guest.first_name,
-                    last_name=guest.last_name,
-                    middle_name=guest.middle_name,
-                    birth_date=guest.birth_date,
-                    phone=guest.phone,
-                    email=guest.email or None,
-                )
-                if application.target_guest_child is not None:
-                    g_child = application.target_guest_child
-                    child_input = PersonInput(
-                        first_name=g_child.first_name,
-                        last_name=g_child.last_name,
-                        middle_name=g_child.middle_name,
-                        birth_date=g_child.birth_date,
-                    )
-                    converted, _ = create_client_without_password(
-                        client_data=child_input,
-                        parent_data=parent_input,
-                        relation_type=g_child.relation_type,
-                        reuse_existing_parent=True,
-                        lifecycle_status=ClientLifecycleStatus.LEAD,
-                    )
-                else:
-                    converted, _ = create_client_without_password(
-                        client_data=parent_input,
-                        reuse_existing_adult=True,
-                        lifecycle_status=ClientLifecycleStatus.LEAD,
-                    )
-                application.converted_client = converted
-
-        application.save(
-            update_fields=["current_status", "rejection_reason", "converted_client"]
-        )
+        if not is_same_status:
+            application.current_status = new_status
+            if new_status == ApplicationStatus.REJECTED:
+                application.rejection_reason = rejection_reason.strip()
+            application.save(update_fields=["current_status", "rejection_reason"])
 
         GroupApplicationAudit.objects.create(
             application=application,
             previous_status=previous_status,
             new_status=new_status,
             rejection_reason=rejection_reason.strip(),
-            description=description.strip() or f"Статус изменён на {new_status}.",
+            description=description.strip()
+            or ("Добавлена заметка." if is_same_status else f"Статус изменён на {new_status}."),
             changed_employee=changed_employee,
         )
 
     return application
+
+
+def add_application_note(
+    *,
+    application_id: int,
+    description: str,
+    changed_employee: EmployeeProfile | None = None,
+) -> GroupApplicationAudit:
+    """
+    Добавляет текстовую заметку в аудит заявки без изменения её статуса.
+
+    Args:
+        application_id (int): Идентификатор заявки.
+        description (str): Текст заметки администратора.
+        changed_employee (EmployeeProfile | None): Сотрудник, добавивший заметку.
+
+    Returns:
+        GroupApplicationAudit: Созданная запись аудита.
+
+    Raises:
+        InvalidStatusTransitionError: Если заявка не найдена.
+    """
+    with transaction.atomic():
+        application = GroupApplication.objects.filter(pk=application_id).first()
+        if application is None:
+            raise InvalidStatusTransitionError("Заявка не найдена.")
+        return GroupApplicationAudit.objects.create(
+            application=application,
+            previous_status=application.current_status,
+            new_status=application.current_status,
+            description=description.strip(),
+            changed_employee=changed_employee,
+        )
+
+
+def create_client_from_application(
+    *,
+    application_id: int,
+    client_data: PersonInput,
+    parent_data: PersonInput | None = None,
+    relation_type: RelationType | None = None,
+    changed_employee: EmployeeProfile | None = None,
+) -> tuple[GroupApplication, ClientProfile, ClientProfile | None]:
+    """
+    Создаёт профиль клиента (взрослого или ребёнка) по заявке и привязывает к ней.
+
+    Args:
+        application_id (int): Идентификатор заявки.
+        client_data (PersonInput): Уточнённые данные клиента (или ребёнка).
+        parent_data (PersonInput | None): Данные родителя, если клиент — ребёнок.
+        relation_type (RelationType | None): Тип родственной связи для ребёнка.
+        changed_employee (EmployeeProfile | None): Сотрудник CRM.
+
+    Returns:
+        tuple[GroupApplication, ClientProfile, ClientProfile | None]: Заявка, клиент и родитель.
+
+    Raises:
+        ApplicationServiceError: Если заявка не найдена.
+    """
+    with transaction.atomic():
+        application = GroupApplication.objects.select_for_update().filter(pk=application_id).first()
+        if application is None:
+            raise ApplicationServiceError("Заявка не найдена.")
+
+        client_profile, parent_profile = create_client_without_password(
+            client_data=client_data,
+            parent_data=parent_data,
+            relation_type=relation_type,
+            reuse_existing_parent=True,
+            reuse_existing_adult=True,
+            lifecycle_status=ClientLifecycleStatus.LEAD,
+        )
+
+        if parent_profile is not None:
+            application.client_applicant = parent_profile
+            application.target_client_child = client_profile
+        else:
+            application.client_applicant = client_profile
+        application.converted_client = client_profile
+        application.save(
+            update_fields=["client_applicant", "target_client_child", "converted_client"]
+        )
+
+        GroupApplicationAudit.objects.create(
+            application=application,
+            previous_status=application.current_status,
+            new_status=application.current_status,
+            description=f"Создан и привязан профиль клиента #{client_profile.pk}.",
+            changed_employee=changed_employee,
+        )
+
+    return application, client_profile, parent_profile
+
+
+def enroll_application_client(
+    *,
+    application_id: int,
+    group: StudyGroup | None = None,
+    client_profile: ClientProfile | None = None,
+    changed_employee: EmployeeProfile | None = None,
+) -> tuple[GroupMember, bool]:
+    """
+    Зачисляет клиента по заявке в учебную группу (`group_members`) и проверяет ПДн.
+
+    Допуск к занятиям по 152-ФЗ (`has_pdn_consent`) определяется по наличию
+    активного согласия в `contract_consent_audits`.
+
+    Args:
+        application_id (int): Идентификатор заявки.
+        group (StudyGroup | None): Целевая группа (если не передана — из заявки).
+        client_profile (ClientProfile | None): Зачисляемый клиент (если не передан — из заявки).
+        changed_employee (EmployeeProfile | None): Сотрудник CRM.
+
+    Returns:
+        tuple[GroupMember, bool]: Созданная запись участника группы и флаг `has_pdn_consent`.
+
+    Raises:
+        ApplicationServiceError: Если заявка не найдена, нет клиента/группы или нет мест.
+    """
+    with transaction.atomic():
+        application = (
+            GroupApplication.objects.select_for_update()
+            .select_related("target_group", "converted_client", "target_client_child", "client_applicant")
+            .filter(pk=application_id)
+            .first()
+        )
+        if application is None:
+            raise ApplicationServiceError("Заявка не найдена.")
+
+        target_group = group or application.target_group
+        if target_group is None:
+            raise ApplicationServiceError("Не выбрана учебная группа для зачисления.")
+
+        target_client = (
+            client_profile
+            or application.converted_client
+            or application.target_client_child
+            or application.client_applicant
+        )
+        if target_client is None:
+            raise ApplicationServiceError("Сначала создайте или привяжите профиль клиента.")
+
+        existing_member = GroupMember.objects.filter(
+            client=target_client,
+            group=target_group,
+        ).first()
+        if existing_member is None:
+            active_count = GroupMember.objects.filter(group=target_group, is_active=True).count()
+            if active_count >= target_group.capacity:
+                raise ApplicationServiceError("В выбранной группе нет свободных мест.")
+            member = GroupMember.objects.create(
+                client=target_client,
+                group=target_group,
+                application=application,
+                is_active=True,
+            )
+        else:
+            member = existing_member
+            if not member.is_active:
+                member.is_active = True
+                member.application = application
+                member.save(update_fields=["is_active", "application"])
+
+        if application.target_group_id != target_group.pk:
+            application.target_group = target_group
+            application.save(update_fields=["target_group"])
+
+        GroupApplicationAudit.objects.create(
+            application=application,
+            previous_status=application.current_status,
+            new_status=application.current_status,
+            description=f"Клиент #{target_client.pk} зачислен в группу «{target_group.name}».",
+            changed_employee=changed_employee,
+        )
+
+        has_pdn_consent = ContractConsentAudit.objects.filter(
+            contract__subject_client=target_client,
+            action_type=ConsentActionType.GRANTED,
+            revoked_at__isnull=True,
+        ).exists()
+
+    return member, has_pdn_consent
+
+
+def duplicate_application(
+    *,
+    application_id: int,
+    created_employee: EmployeeProfile | None = None,
+) -> GroupApplication:
+    """
+    Создаёт дубликат заявки в статусе `new` без копирования истории аудита.
+
+    Args:
+        application_id (int): Идентификатор исходной заявки.
+        created_employee (EmployeeProfile | None): Сотрудник CRM, создающий дубликат.
+
+    Returns:
+        GroupApplication: Новая заявка со статусом `new`.
+
+    Raises:
+        ApplicationServiceError: Если исходная заявка не найдена.
+    """
+    with transaction.atomic():
+        source = GroupApplication.objects.filter(pk=application_id).first()
+        if source is None:
+            raise ApplicationServiceError("Исходная заявка не найдена.")
+
+        copy_app = GroupApplication.objects.create(
+            guest_applicant=source.guest_applicant,
+            client_applicant=source.client_applicant,
+            target_guest_child=source.target_guest_child,
+            target_client_child=source.target_client_child,
+            converted_client=source.converted_client,
+            submission_channel=source.submission_channel,
+            created_employee=created_employee,
+            target_language=source.target_language,
+            target_level=source.target_level,
+            client_description=source.client_description,
+            target_group=source.target_group,
+            current_status=ApplicationStatus.NEW,
+        )
+        GroupApplicationAudit.objects.create(
+            application=copy_app,
+            previous_status=None,
+            new_status=ApplicationStatus.NEW,
+            description=f"Создан дубликат заявки #{source.pk}.",
+            changed_employee=created_employee,
+        )
+    return copy_app
 
 
 def update_application_details(
@@ -352,6 +539,9 @@ def update_application_details(
         "target_language_id": "target_language",
         "target_level_id": "target_level",
         "client_description": "client_description",
+        "client_applicant_id": "client_applicant",
+        "target_client_child_id": "target_client_child",
+        "converted_client_id": "converted_client",
     }
     changed_fields: list[str] = []
     with transaction.atomic():

@@ -12,6 +12,10 @@ from src.admissions.services import get_related_applications
 from src.dictionaries.models import Language, Level, RelationType
 from src.education.models import StudyGroup
 from src.users.models import ClientProfile, ConsentSignMethod, User
+from src.users.serializers import (
+    ClientDetailSerializer,
+    ParentInputSerializer,
+)
 from src.users.services import normalize_phone
 
 
@@ -76,23 +80,6 @@ class PublicApplicationCreateSerializer(serializers.Serializer):
         if not value:
             raise serializers.ValidationError("Необходимо согласие на обработку персональных данных.")
         return value
-
-    def validate(self, attrs: dict) -> dict:
-        """
-        Разбирает имя и фамилию из одного поля, если фамилия не передана отдельно.
-
-        Args:
-            attrs (dict): Провалидированные поля заявки.
-
-        Returns:
-            dict: Нормализованные поля заявки.
-        """
-        if not attrs.get("last_name"):
-            parts = attrs["first_name"].strip().split(maxsplit=1)
-            if len(parts) == 2:
-                attrs["first_name"] = parts[0][:96]
-                attrs["last_name"] = parts[1][:48]
-        return attrs
 
 
 class InternalApplicationCreateSerializer(serializers.Serializer):
@@ -217,6 +204,7 @@ class ApplicationUpdateSerializer(serializers.Serializer):
     target_language_id = serializers.PrimaryKeyRelatedField(
         queryset=Language.objects.filter(is_active=True),
         required=False,
+        allow_null=True,
     )
     target_level_id = serializers.PrimaryKeyRelatedField(
         queryset=Level.objects.filter(is_active=True),
@@ -224,6 +212,87 @@ class ApplicationUpdateSerializer(serializers.Serializer):
         allow_null=True,
     )
     client_description = serializers.CharField(required=False, allow_blank=True)
+    client_applicant_id = serializers.PrimaryKeyRelatedField(
+        queryset=ClientProfile.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+    target_client_child_id = serializers.PrimaryKeyRelatedField(
+        queryset=ClientProfile.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+    converted_client_id = serializers.PrimaryKeyRelatedField(
+        queryset=ClientProfile.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+
+
+class ApplicationCreateClientSerializer(serializers.Serializer):
+    """Сериализатор создания и привязки профиля клиента из контекста заявки."""
+
+    is_child = serializers.BooleanField(default=False)
+    first_name = serializers.CharField(max_length=48)
+    last_name = serializers.CharField(max_length=48)
+    middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    birth_date = serializers.DateField(required=False, allow_null=True, default=None)
+    phone = serializers.CharField(max_length=32, required=False, allow_blank=True, allow_null=True)
+    email = serializers.EmailField(required=False, allow_blank=True, allow_null=True)
+    relation_type_id = serializers.PrimaryKeyRelatedField(
+        queryset=RelationType.objects.filter(is_active=True),
+        required=False,
+        allow_null=True,
+    )
+    parent = ParentInputSerializer(required=False, allow_null=True)
+
+    def validate(self, attrs: dict) -> dict:
+        """
+        Проверяет корректность данных взрослого или ребёнка с родителем.
+
+        Args:
+            attrs (dict): Валидируемые поля запроса.
+
+        Returns:
+            dict: Провалидированные данные.
+        """
+        if attrs.get("is_child"):
+            if not attrs.get("birth_date"):
+                raise serializers.ValidationError({"birth_date": "Для ребёнка укажите дату рождения."})
+            if not attrs.get("parent"):
+                raise serializers.ValidationError({"parent": "Для ребёнка укажите данные родителя."})
+            if not attrs.get("relation_type_id"):
+                raise serializers.ValidationError(
+                    {"relation_type_id": "Укажите тип родственной связи."}
+                )
+        elif not attrs.get("phone") and not attrs.get("email"):
+            raise serializers.ValidationError(
+                {"phone": "Укажите телефон или электронную почту клиента."}
+            )
+        return attrs
+
+
+class ApplicationEnrollSerializer(serializers.Serializer):
+    """Сериализатор зачисления клиента по заявке в учебную группу."""
+
+    group_id = serializers.PrimaryKeyRelatedField(
+        queryset=StudyGroup.objects.all(),
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+    client_id = serializers.PrimaryKeyRelatedField(
+        queryset=ClientProfile.objects.all(),
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+
+
+class ApplicationNoteSerializer(serializers.Serializer):
+    """Сериализатор добавления заметки в историю аудита заявки."""
+
+    description = serializers.CharField(min_length=1)
 
 
 class RelatedApplicationBriefSerializer(serializers.ModelSerializer):
@@ -258,6 +327,8 @@ class GroupApplicationDetailSerializer(GroupApplicationSerializer):
         default=None,
     )
     has_existing_client = serializers.SerializerMethodField()
+    matched_client_id = serializers.SerializerMethodField()
+    matched_client = serializers.SerializerMethodField()
     related_applications = serializers.SerializerMethodField()
 
     class Meta(GroupApplicationSerializer.Meta):
@@ -265,8 +336,38 @@ class GroupApplicationDetailSerializer(GroupApplicationSerializer):
             *GroupApplicationSerializer.Meta.fields,
             "target_group_name",
             "has_existing_client",
+            "matched_client_id",
+            "matched_client",
             "related_applications",
         )
+
+    def _resolve_matched_client(self, obj: GroupApplication) -> ClientProfile | None:
+        """
+        Возвращает привязанный или найденный по телефону/email `ClientProfile`.
+
+        Args:
+            obj (GroupApplication): Экземпляр заявки.
+
+        Returns:
+            ClientProfile | None: Найденный профиль клиента или None.
+        """
+        if obj.client_applicant_id is not None:
+            return obj.client_applicant
+        if obj.converted_client_id is not None:
+            return obj.converted_client
+        if obj.guest_applicant is None:
+            return None
+
+        phone = normalize_phone(obj.guest_applicant.phone)
+        email = obj.guest_applicant.email.strip().lower() if obj.guest_applicant.email else ""
+        user = None
+        if phone:
+            user = User.objects.filter(primary_phone=phone).first()
+        if user is None and email:
+            user = User.objects.filter(email__iexact=email).first()
+        if user is None:
+            return None
+        return getattr(user, "client_profile", None)
 
     def get_has_existing_client(self, obj: GroupApplication) -> bool:
         """
@@ -276,17 +377,49 @@ class GroupApplicationDetailSerializer(GroupApplicationSerializer):
             obj (GroupApplication): Экземпляр заявки.
 
         Returns:
-            bool: True, если клиент или пользователь с таким контактом уже существует.
+            bool: True, если клиент с таким контактом уже существует.
         """
-        if obj.client_applicant_id is not None or obj.converted_client_id is not None:
-            return True
-        if obj.guest_applicant is None:
-            return False
-        phone = normalize_phone(obj.guest_applicant.phone)
-        email = obj.guest_applicant.email.strip().lower() if obj.guest_applicant.email else ""
-        if phone and User.objects.filter(primary_phone=phone).exists():
-            return True
-        return bool(email and User.objects.filter(email__iexact=email).exists())
+        return self._resolve_matched_client(obj) is not None
+
+    def get_matched_client_id(self, obj: GroupApplication) -> int | None:
+        """
+        Возвращает ID найденного или привязанного клиента.
+
+        Args:
+            obj (GroupApplication): Экземпляр заявки.
+
+        Returns:
+            int | None: ID профиля клиента или None.
+        """
+        client = self._resolve_matched_client(obj)
+        return client.pk if client is not None else None
+
+    def get_matched_client(self, obj: GroupApplication) -> dict | None:
+        """
+        Возвращает карточку найденного/привязанного клиента со списком детей.
+
+        Args:
+            obj (GroupApplication): Экземпляр заявки.
+
+        Returns:
+            dict | None: Данные клиента для карточки «Клиент есть в базе» или None.
+        """
+        client = self._resolve_matched_client(obj)
+        if client is None:
+            return None
+        loaded = (
+            ClientProfile.objects.select_related("user")
+            .prefetch_related(
+                "user__contacts__contact_type",
+                "group_memberships__group",
+                "parent_relationships__parent_client__user",
+                "parent_relationships__relation_type",
+                "child_relationships__child_client__user",
+                "child_relationships__relation_type",
+            )
+            .get(pk=client.pk)
+        )
+        return ClientDetailSerializer(loaded).data
 
     def get_related_applications(self, obj: GroupApplication) -> list[dict]:
         """

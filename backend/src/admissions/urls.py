@@ -2,8 +2,12 @@
 from django.urls import path
 
 from src.admissions.views import (
+    ApplicationCreateClientView,
     ApplicationDetailView,
+    ApplicationDuplicateView,
+    ApplicationEnrollView,
     ApplicationListCreateView,
+    ApplicationNoteCreateView,
     ApplicationRelatedListView,
     ApplicationStatusTransitionView,
     PublicApplicationCreateView,
@@ -34,5 +38,25 @@ urlpatterns = [
         "applications/<int:pk>/status/",
         ApplicationStatusTransitionView.as_view(),
         name="application-status-transition",
+    ),
+    path(
+        "applications/<int:pk>/notes/",
+        ApplicationNoteCreateView.as_view(),
+        name="application-note-create",
+    ),
+    path(
+        "applications/<int:pk>/create-client/",
+        ApplicationCreateClientView.as_view(),
+        name="application-create-client",
+    ),
+    path(
+        "applications/<int:pk>/enroll/",
+        ApplicationEnrollView.as_view(),
+        name="application-enroll",
+    ),
+    path(
+        "applications/<int:pk>/duplicate/",
+        ApplicationDuplicateView.as_view(),
+        name="application-duplicate",
     ),
 ]

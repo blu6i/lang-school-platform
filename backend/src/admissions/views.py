@@ -10,8 +10,12 @@ from rest_framework.views import APIView
 from src.admissions import services
 from src.admissions.models import GroupApplication, SubmissionChannel
 from src.admissions.serializers import (
+    ApplicationCreateClientSerializer,
+    ApplicationEnrollSerializer,
+    ApplicationNoteSerializer,
     ApplicationStatusTransitionSerializer,
     ApplicationUpdateSerializer,
+    GroupApplicationAuditSerializer,
     GroupApplicationDetailSerializer,
     GroupApplicationSerializer,
     InternalApplicationCreateSerializer,
@@ -19,6 +23,7 @@ from src.admissions.serializers import (
     RelatedApplicationBriefSerializer,
 )
 from src.core.permissions import IsManager
+from src.users.serializers import ClientProfileSerializer
 from src.users.services import PersonInput, normalize_phone
 
 
@@ -327,3 +332,173 @@ class ApplicationStatusTransitionView(APIView):
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(GroupApplicationSerializer(application).data, status=status.HTTP_200_OK)
+
+
+class ApplicationCreateClientView(APIView):
+    """Создаёт профиль клиента (или ребёнка с родителем) по заявке и привязывает его."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Создаёт профиль клиента по уточнённым данным и привязывает к заявке `pk`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор заявки.
+
+        Returns:
+            Response: Обновлённая заявка и созданные профили со статусом 201.
+        """
+        serializer = ApplicationCreateClientSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        client_input = PersonInput(
+            first_name=data["first_name"],
+            last_name=data["last_name"],
+            middle_name=data.get("middle_name", ""),
+            birth_date=data.get("birth_date"),
+            phone=data.get("phone"),
+            email=data.get("email"),
+        )
+        parent_input = None
+        if data.get("is_child") and data.get("parent"):
+            p = data["parent"]
+            parent_input = PersonInput(
+                first_name=p["first_name"],
+                last_name=p["last_name"],
+                middle_name=p.get("middle_name", ""),
+                birth_date=p.get("birth_date"),
+                phone=p["phone"],
+                email=p.get("email"),
+            )
+
+        employee = getattr(request.user, "employee_profile", None)
+        try:
+            application, client_profile, parent_profile = services.create_client_from_application(
+                application_id=pk,
+                client_data=client_input,
+                parent_data=parent_input,
+                relation_type=data.get("relation_type_id"),
+                changed_employee=employee,
+            )
+        except services.ApplicationServiceError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        payload: dict = {
+            "application": GroupApplicationDetailSerializer(application).data,
+            "client": ClientProfileSerializer(client_profile).data,
+        }
+        if parent_profile is not None:
+            payload["parent"] = ClientProfileSerializer(parent_profile).data
+        return Response(payload, status=status.HTTP_201_CREATED)
+
+
+class ApplicationEnrollView(APIView):
+    """Зачисляет клиента по заявке в учебную группу (`group_members`)."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Добавляет клиента заявки в учебную группу и возвращает статус допуска по ПДн.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор заявки.
+
+        Returns:
+            Response: Данные записи в группе и флаг `has_pdn_consent` (201).
+        """
+        serializer = ApplicationEnrollSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        employee = getattr(request.user, "employee_profile", None)
+        try:
+            member, has_pdn_consent = services.enroll_application_client(
+                application_id=pk,
+                group=data.get("group_id"),
+                client_profile=data.get("client_id"),
+                changed_employee=employee,
+            )
+        except services.ApplicationServiceError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(
+            {
+                "group_member_id": member.pk,
+                "client_id": member.client_id,
+                "group_id": member.group_id,
+                "is_active": member.is_active,
+                "has_pdn_consent": has_pdn_consent,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ApplicationDuplicateView(APIView):
+    """Создаёт дубликат заявки в статусе `new` без старой истории изменений."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Копирует контакты и учебные данные заявки в новую заявку со статусом `new`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор исходной заявки.
+
+        Returns:
+            Response: Созданная заявка-дубликат со статусом 201.
+        """
+        employee = getattr(request.user, "employee_profile", None)
+        try:
+            copy_app = services.duplicate_application(
+                application_id=pk,
+                created_employee=employee,
+            )
+        except services.ApplicationServiceError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+
+        return Response(
+            GroupApplicationDetailSerializer(copy_app).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ApplicationNoteCreateView(APIView):
+    """Добавляет заметку в историю аудита заявки без смены статуса."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Записывает заметку менеджера в `group_application_audits`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос с полем `description`.
+            pk (int): Идентификатор заявки.
+
+        Returns:
+            Response: Созданная запись аудита со статусом 201.
+        """
+        serializer = ApplicationNoteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        employee = getattr(request.user, "employee_profile", None)
+        try:
+            audit = services.add_application_note(
+                application_id=pk,
+                description=serializer.validated_data["description"],
+                changed_employee=employee,
+            )
+        except services.InvalidStatusTransitionError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+
+        return Response(
+            GroupApplicationAuditSerializer(audit).data,
+            status=status.HTTP_201_CREATED,
+        )
