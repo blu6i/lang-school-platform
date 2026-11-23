@@ -125,3 +125,7 @@ clean:
 .PHONY: check_comment
 check_comment:
 	python .agents/skills/project-map-builder/scripts/generate_project_map.py --root "E:\Projects\lang-school-platform\backend" --output-dir "E:\Projects\lang-school-platform\.tmp"
+
+.PHONY: get_endpoints
+get_endpoints:
+	uv run python backend/scripts/export_endpoints.py "E:\Projects\lang-school-platform\backend" "E:\Projects\lang-school-platform\.tmp\endpoints.md"
