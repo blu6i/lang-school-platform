@@ -103,6 +103,7 @@ class ApplicationListCreateView(APIView):
             "target_guest_child",
             "client_applicant__user",
             "target_group",
+            "locked_by",
         ).prefetch_related("audits")
 
         if request.user.is_superuser or (
@@ -148,7 +149,10 @@ class ApplicationListCreateView(APIView):
         if channel := params.get("submission_channel"):
             items = items.filter(submission_channel=channel)
 
-        return Response(GroupApplicationSerializer(items, many=True).data, status=status.HTTP_200_OK)
+        return Response(
+            GroupApplicationSerializer(items, many=True, context={"request": request}).data,
+            status=status.HTTP_200_OK,
+        )
 
     def post(self, request: Request) -> Response:
         """
@@ -221,6 +225,7 @@ class ApplicationDetailView(APIView):
                 "target_guest_child",
                 "client_applicant__user",
                 "target_group",
+                "locked_by",
             ).prefetch_related("audits"),
             pk=pk,
         )
@@ -238,7 +243,7 @@ class ApplicationDetailView(APIView):
         """
         application = self._get_application(pk)
         return Response(
-            GroupApplicationDetailSerializer(application).data,
+            GroupApplicationDetailSerializer(application, context={"request": request}).data,
             status=status.HTTP_200_OK,
         )
 
@@ -251,20 +256,25 @@ class ApplicationDetailView(APIView):
             pk (int): Идентификатор заявки.
 
         Returns:
-            Response: Обновлённая детальная заявка со статусом 200.
+            Response: Обновлённая детальная заявка (200) или 409 при блокировке.
         """
         application = self._get_application(pk)
         serializer = ApplicationUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
 
         employee = getattr(request.user, "employee_profile", None)
-        updated = services.update_application_details(
-            application=application,
-            validated_data=serializer.validated_data,
-            changed_employee=employee,
-        )
+        try:
+            updated = services.update_application_details(
+                application=application,
+                validated_data=serializer.validated_data,
+                changed_employee=employee,
+                actor_user=request.user,
+            )
+        except services.ApplicationLockedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+
         return Response(
-            GroupApplicationDetailSerializer(updated).data,
+            GroupApplicationDetailSerializer(updated, context={"request": request}).data,
             status=status.HTTP_200_OK,
         )
 
@@ -325,13 +335,19 @@ class ApplicationStatusTransitionView(APIView):
                 application_id=pk,
                 new_status=data["new_status"],
                 changed_employee=employee,
+                actor_user=request.user,
                 rejection_reason=data.get("rejection_reason", ""),
                 description=data.get("description", ""),
             )
+        except services.ApplicationLockedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         except services.InvalidStatusTransitionError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response(GroupApplicationSerializer(application).data, status=status.HTTP_200_OK)
+        return Response(
+            GroupApplicationSerializer(application, context={"request": request}).data,
+            status=status.HTTP_200_OK,
+        )
 
 
 class ApplicationCreateClientView(APIView):
@@ -382,12 +398,18 @@ class ApplicationCreateClientView(APIView):
                 parent_data=parent_input,
                 relation_type=data.get("relation_type_id"),
                 changed_employee=employee,
+                actor_user=request.user,
             )
+        except services.ApplicationLockedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         except (services.ApplicationServiceError, ClientServiceError) as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         payload: dict = {
-            "application": GroupApplicationDetailSerializer(application).data,
+            "application": GroupApplicationDetailSerializer(
+                application,
+                context={"request": request},
+            ).data,
             "client": ClientProfileSerializer(client_profile).data,
         }
         if parent_profile is not None:
@@ -422,7 +444,10 @@ class ApplicationEnrollView(APIView):
                 group=data.get("group_id"),
                 client_profile=data.get("client_id"),
                 changed_employee=employee,
+                actor_user=request.user,
             )
+        except services.ApplicationLockedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         except (services.ApplicationServiceError, ClientServiceError) as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -494,11 +519,82 @@ class ApplicationNoteCreateView(APIView):
                 application_id=pk,
                 description=serializer.validated_data["description"],
                 changed_employee=employee,
+                actor_user=request.user,
             )
+        except services.ApplicationLockedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         except services.InvalidStatusTransitionError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
 
         return Response(
             GroupApplicationAuditSerializer(audit).data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+class ApplicationTakeView(APIView):
+    """Закрепляет заявку в работу за текущим сотрудником («Взять в работу»)."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Устанавливает `locked_by` на текущего сотрудника, если заявка свободна.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор заявки.
+
+        Returns:
+            Response: Обновлённая заявка (200) или 409, если уже в работе у другого.
+        """
+        employee = getattr(request.user, "employee_profile", None)
+        try:
+            application = services.take_application_in_work(
+                application_id=pk,
+                user=request.user,
+                employee=employee,
+            )
+        except services.ApplicationLockedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except services.ApplicationServiceError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+
+        return Response(
+            GroupApplicationDetailSerializer(application, context={"request": request}).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class ApplicationReleaseView(APIView):
+    """Освобождает заявку из работы (снимает блокировку `locked_by`)."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Снимает `locked_by` с заявки `pk`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера или администратора.
+            pk (int): Идентификатор заявки.
+
+        Returns:
+            Response: Обновлённая заявка (200) или 409 при чужой блокировке.
+        """
+        employee = getattr(request.user, "employee_profile", None)
+        try:
+            application = services.release_application_lock(
+                application_id=pk,
+                user=request.user,
+                employee=employee,
+            )
+        except services.ApplicationLockedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except services.ApplicationServiceError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+
+        return Response(
+            GroupApplicationDetailSerializer(application, context={"request": request}).data,
+            status=status.HTTP_200_OK,
         )

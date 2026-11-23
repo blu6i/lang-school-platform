@@ -1,4 +1,5 @@
 """Модели приёма и обработки заявок, гостевых заявителей и аудита согласий."""
+from django.conf import settings
 from django.db import models
 
 from src.dictionaries.models import Language, Level, RelationType
@@ -184,6 +185,14 @@ class GroupApplication(models.Model):
     )
     rejection_reason = models.TextField(blank=True)
     submitted_at = models.DateTimeField(auto_now_add=True)
+    locked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="locked_applications",
+    )
+    locked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "group_applications"

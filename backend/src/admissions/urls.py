@@ -9,7 +9,9 @@ from src.admissions.views import (
     ApplicationListCreateView,
     ApplicationNoteCreateView,
     ApplicationRelatedListView,
+    ApplicationReleaseView,
     ApplicationStatusTransitionView,
+    ApplicationTakeView,
     PublicApplicationCreateView,
 )
 
@@ -43,6 +45,16 @@ urlpatterns = [
         "applications/<int:pk>/notes/",
         ApplicationNoteCreateView.as_view(),
         name="application-note-create",
+    ),
+    path(
+        "applications/<int:pk>/take/",
+        ApplicationTakeView.as_view(),
+        name="application-take",
+    ),
+    path(
+        "applications/<int:pk>/release/",
+        ApplicationReleaseView.as_view(),
+        name="application-release",
     ),
     path(
         "applications/<int:pk>/create-client/",

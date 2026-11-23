@@ -170,6 +170,10 @@ class GroupApplicationSerializer(serializers.ModelSerializer):
     guest_applicant = GuestApplicantSerializer(read_only=True)
     target_guest_child = GuestChildSerializer(read_only=True)
     audits = GroupApplicationAuditSerializer(many=True, read_only=True)
+    locked_by_name = serializers.SerializerMethodField()
+    is_locked_by_me = serializers.SerializerMethodField()
+    can_take_in_work = serializers.SerializerMethodField()
+    is_readonly = serializers.SerializerMethodField()
 
     class Meta:
         model = GroupApplication
@@ -189,8 +193,68 @@ class GroupApplicationSerializer(serializers.ModelSerializer):
             "current_status",
             "rejection_reason",
             "submitted_at",
+            "locked_by",
+            "locked_by_name",
+            "locked_at",
+            "is_locked_by_me",
+            "can_take_in_work",
+            "is_readonly",
             "audits",
         )
+
+    def get_locked_by_name(self, obj: GroupApplication) -> str | None:
+        """
+        Возвращает ФИО или email сотрудника, взявшего заявку в работу.
+
+        Args:
+            obj (GroupApplication): Экземпляр заявки.
+
+        Returns:
+            str | None: ФИО сотрудника или None, если заявка свободна.
+        """
+        if obj.locked_by is None:
+            return None
+        u = obj.locked_by
+        return f"{u.last_name} {u.first_name} {u.middle_name}".strip() or u.email or str(u)
+
+    def get_is_locked_by_me(self, obj: GroupApplication) -> bool:
+        """
+        Возвращает True, если заявка взята в работу текущим пользователем.
+
+        Args:
+            obj (GroupApplication): Экземпляр заявки.
+
+        Returns:
+            bool: Признак владения блокировкой текущим пользователем.
+        """
+        request = self.context.get("request")
+        if request is None or not getattr(request.user, "is_authenticated", False):
+            return False
+        return obj.locked_by_id == request.user.pk
+
+    def get_can_take_in_work(self, obj: GroupApplication) -> bool:
+        """
+        Возвращает True, если заявка свободна и её можно взять в работу.
+
+        Args:
+            obj (GroupApplication): Экземпляр заявки.
+
+        Returns:
+            bool: Доступность кнопки «Взять в работу».
+        """
+        return obj.locked_by_id is None
+
+    def get_is_readonly(self, obj: GroupApplication) -> bool:
+        """
+        Возвращает True, если заявка должна открываться только в режиме просмотра.
+
+        Args:
+            obj (GroupApplication): Экземпляр заявки.
+
+        Returns:
+            bool: True, когда заявка свободна или занята другим сотрудником.
+        """
+        return not self.get_is_locked_by_me(obj)
 
 
 class ApplicationUpdateSerializer(serializers.Serializer):

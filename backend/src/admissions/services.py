@@ -38,6 +38,10 @@ class InvalidStatusTransitionError(ApplicationServiceError):
     """Выбрасывается при недопустимом переходе статуса заявки."""
 
 
+class ApplicationLockedError(ApplicationServiceError):
+    """Выбрасывается при попытке изменить заявку, не взятую текущим сотрудником в работу."""
+
+
 @dataclass(frozen=True, slots=True)
 class GuestChildInput:
     """Данные ребёнка для гостевой заявки."""
@@ -218,11 +222,132 @@ def submit_internal_application(
     return application
 
 
+def _assert_can_modify_application(application: GroupApplication, actor: object | None) -> None:
+    """
+    Проверяет, что заявка взята в работу именно текущим пользователем.
+
+    Args:
+        application (GroupApplication): Проверяемая заявка.
+        actor (object | None): Текущий пользователь (`request.user`).
+
+    Raises:
+        ApplicationLockedError: Если заявка не взята в работу или занята другим.
+    """
+    if actor is None:
+        return
+    actor_pk = getattr(actor, "pk", None)
+    if application.locked_by_id is None:
+        raise ApplicationLockedError(
+            "Заявка открыта в режиме просмотра. Нажмите «Взять в работу» для редактирования."
+        )
+    if application.locked_by_id != actor_pk:
+        raise ApplicationLockedError("Заявка находится в работе у другого сотрудника.")
+
+
+def take_application_in_work(
+    *,
+    application_id: int,
+    user: object,
+    employee: EmployeeProfile | None = None,
+) -> GroupApplication:
+    """
+    Закрепляет заявку за текущим сотрудником («Взять в работу»).
+
+    Args:
+        application_id (int): Идентификатор заявки.
+        user (object): Текущий пользователь (`request.user`).
+        employee (EmployeeProfile | None): Профиль сотрудника для аудита.
+
+    Returns:
+        GroupApplication: Обновлённая заявка с установленным `locked_by`.
+
+    Raises:
+        ApplicationServiceError: Если заявка не найдена.
+        ApplicationLockedError: Если заявка уже взята в работу другим сотрудником.
+    """
+    with transaction.atomic():
+        application = GroupApplication.objects.select_for_update().filter(pk=application_id).first()
+        if application is None:
+            raise ApplicationServiceError("Заявка не найдена.")
+
+        user_pk = getattr(user, "pk", None)
+        if application.locked_by_id is not None and application.locked_by_id != user_pk:
+            raise ApplicationLockedError("Заявка уже взята в работу другим сотрудником.")
+
+        if application.locked_by_id != user_pk:
+            application.locked_by = user
+            application.locked_at = timezone.now()
+            application.save(update_fields=["locked_by", "locked_at"])
+            GroupApplicationAudit.objects.create(
+                application=application,
+                previous_status=application.current_status,
+                new_status=application.current_status,
+                description="Заявка взята в работу.",
+                changed_employee=employee,
+            )
+
+    return application
+
+
+def release_application_lock(
+    *,
+    application_id: int,
+    user: object,
+    employee: EmployeeProfile | None = None,
+) -> GroupApplication:
+    """
+    Освобождает заявку из работы (только взявшим её сотрудником или администратором).
+
+    Args:
+        application_id (int): Идентификатор заявки.
+        user (object): Текущий пользователь (`request.user`).
+        employee (EmployeeProfile | None): Профиль сотрудника для аудита.
+
+    Returns:
+        GroupApplication: Обновлённая заявка со сброшенным `locked_by`.
+
+    Raises:
+        ApplicationServiceError: Если заявка не найдена.
+        ApplicationLockedError: Если заявку пытается освободить другой менеджер без прав admin.
+    """
+    with transaction.atomic():
+        application = GroupApplication.objects.select_for_update().filter(pk=application_id).first()
+        if application is None:
+            raise ApplicationServiceError("Заявка не найдена.")
+
+        user_pk = getattr(user, "pk", None)
+        is_admin = bool(
+            getattr(user, "is_superuser", False)
+            or (employee is not None and employee.role == "admin")
+        )
+        if (
+            application.locked_by_id is not None
+            and application.locked_by_id != user_pk
+            and not is_admin
+        ):
+            raise ApplicationLockedError("Нельзя снять блокировку другого сотрудника.")
+
+        if application.locked_by_id is not None:
+            application.locked_by = None
+            application.locked_at = None
+            application.save(update_fields=["locked_by", "locked_at"])
+            GroupApplicationAudit.objects.create(
+                application=application,
+                previous_status=application.current_status,
+                new_status=application.current_status,
+                description="Заявка освобождена из работы.",
+                changed_employee=employee,
+            )
+
+    return application
+
+
 def transition_application_status(
     *,
     application_id: int,
     new_status: str,
     changed_employee: EmployeeProfile | None = None,
+    actor_user: object | None = None,
     rejection_reason: str = "",
     description: str = "",
 ) -> GroupApplication:
@@ -255,6 +380,8 @@ def transition_application_status(
         )
         if application is None:
             raise InvalidStatusTransitionError("Заявка не найдена.")
+
+        _assert_can_modify_application(application, actor_user)
 
         previous_status = application.current_status
         is_same_status = new_status == previous_status
@@ -293,6 +420,7 @@ def add_application_note(
     application_id: int,
     description: str,
     changed_employee: EmployeeProfile | None = None,
+    actor_user: object | None = None,
 ) -> GroupApplicationAudit:
     """
     Добавляет текстовую заметку в аудит заявки без изменения её статуса.
@@ -301,6 +429,7 @@ def add_application_note(
         application_id (int): Идентификатор заявки.
         description (str): Текст заметки администратора.
         changed_employee (EmployeeProfile | None): Сотрудник, добавивший заметку.
+        actor_user (object | None): Текущий пользователь для проверки блокировки.
 
     Returns:
         GroupApplicationAudit: Созданная запись аудита.
@@ -309,9 +438,10 @@ def add_application_note(
         InvalidStatusTransitionError: Если заявка не найдена.
     """
     with transaction.atomic():
-        application = GroupApplication.objects.filter(pk=application_id).first()
+        application = GroupApplication.objects.select_for_update().filter(pk=application_id).first()
         if application is None:
             raise InvalidStatusTransitionError("Заявка не найдена.")
+        _assert_can_modify_application(application, actor_user)
         return GroupApplicationAudit.objects.create(
             application=application,
             previous_status=application.current_status,
@@ -328,6 +458,7 @@ def create_client_from_application(
     parent_data: PersonInput | None = None,
     relation_type: RelationType | None = None,
     changed_employee: EmployeeProfile | None = None,
+    actor_user: object | None = None,
 ) -> tuple[GroupApplication, ClientProfile, ClientProfile | None]:
     """
     Создаёт профиль клиента (взрослого или ребёнка) по заявке и привязывает к ней.
@@ -338,6 +469,7 @@ def create_client_from_application(
         parent_data (PersonInput | None): Данные родителя, если клиент — ребёнок.
         relation_type (RelationType | None): Тип родственной связи для ребёнка.
         changed_employee (EmployeeProfile | None): Сотрудник CRM.
+        actor_user (object | None): Текущий пользователь для проверки блокировки.
 
     Returns:
         tuple[GroupApplication, ClientProfile, ClientProfile | None]: Заявка, клиент и родитель.
@@ -349,6 +481,7 @@ def create_client_from_application(
         application = GroupApplication.objects.select_for_update().filter(pk=application_id).first()
         if application is None:
             raise ApplicationServiceError("Заявка не найдена.")
+        _assert_can_modify_application(application, actor_user)
 
         client_profile, parent_profile = create_client_without_password(
             client_data=client_data,
@@ -386,6 +519,7 @@ def enroll_application_client(
     group: StudyGroup | None = None,
     client_profile: ClientProfile | None = None,
     changed_employee: EmployeeProfile | None = None,
+    actor_user: object | None = None,
 ) -> tuple[GroupMember, bool]:
     """
     Зачисляет клиента по заявке в учебную группу (`group_members`) и проверяет ПДн.
@@ -398,6 +532,7 @@ def enroll_application_client(
         group (StudyGroup | None): Целевая группа (если не передана — из заявки).
         client_profile (ClientProfile | None): Зачисляемый клиент (если не передан — из заявки).
         changed_employee (EmployeeProfile | None): Сотрудник CRM.
+        actor_user (object | None): Текущий пользователь для проверки блокировки.
 
     Returns:
         tuple[GroupMember, bool]: Созданная запись участника группы и флаг `has_pdn_consent`.
@@ -414,6 +549,7 @@ def enroll_application_client(
         )
         if application is None:
             raise ApplicationServiceError("Заявка не найдена.")
+        _assert_can_modify_application(application, actor_user)
 
         target_group = group or application.target_group
         if target_group is None:
@@ -522,6 +658,7 @@ def update_application_details(
     application: GroupApplication,
     validated_data: dict,
     changed_employee: EmployeeProfile | None = None,
+    actor_user: object | None = None,
 ) -> GroupApplication:
     """
     Обновляет поля заявки (группу, язык, уровень, комментарий) и пишет запись аудита.
@@ -530,6 +667,7 @@ def update_application_details(
         application (GroupApplication): Редактируемая заявка.
         validated_data (dict): Провалидированные изменяемые поля.
         changed_employee (EmployeeProfile | None): Сотрудник, внесший изменения.
+        actor_user (object | None): Текущий пользователь для проверки блокировки.
 
     Returns:
         GroupApplication: Обновлённая заявка.
@@ -545,6 +683,12 @@ def update_application_details(
     }
     changed_fields: list[str] = []
     with transaction.atomic():
+        locked_app = (
+            GroupApplication.objects.select_for_update().filter(pk=application.pk).first()
+        )
+        if locked_app is None:
+            raise ApplicationServiceError("Заявка не найдена.")
+        _assert_can_modify_application(locked_app, actor_user)
         for src_key, attr_name in field_mapping.items():
             if src_key in validated_data:
                 setattr(application, attr_name, validated_data[src_key])
