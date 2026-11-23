@@ -1,4 +1,4 @@
-"""Модели пользователей, профилей клиентов и сотрудников."""
+"""Модели пользователей, профилей, контактов, связей и договоров клиентов."""
 from typing import ClassVar
 
 from django.contrib.auth.base_user import BaseUserManager
@@ -6,6 +6,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 from src.core.models import TimestampedModel
+from src.dictionaries.models import ContactType, RelationType
 
 
 class EmployeeRole(models.TextChoices):
@@ -25,42 +26,83 @@ class ClientLifecycleStatus(models.TextChoices):
     ARCHIVED = "archived", "Archived"
 
 
+class ContractType(models.TextChoices):
+    """Типы договоров с клиентом."""
+
+    EDUCATION = "education", "Education"
+    OFFER = "offer", "Offer"
+
+
+class ContractStatus(models.TextChoices):
+    """Статусы договора с клиентом."""
+
+    DRAFT = "draft", "Draft"
+    ACTIVE = "active", "Active"
+    TERMINATED = "terminated", "Terminated"
+    EXPIRED = "expired", "Expired"
+
+
+class ConsentActionType(models.TextChoices):
+    """Типы действий аудита согласий."""
+
+    GRANTED = "granted", "Granted"
+    REVOKED = "revoked", "Revoked"
+
+
+class ConsentSignMethod(models.TextChoices):
+    """Способы подписания/подтверждения согласий."""
+
+    CHECKBOX = "checkbox", "Checkbox"
+    SMS_CODE = "sms_code", "SMS code"
+    PAPER = "paper", "Paper"
+
+
 class UserManager(BaseUserManager):
-    """Кастомный менеджер пользователей с аутентификацией по email."""
+    """Кастомный менеджер пользователей с аутентификацией по email и поддержкой создания без пароля."""
 
     use_in_migrations = True
 
-    def _create_user(self, email: str, password: str | None, **extra_fields: object) -> User:
+    def _create_user(
+        self,
+        email: str | None,
+        password: str | None,
+        **extra_fields: object,
+    ) -> User:
         """
-        Создаёт и сохраняет пользователя с нормализованным email и паролем.
+        Создаёт и сохраняет пользователя с нормализованным email (или None) и паролем.
 
         Args:
-            email (str): Адрес электронной почты пользователя.
-            password (str | None): Пароль в открытом виде или None.
+            email (str | None): Адрес электронной почты пользователя или None.
+            password (str | None): Пароль в открытом виде или None (вызывается set_unusable_password).
             **extra_fields (object): Дополнительные поля модели User.
 
         Returns:
             User: Созданный экземпляр пользователя.
         """
-        if not email:
-            raise ValueError("Необходимо указать email.")
-        normalized_email = self.normalize_email(email)
+        normalized_email = self.normalize_email(email).lower() if email else None
+        raw_phone = extra_fields.get("primary_phone")
+        if raw_phone == "":
+            extra_fields["primary_phone"] = None
+
         user = self.model(email=normalized_email, **extra_fields)
-        user.set_password(password)
+        if password:
+            user.set_password(password)
+        else:
+            user.set_unusable_password()
         user.save(using=self._db)
         return user
 
     def create_user(
         self,
-        email: str,
+        email: str | None = None,
         password: str | None = None,
         **extra_fields: object,
     ) -> User:
         """
-        Создаёт и сохраняет обычного пользователя с указанными email и паролем.
+        Создаёт и сохраняет обычного пользователя (при password=None — с непригодным паролем).
 
         Args:
-            email (str): Адрес электронной почты пользователя.
+            email (str | None): Адрес электронной почты пользователя или None.
             password (str | None): Пароль в открытом виде или None.
             **extra_fields (object): Дополнительные поля модели User.
 
@@ -88,6 +130,8 @@ class UserManager(BaseUserManager):
         Returns:
             User: Созданный экземпляр суперпользователя.
         """
+        if not email:
+            raise ValueError("Суперпользователь должен иметь email.")
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
         extra_fields.setdefault("is_active", True)
@@ -114,12 +158,12 @@ class User(AbstractUser):
         null=True,
         blank=True,
     )
-    email = models.EmailField(unique=True)
+    email = models.EmailField(unique=True, null=True, blank=True)
     first_name = models.CharField(max_length=48, blank=True)
     last_name = models.CharField(max_length=48, blank=True)
     middle_name = models.CharField(max_length=64, blank=True)
     birth_date = models.DateField(null=True, blank=True)
-    primary_phone = models.CharField(max_length=32, blank=True)
+    primary_phone = models.CharField(max_length=32, unique=True, null=True, blank=True)
     token_version = models.PositiveIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -134,11 +178,36 @@ class User(AbstractUser):
     @property
     def phone(self) -> str:
         """Псевдоним для обратной совместимости с полем primary_phone."""
-        return self.primary_phone
+        return self.primary_phone or ""
 
     def __str__(self) -> str:
-        """Возвращает email пользователя в качестве строкового представления."""
-        return self.email
+        """Возвращает email, телефон или строковый идентификатор пользователя."""
+        return self.email or self.primary_phone or f"Person#{self.pk}"
+
+
+class PersonContact(models.Model):
+    """Дополнительные и верифицированные контакты физического лица (`person_contacts`)."""
+
+    person = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="contacts",
+    )
+    contact_type = models.ForeignKey(
+        ContactType,
+        on_delete=models.PROTECT,
+        related_name="person_contacts",
+    )
+    value = models.CharField(max_length=255)
+    is_preferred = models.BooleanField(default=False)
+    is_verified = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "person_contacts"
+
+    def __str__(self) -> str:
+        """Возвращает строковое представление контакта."""
+        return f"{self.contact_type.name}: {self.value}"
 
 
 class ClientProfile(TimestampedModel):
@@ -161,7 +230,106 @@ class ClientProfile(TimestampedModel):
 
     def __str__(self) -> str:
         """Возвращает строковое представление профиля клиента."""
-        return f"Client: {self.user.email}"
+        return f"Client: {self.user}"
+
+
+class ClientRelationship(models.Model):
+    """Родственная или представительская связь между клиентами (`client_relationships`)."""
+
+    parent_client = models.ForeignKey(
+        ClientProfile,
+        on_delete=models.CASCADE,
+        related_name="child_relationships",
+    )
+    child_client = models.ForeignKey(
+        ClientProfile,
+        on_delete=models.CASCADE,
+        related_name="parent_relationships",
+    )
+    relation_type = models.ForeignKey(
+        RelationType,
+        on_delete=models.PROTECT,
+        related_name="client_relationships",
+    )
+
+    class Meta:
+        db_table = "client_relationships"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["parent_client", "child_client", "relation_type"],
+                name="uq_client_relationship",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Возвращает строковое представление связи родитель-ребёнок."""
+        return f"{self.parent_client} -> {self.child_client} ({self.relation_type.name})"
+
+
+class ClientContract(models.Model):
+    """Договор клиента на обучение или оферту (`client_contracts`)."""
+
+    client = models.ForeignKey(
+        ClientProfile,
+        on_delete=models.PROTECT,
+        related_name="contracts",
+    )
+    subject_client = models.ForeignKey(
+        ClientProfile,
+        on_delete=models.PROTECT,
+        related_name="subject_contracts",
+    )
+    contract_number = models.IntegerField(unique=True)
+    contract_type = models.CharField(
+        max_length=32,
+        choices=ContractType.choices,
+        default=ContractType.EDUCATION,
+    )
+    status = models.CharField(
+        max_length=32,
+        choices=ContractStatus.choices,
+        default=ContractStatus.DRAFT,
+    )
+    valid_from = models.DateTimeField()
+    valid_to = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "client_contracts"
+
+    def __str__(self) -> str:
+        """Возвращает номер и статус договора."""
+        return f"Contract #{self.contract_number} ({self.status})"
+
+
+class ContractConsentAudit(models.Model):
+    """Журнал аудита согласий по договору клиента (`contract_consent_audits`)."""
+
+    contract = models.ForeignKey(
+        ClientContract,
+        on_delete=models.CASCADE,
+        related_name="consent_audits",
+    )
+    action_type = models.CharField(
+        max_length=16,
+        choices=ConsentActionType.choices,
+    )
+    performed_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    sign_method = models.CharField(
+        max_length=16,
+        choices=ConsentSignMethod.choices,
+    )
+    sign_identifier = models.CharField(max_length=255)
+    hash_ip = models.CharField(max_length=255, blank=True)
+    user_agent = models.TextField(blank=True)
+    document_version = models.CharField(max_length=20)
+
+    class Meta:
+        db_table = "contract_consent_audits"
+
+    def __str__(self) -> str:
+        """Возвращает запись аудита согласия по договору."""
+        return f"ContractConsent({self.contract_id}, {self.action_type})"
 
 
 class EmployeeProfile(TimestampedModel):
@@ -186,4 +354,4 @@ class EmployeeProfile(TimestampedModel):
 
     def __str__(self) -> str:
         """Возвращает строковое представление профиля сотрудника."""
-        return f"{self.get_role_display()}: {self.user.email}"
+        return f"{self.get_role_display()}: {self.user}"

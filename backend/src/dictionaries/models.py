@@ -62,5 +62,33 @@ class StudyFormat(TimestampedModel):
         ordering = ("name",)
 
     def __str__(self) -> str:
-        """Возвращает строковое представление языка."""
+        """Возвращает строковое представление формата обучения."""
+        return self.name
+
+
+class ContactType(TimestampedModel):
+    """Тип контактных данных пользователя (телефон, email, Telegram и т.д.)."""
+
+    name = models.CharField(max_length=255, unique=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self) -> str:
+        """Возвращает название типа контакта."""
+        return self.name
+
+
+class RelationType(TimestampedModel):
+    """Тип родственной или представительской связи между клиентами."""
+
+    name = models.CharField(max_length=255, unique=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self) -> str:
+        """Возвращает название типа связи."""
         return self.name

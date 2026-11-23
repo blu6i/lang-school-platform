@@ -1,7 +1,14 @@
 """Сериализаторы справочников."""
 from rest_framework import serializers
 
-from src.dictionaries.models import Classroom, Language, Level, StudyFormat
+from src.dictionaries.models import (
+    Classroom,
+    ContactType,
+    Language,
+    Level,
+    RelationType,
+    StudyFormat,
+)
 
 
 class LanguageSerializer(serializers.ModelSerializer):
@@ -34,3 +41,19 @@ class StudyFormatSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudyFormat
         fields = ("id", "code", "name", "is_active")
+
+
+class ContactTypeSerializer(serializers.ModelSerializer):
+    """Сериализатор модели ContactType."""
+
+    class Meta:
+        model = ContactType
+        fields = ("id", "name", "is_active")
+
+
+class RelationTypeSerializer(serializers.ModelSerializer):
+    """Сериализатор модели RelationType."""
+
+    class Meta:
+        model = RelationType
+        fields = ("id", "name", "is_active")

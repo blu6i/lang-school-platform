@@ -2,11 +2,20 @@
 from rest_framework import permissions, viewsets
 
 from src.core.permissions import IsManager
-from src.dictionaries.models import Classroom, Language, Level, StudyFormat
+from src.dictionaries.models import (
+    Classroom,
+    ContactType,
+    Language,
+    Level,
+    RelationType,
+    StudyFormat,
+)
 from src.dictionaries.serializers import (
     ClassroomSerializer,
+    ContactTypeSerializer,
     LanguageSerializer,
     LevelSerializer,
+    RelationTypeSerializer,
     StudyFormatSerializer,
 )
 
@@ -56,3 +65,17 @@ class StudyFormatViewSet(BaseDictionaryViewSet):
 
     queryset = StudyFormat.objects.filter(is_active=True)
     serializer_class = StudyFormatSerializer
+
+
+class ContactTypeViewSet(BaseDictionaryViewSet):
+    """Справочник типов контактов."""
+
+    queryset = ContactType.objects.filter(is_active=True)
+    serializer_class = ContactTypeSerializer
+
+
+class RelationTypeViewSet(BaseDictionaryViewSet):
+    """Справочник типов родственных связей."""
+
+    queryset = RelationType.objects.filter(is_active=True)
+    serializer_class = RelationTypeSerializer
