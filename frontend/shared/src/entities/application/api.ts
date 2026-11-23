@@ -10,6 +10,7 @@ import type {
   ApplicationUpdatePayload,
   GroupApplication,
   GroupApplicationDetail,
+  NotificationsResponse,
   PublicApplicationCreatePayload,
   RelatedApplicationBrief,
 } from "./types";
@@ -133,5 +134,33 @@ export async function addApplicationNote(
     `/admissions/applications/${id}/notes/`,
     payload,
   );
+  return data;
+}
+
+export async function getNotifications(): Promise<NotificationsResponse> {
+  const { data } = await apiClient.get<NotificationsResponse>(
+    "/admissions/notifications/",
+  );
+  return data;
+}
+
+export async function markApplicationViewed(
+  id: number,
+): Promise<{ application_id: number; is_read: boolean }> {
+  const { data } = await apiClient.post<{
+    application_id: number;
+    is_read: boolean;
+  }>(`/admissions/applications/${id}/mark-viewed/`, {});
+  return data;
+}
+
+export async function markAllNotificationsRead(): Promise<{
+  marked_count: number;
+  unread_count: number;
+}> {
+  const { data } = await apiClient.post<{
+    marked_count: number;
+    unread_count: number;
+  }>("/admissions/notifications/read-all/", {});
   return data;
 }

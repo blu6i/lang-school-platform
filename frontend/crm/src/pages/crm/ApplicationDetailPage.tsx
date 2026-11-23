@@ -21,6 +21,7 @@ import {
   enrollApplication,
   getApplicationById,
   Input,
+  markApplicationViewed,
   StatusBadge,
   type StatusBadgeStatus,
   type StudyGroupItem,
@@ -167,6 +168,15 @@ export function ApplicationDetailPage() {
 
   const app = appQuery.data;
   const matchedClient = app?.matched_client ?? null;
+
+  React.useEffect(() => {
+    if (!Number.isFinite(appId) || appId <= 0 || !app) return;
+    void markApplicationViewed(appId).then(() => {
+      void queryClient.invalidateQueries({
+        queryKey: ["admissions", "notifications"],
+      });
+    });
+  }, [appId, app?.id, queryClient]);
 
   React.useEffect(() => {
     if (!app) return;

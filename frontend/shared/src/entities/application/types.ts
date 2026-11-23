@@ -118,6 +118,20 @@ export interface ApplicationNotePayload {
   description: string;
 }
 
+export interface ApplicationNotification {
+  id: number;
+  application_id: number;
+  applicant_name: string;
+  phone: string;
+  submitted_at: string;
+  is_read: boolean;
+}
+
+export interface NotificationsResponse {
+  unread_count: number;
+  results: ApplicationNotification[];
+}
+
 export interface PublicApplicationCreatePayload {
   first_name: string;
   last_name?: string;
