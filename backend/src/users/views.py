@@ -14,6 +14,7 @@ from src.core.permissions import IsManager
 from src.education.models import GroupMember
 from src.users.models import ClientProfile
 from src.users.serializers import (
+    AddChildToParentSerializer,
     ClientDetailSerializer,
     ClientGroupMembershipSerializer,
     ClientListItemSerializer,
@@ -30,6 +31,7 @@ from src.users.services import (
     PersonInput,
     archive_client_profile,
     confirm_client_pdn,
+    create_child_for_existing_parent,
     create_client_without_password,
     update_client_profile,
 )
@@ -178,6 +180,24 @@ class ClientListCreateView(APIView):
         payload: dict = {"client": ClientProfileSerializer(client_profile).data}
         if parent_profile is not None:
             payload["parent"] = ClientProfileSerializer(parent_profile).data
+
+        application_id = data.get("application_id")
+        if application_id is not None:
+            from src.admissions.models import GroupApplication
+
+            application = GroupApplication.objects.filter(pk=application_id).first()
+            if application is not None:
+                if parent_profile is not None:
+                    application.client_applicant = parent_profile
+                    application.target_client_child = client_profile
+                else:
+                    application.client_applicant = client_profile
+                application.converted_client = client_profile
+                application.save(
+                    update_fields=["client_applicant", "target_client_child", "converted_client"]
+                )
+                payload["application_id"] = application.pk
+
         return Response(payload, status=status.HTTP_201_CREATED)
 
 
@@ -334,4 +354,61 @@ class ClientGroupsView(APIView):
         return Response(
             ClientGroupMembershipSerializer(memberships, many=True).data,
             status=status.HTTP_200_OK,
+        )
+
+
+class ClientChildrenCreateView(APIView):
+    """Создание профиля ребёнка и привязка к существующему родителю."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Создаёт профиль ребёнка без пароля и привязывает его к родителю `pk`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор `ClientProfile` родителя/представителя.
+
+        Returns:
+            Response: Созданный профиль ребёнка со статусом 201.
+        """
+        parent_profile = get_object_or_404(
+            ClientProfile.objects.select_related("user"),
+            pk=pk,
+        )
+        serializer = AddChildToParentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        child_profile = create_child_for_existing_parent(
+            parent_profile=parent_profile,
+            child_data=PersonInput(
+                first_name=data["first_name"],
+                last_name=data["last_name"],
+                middle_name=data.get("middle_name", ""),
+                birth_date=data["birth_date"],
+            ),
+            relation_type=data["relation_type_id"],
+        )
+
+        application_id = data.get("application_id")
+        if application_id is not None:
+            from src.admissions.models import GroupApplication
+
+            application = GroupApplication.objects.filter(pk=application_id).first()
+            if application is not None:
+                application.client_applicant = parent_profile
+                application.target_client_child = child_profile
+                application.converted_client = child_profile
+                application.save(
+                    update_fields=["client_applicant", "target_client_child", "converted_client"]
+                )
+
+        return Response(
+            {
+                "child": ClientProfileSerializer(child_profile).data,
+                "parent": ClientProfileSerializer(parent_profile).data,
+            },
+            status=status.HTTP_201_CREATED,
         )

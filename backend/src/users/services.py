@@ -380,3 +380,45 @@ def archive_client_profile(client_profile: ClientProfile) -> ClientProfile:
         client_profile.lifecycle_status = ClientLifecycleStatus.ARCHIVED
         client_profile.save(update_fields=["lifecycle_status"])
     return client_profile
+
+
+def create_child_for_existing_parent(
+    *,
+    parent_profile: ClientProfile,
+    child_data: PersonInput,
+    relation_type: RelationType,
+    lifecycle_status: str = ClientLifecycleStatus.ACTIVE,
+) -> ClientProfile:
+    """
+    Создаёт профиль ребёнка без пароля и связывает его с существующим родителем.
+
+    Args:
+        parent_profile (ClientProfile): Существующий профиль родителя/представителя.
+        child_data (PersonInput): ФИО и дата рождения ребёнка.
+        relation_type (RelationType): Тип родственной связи из словаря.
+        lifecycle_status (str): Начальный статус жизненного цикла ребёнка.
+
+    Returns:
+        ClientProfile: Созданный профиль ребёнка.
+    """
+    with transaction.atomic():
+        child_user = User.objects.create_user(
+            email=None,
+            password=None,
+            first_name=child_data.first_name.strip(),
+            last_name=child_data.last_name.strip(),
+            middle_name=child_data.middle_name.strip(),
+            birth_date=child_data.birth_date,
+            primary_phone=None,
+            is_active=True,
+        )
+        child_profile = ClientProfile.objects.create(
+            user=child_user,
+            lifecycle_status=lifecycle_status,
+        )
+        ClientRelationship.objects.create(
+            parent_client=parent_profile,
+            child_client=child_profile,
+            relation_type=relation_type,
+        )
+    return child_profile

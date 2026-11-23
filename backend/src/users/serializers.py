@@ -102,6 +102,7 @@ class CreateClientSerializer(serializers.Serializer):
         allow_null=True,
     )
     parent = ParentInputSerializer(required=False, allow_null=True)
+    application_id = serializers.IntegerField(required=False, allow_null=True, default=None)
 
     def validate(self, attrs: dict) -> dict:
         """
@@ -153,15 +154,40 @@ class PersonContactSerializer(serializers.ModelSerializer):
 
 
 class ClientGroupMembershipSerializer(serializers.ModelSerializer):
-    """Сериализатор участия клиента в учебной группе."""
+    """Сериализатор участия клиента в учебной группе с проверкой допуска по 152-ФЗ."""
 
     group_name = serializers.CharField(source="group.name", read_only=True)
     group_status = serializers.CharField(source="group.lifecycle_status", read_only=True)
     schedule_summary = serializers.CharField(source="group.schedule_summary", read_only=True)
+    has_pdn_consent = serializers.SerializerMethodField()
 
     class Meta:
         model = GroupMember
-        fields = ("id", "group", "group_name", "group_status", "schedule_summary", "is_active")
+        fields = (
+            "id",
+            "group",
+            "group_name",
+            "group_status",
+            "schedule_summary",
+            "is_active",
+            "has_pdn_consent",
+        )
+
+    def get_has_pdn_consent(self, obj: GroupMember) -> bool:
+        """
+        Проверяет наличие активного согласия ПДн в `contract_consent_audits` (152-ФЗ).
+
+        Args:
+            obj (GroupMember): Запись участия клиента в группе.
+
+        Returns:
+            bool: True, если клиент допущен к занятиям (согласие ПДн подписано).
+        """
+        return ContractConsentAudit.objects.filter(
+            contract__subject_client=obj.client,
+            action_type="granted",
+            revoked_at__isnull=True,
+        ).exists()
 
 
 class ContractConsentAuditSerializer(serializers.ModelSerializer):
@@ -400,3 +426,16 @@ class ConfirmPdnSerializer(serializers.Serializer):
         allow_blank=True,
         default="",
     )
+
+
+class AddChildToParentSerializer(serializers.Serializer):
+    """Сериализатор добавления ребёнка к существующему родителю."""
+
+    first_name = serializers.CharField(max_length=48)
+    last_name = serializers.CharField(max_length=48)
+    middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    birth_date = serializers.DateField()
+    relation_type_id = serializers.PrimaryKeyRelatedField(
+        queryset=RelationType.objects.filter(is_active=True),
+    )
+    application_id = serializers.IntegerField(required=False, allow_null=True, default=None)
