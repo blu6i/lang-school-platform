@@ -16,6 +16,7 @@ import { cn } from "../lib/utils";
 export type StatusBadgeStatus =
   | "active"
   | "in_progress"
+  | "on_hold"
   | "open_set"
   | "archived"
   | "error"
@@ -43,6 +44,13 @@ const STATUS_CONFIG: Record<StatusBadgeStatus, StatusConfig> = {
   },
   in_progress: {
     defaultLabel: "В работе",
+    bgClass: "bg-[var(--status-warning-bg,#fdf6ed)]",
+    textClass: "text-[var(--status-warning-fg,#b86b1b)]",
+    hoverBorderClass: "hover:border-[var(--status-warning-fg,#b86b1b)]",
+    icon: Clock,
+  },
+  on_hold: {
+    defaultLabel: "Ожидание",
     bgClass: "bg-[var(--status-warning-bg,#fdf6ed)]",
     textClass: "text-[var(--status-warning-fg,#b86b1b)]",
     hoverBorderClass: "hover:border-[var(--status-warning-fg,#b86b1b)]",

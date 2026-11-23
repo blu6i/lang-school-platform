@@ -2,9 +2,9 @@ import type { ClientDetail } from "../user/types";
 
 export type ApplicationStatus =
   | "new"
-  | "in_progress"
+  | "in_review"
+  | "on_hold"
   | "approved"
-  | "enrolled"
   | "rejected"
   | "canceled";
 
@@ -75,6 +75,12 @@ export interface GroupApplication {
   target_group: number | null;
   current_status: ApplicationStatus;
   submitted_at: string;
+  locked_by: number | null;
+  locked_by_name: string | null;
+  locked_at: string | null;
+  is_locked_by_me: boolean;
+  can_take_in_work: boolean;
+  is_readonly: boolean;
   audits: GroupApplicationAudit[];
 }
 
@@ -149,6 +155,7 @@ export interface ApplicationUpdatePayload {
 export interface ApplicationStatusTransitionPayload {
   new_status: ApplicationStatus;
   description?: string;
+  release_lock?: boolean;
 }
 
 export interface Enrollment {

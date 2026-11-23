@@ -512,9 +512,10 @@ export interface SaveStatusConfirmModalProps {
   newStatusLabel: string;
   newBadgeStatus: StatusBadgeStatus;
   isStatusChanged: boolean;
+  isOnHold?: boolean;
   note: string;
   loading?: boolean;
-  onConfirm: () => void;
+  onConfirm: (releaseLock: boolean) => void;
 }
 
 export function SaveStatusConfirmModal({
@@ -525,10 +526,19 @@ export function SaveStatusConfirmModal({
   newStatusLabel,
   newBadgeStatus,
   isStatusChanged,
+  isOnHold = false,
   note,
   loading = false,
   onConfirm,
 }: SaveStatusConfirmModalProps) {
+  const [releaseLock, setReleaseLock] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) {
+      setReleaseLock(false);
+    }
+  }, [open]);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[480px] rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
@@ -570,6 +580,63 @@ export function SaveStatusConfirmModal({
           </div>
         )}
 
+        {isOnHold && (
+          <div className="space-y-2 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] p-3.5">
+            <p className="text-[13px] font-semibold text-[var(--text-primary,#1a202c)]">
+              Продолжить работу с заявкой или освободить её?
+            </p>
+            <div className="space-y-2">
+              <label
+                className={`flex cursor-pointer items-start gap-2.5 rounded-[8px] border px-3 py-2.5 transition-colors ${
+                  !releaseLock
+                    ? "border-[var(--brand-primary,#2d5a4c)] bg-[var(--surface-card-base,white)]"
+                    : "border-transparent hover:bg-[var(--surface-card-base,white)]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="on_hold_lock_action"
+                  checked={!releaseLock}
+                  onChange={() => setReleaseLock(false)}
+                  className="mt-0.5 accent-[var(--brand-primary,#2d5a4c)]"
+                />
+                <div>
+                  <p className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
+                    Продолжить работать с текущей заявкой
+                  </p>
+                  <p className="text-[12px] text-[var(--text-muted,#718096)]">
+                    Заявка останется закреплённой за вами для редактирования.
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`flex cursor-pointer items-start gap-2.5 rounded-[8px] border px-3 py-2.5 transition-colors ${
+                  releaseLock
+                    ? "border-[var(--brand-primary,#2d5a4c)] bg-[var(--surface-card-base,white)]"
+                    : "border-transparent hover:bg-[var(--surface-card-base,white)]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="on_hold_lock_action"
+                  checked={releaseLock}
+                  onChange={() => setReleaseLock(true)}
+                  className="mt-0.5 accent-[var(--brand-primary,#2d5a4c)]"
+                />
+                <div>
+                  <p className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
+                    Освободить работу с заявкой
+                  </p>
+                  <p className="text-[12px] text-[var(--text-muted,#718096)]">
+                    Блокировка будет снята, и другой сотрудник сможет взять заявку.
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
+        )}
+
         <DialogFooter className="gap-2.5 pt-1">
           <Button
             variant="ghost"
@@ -582,7 +649,7 @@ export function SaveStatusConfirmModal({
             variant="primary"
             size="md"
             loading={loading}
-            onClick={onConfirm}
+            onClick={() => onConfirm(isOnHold ? releaseLock : false)}
             leadingIcon={<Check className="size-5" />}
           >
             Подтвердить и сохранить

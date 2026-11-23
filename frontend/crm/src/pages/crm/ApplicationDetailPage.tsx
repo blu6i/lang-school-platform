@@ -3,8 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowLeft,
+  Clock,
   Copy,
+  Eye,
+  Lock,
   Plus,
+  Unlock,
   UserCheck,
   UserPlus,
   Users,
@@ -21,9 +25,11 @@ import {
   enrollApplication,
   getApplicationById,
   Input,
+  releaseApplicationLock,
   StatusBadge,
   type StatusBadgeStatus,
   type StudyGroupItem,
+  takeApplicationInWork,
   Tooltip,
   transitionApplicationStatus,
   updateApplication,
@@ -43,18 +49,18 @@ import { GroupSelectModal } from "../../components/GroupSelectModal";
 
 const STATUS_TO_BADGE: Record<ApplicationStatus, StatusBadgeStatus> = {
   new: "new",
-  in_progress: "in_progress",
+  in_review: "in_progress",
+  on_hold: "on_hold",
   approved: "enrolled",
-  enrolled: "enrolled",
   rejected: "rejected",
   canceled: "archived",
 };
 
 const STATUS_LABELS: Record<ApplicationStatus, string> = {
   new: "Новый",
-  in_progress: "В работе",
+  in_review: "В работе",
+  on_hold: "Ожидание",
   approved: "Одобрен",
-  enrolled: "Зачислен",
   rejected: "Отказ",
   canceled: "Отменён",
 };
@@ -146,7 +152,7 @@ export function ApplicationDetailPage() {
 
   // Status & note
   const [newStatus, setNewStatus] =
-    React.useState<ApplicationStatus>("in_progress");
+    React.useState<ApplicationStatus>("in_review");
   const [statusComment, setStatusComment] = React.useState("");
 
   // Modals
@@ -163,6 +169,7 @@ export function ApplicationDetailPage() {
     queryKey: ["admissions", "application", appId],
     queryFn: () => getApplicationById(appId),
     enabled: Number.isFinite(appId) && appId > 0,
+    refetchOnMount: "always",
   });
 
   const app = appQuery.data;
@@ -376,22 +383,49 @@ export function ApplicationDetailPage() {
     },
   });
 
+  const takeInWorkMutation = useMutation({
+    mutationFn: () => takeApplicationInWork(appId),
+    onSuccess: () => {
+      toast.success("Заявка взята в работу.");
+      invalidateApp();
+    },
+    onError: (err: unknown) => {
+      toast.error(extractApiError(err, "Не удалось взять заявку в работу."));
+    },
+  });
+
+  const releaseLockMutation = useMutation({
+    mutationFn: () => releaseApplicationLock(appId),
+    onSuccess: () => {
+      toast.success("Заявка освобождена.");
+      invalidateApp();
+    },
+    onError: (err: unknown) => {
+      toast.error(extractApiError(err, "Не удалось освободить заявку."));
+    },
+  });
+
   const saveStatusOrNoteMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (releaseLock: boolean) => {
       if (!app) return;
-      if (newStatus === app.current_status) {
+      if (newStatus === app.current_status && newStatus !== "on_hold") {
         if (!statusComment.trim()) return;
         return addApplicationNote(appId, { description: statusComment.trim() });
       }
       return transitionApplicationStatus(appId, {
         new_status: newStatus,
         description: statusComment.trim(),
+        release_lock: releaseLock,
       });
     },
-    onSuccess: () => {
+    onSuccess: (_data, releaseLock) => {
       setSaveStatusModalOpen(false);
       setStatusComment("");
-      toast.success("Статус и заметка сохранены.");
+      toast.success(
+        releaseLock
+          ? "Статус сохранён, заявка освобождена."
+          : "Статус и заметка сохранены.",
+      );
       invalidateApp();
     },
     onError: (err: unknown) => {
@@ -443,6 +477,17 @@ export function ApplicationDetailPage() {
 
   const activeGroupId = selectedGroup?.id ?? app.target_group;
   const activeGroupName = selectedGroup?.name ?? app.target_group_name;
+  const isReadonly = app.is_readonly;
+  const isFinalStatus =
+    app.current_status === "approved" ||
+    app.current_status === "rejected" ||
+    app.current_status === "canceled";
+  const isRejecting =
+    newStatus === "rejected" && app.current_status !== "rejected";
+  const isSaveDisabled =
+    isReadonly ||
+    (newStatus === app.current_status && !statusComment.trim()) ||
+    (isRejecting && !statusComment.trim());
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5 pb-10">
@@ -471,15 +516,64 @@ export function ApplicationDetailPage() {
           />
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => setDuplicateModalOpen(true)}
-          leadingIcon={<Copy className="size-4" />}
-        >
-          Создать копию
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {!isReadonly && (
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={releaseLockMutation.isPending}
+              onClick={() => releaseLockMutation.mutate()}
+              leadingIcon={<Unlock className="size-4" />}
+            >
+              Освободить
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setDuplicateModalOpen(true)}
+            leadingIcon={<Copy className="size-4" />}
+          >
+            Создать копию
+          </Button>
+        </div>
       </div>
+
+      {/* Readonly / Lock banner */}
+      {isReadonly && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] px-4 py-3 ${
+            app.can_take_in_work
+              ? "bg-[var(--surface-card-subtle,#faf9f5)]"
+              : "bg-[var(--status-warning-bg,#fdf6ed)]"
+          }`}
+        >
+          <div className="flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
+            {app.can_take_in_work ? (
+              <Eye className="size-4 shrink-0 text-[var(--text-secondary,#4a5568)]" />
+            ) : (
+              <Lock className="size-4 shrink-0 text-[var(--status-warning-fg,#b86b1b)]" />
+            )}
+            <span>
+              {app.can_take_in_work
+                ? "Режим просмотра. Заявка свободна — возьмите её в работу, чтобы редактировать."
+                : `Режим просмотра. Заявку сейчас обрабатывает: ${app.locked_by_name ?? `Сотрудник #${app.locked_by}`}.`}
+            </span>
+          </div>
+
+          {app.can_take_in_work && (
+            <Button
+              variant="primary"
+              size="sm"
+              loading={takeInWorkMutation.isPending}
+              onClick={() => takeInWorkMutation.mutate()}
+              leadingIcon={<Clock className="size-4" />}
+            >
+              Взять в работу
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Related applications banner (154:1133) */}
       {app.related_applications.length > 0 && (
@@ -578,7 +672,7 @@ export function ApplicationDetailPage() {
             <Button
               variant="primary"
               size="sm"
-              disabled={!canCreateClient}
+              disabled={isReadonly || !canCreateClient}
               onClick={() => setCreateClientModalOpen(true)}
               leadingIcon={<UserPlus className="size-4" />}
             >
@@ -594,8 +688,8 @@ export function ApplicationDetailPage() {
             required={!matchedClient}
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
-            locked={Boolean(matchedClient)}
-            readOnly={Boolean(matchedClient)}
+            locked={isReadonly || Boolean(matchedClient)}
+            readOnly={isReadonly || Boolean(matchedClient)}
             placeholder="Иванов"
           />
           <Input
@@ -603,16 +697,16 @@ export function ApplicationDetailPage() {
             required={!matchedClient}
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
-            locked={Boolean(matchedClient)}
-            readOnly={Boolean(matchedClient)}
+            locked={isReadonly || Boolean(matchedClient)}
+            readOnly={isReadonly || Boolean(matchedClient)}
             placeholder="Иван"
           />
           <Input
             label="Отчество"
             value={middleName}
             onChange={(e) => setMiddleName(e.target.value)}
-            locked={Boolean(matchedClient)}
-            readOnly={Boolean(matchedClient)}
+            locked={isReadonly || Boolean(matchedClient)}
+            readOnly={isReadonly || Boolean(matchedClient)}
             placeholder="Иванович"
           />
         </div>
@@ -624,16 +718,16 @@ export function ApplicationDetailPage() {
             fieldType="phone"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            locked={Boolean(matchedClient)}
-            readOnly={Boolean(matchedClient)}
+            locked={isReadonly || Boolean(matchedClient)}
+            readOnly={isReadonly || Boolean(matchedClient)}
           />
           <Input
             label="Электронная почта (Email)"
             fieldType="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            locked={Boolean(matchedClient)}
-            readOnly={Boolean(matchedClient)}
+            locked={isReadonly || Boolean(matchedClient)}
+            readOnly={isReadonly || Boolean(matchedClient)}
           />
         </div>
 
@@ -649,8 +743,8 @@ export function ApplicationDetailPage() {
               if (iso) setComputedAge(calculateAgeFromIso(iso));
             }}
             onBlur={handleBirthDateBlur}
-            locked={Boolean(matchedClient)}
-            readOnly={Boolean(matchedClient)}
+            locked={isReadonly || Boolean(matchedClient)}
+            readOnly={isReadonly || Boolean(matchedClient)}
           />
           <Input
             label="Возраст"
@@ -669,12 +763,18 @@ export function ApplicationDetailPage() {
           </h2>
           <Tooltip
             placement="left"
-            content={!matchedClient ? "Создайте профиль клиента" : undefined}
+            content={
+              isReadonly
+                ? "Возьмите заявку в работу для редактирования"
+                : !matchedClient
+                  ? "Создайте профиль клиента"
+                  : undefined
+            }
           >
             <Button
               variant="tertiary"
               size="sm"
-              disabled={!matchedClient}
+              disabled={isReadonly || !matchedClient}
               onClick={() => setAddChildModalOpen(true)}
               leadingIcon={<Plus className="size-4" />}
             >
@@ -756,15 +856,17 @@ export function ApplicationDetailPage() {
           <Tooltip
             placement="left"
             content={
-              !matchedClient
-                ? "В текущей заявке нет активных субъектов"
-                : undefined
+              isReadonly
+                ? "Возьмите заявку в работу для редактирования"
+                : !matchedClient
+                  ? "В текущей заявке нет активных субъектов"
+                  : undefined
             }
           >
             <Button
               variant="secondary"
               size="sm"
-              disabled={!matchedClient}
+              disabled={isReadonly || !matchedClient}
               onClick={() => setSubjectModalOpen(true)}
               leadingIcon={<UserCheck className="size-4" />}
             >
@@ -807,15 +909,17 @@ export function ApplicationDetailPage() {
           <Tooltip
             placement="left"
             content={
-              !matchedClient || !currentSubject
-                ? "Не выбран субъект"
-                : undefined
+              isReadonly
+                ? "Возьмите заявку в работу для редактирования"
+                : !matchedClient || !currentSubject
+                  ? "Не выбран субъект"
+                  : undefined
             }
           >
             <Button
               variant="tertiary"
               size="sm"
-              disabled={!matchedClient || !currentSubject}
+              disabled={isReadonly || !matchedClient || !currentSubject}
               onClick={() => setGroupModalOpen(true)}
               leadingIcon={<Users className="size-4" />}
             >
@@ -828,15 +932,17 @@ export function ApplicationDetailPage() {
           <Tooltip
             placement="left"
             content={
-              !currentSubject || !activeGroupId
-                ? "Не все обязательные поля заполнены"
-                : undefined
+              isReadonly
+                ? "Возьмите заявку в работу для редактирования"
+                : !currentSubject || !activeGroupId
+                  ? "Не все обязательные поля заполнены"
+                  : undefined
             }
           >
             <Button
               variant="primary"
               size="md"
-              disabled={!currentSubject || !activeGroupId}
+              disabled={isReadonly || !currentSubject || !activeGroupId}
               onClick={() => setEnrollModalOpen(true)}
             >
               Зачислить в группу
@@ -874,15 +980,18 @@ export function ApplicationDetailPage() {
             <Input
               label="Новый статус (или оставить текущим)"
               fieldType="select"
+              disabled={isReadonly || isFinalStatus}
               value={newStatus}
               onChange={(e) =>
                 setNewStatus(e.target.value as ApplicationStatus)
               }
               options={[
                 { value: "new", label: "Новый" },
-                { value: "in_progress", label: "В работе" },
+                { value: "in_review", label: "В работе" },
+                { value: "on_hold", label: "Ожидание" },
                 { value: "approved", label: "Одобрен" },
                 { value: "rejected", label: "Отказ" },
+                { value: "canceled", label: "Отменён" },
               ]}
             />
           </div>
@@ -890,14 +999,22 @@ export function ApplicationDetailPage() {
 
         <div className="space-y-1.5">
           <label className="text-[13px] font-medium text-[var(--text-secondary,#4a5568)]">
-            Комментарий к изменению статуса или заметка
+            {isRejecting
+              ? "Комментарий к отказу (обязательно)"
+              : "Комментарий к изменению статуса или заметка"}
           </label>
           <textarea
             rows={2}
+            disabled={isReadonly}
+            readOnly={isReadonly}
             value={statusComment}
             onChange={(e) => setStatusComment(e.target.value)}
-            placeholder="Заметка сохранится в истории вместе с выбранным статусом..."
-            className="w-full rounded-[var(--radius-md,8px)] border border-[var(--border-input,#d9d5ca)] bg-[var(--surface-input,white)] px-3 py-2 text-[14px] text-[var(--text-primary,#1a202c)] outline-none focus:border-2 focus:border-[var(--border-focus,#2d5a4c)]"
+            placeholder={
+              isRejecting
+                ? "Укажите причину отказа в комментарии..."
+                : "Заметка сохранится в истории вместе с выбранным статусом..."
+            }
+            className="w-full rounded-[var(--radius-md,8px)] border border-[var(--border-input,#d9d5ca)] bg-[var(--surface-input,white)] px-3 py-2 text-[14px] text-[var(--text-primary,#1a202c)] outline-none focus:border-2 focus:border-[var(--border-focus,#2d5a4c)] disabled:cursor-not-allowed disabled:bg-[var(--surface-card-subtle,#faf9f5)] disabled:text-[var(--text-muted,#718096)]"
           />
         </div>
 
@@ -905,9 +1022,7 @@ export function ApplicationDetailPage() {
           <Button
             variant="primary"
             size="md"
-            disabled={
-              newStatus === app.current_status && !statusComment.trim()
-            }
+            disabled={isSaveDisabled}
             onClick={() => setSaveStatusModalOpen(true)}
           >
             Сохранить статус и заметку
@@ -1030,9 +1145,10 @@ export function ApplicationDetailPage() {
         newStatusLabel={STATUS_LABELS[newStatus] ?? newStatus}
         newBadgeStatus={STATUS_TO_BADGE[newStatus] ?? "new"}
         isStatusChanged={newStatus !== app.current_status}
+        isOnHold={newStatus === "on_hold"}
         note={statusComment.trim()}
         loading={saveStatusOrNoteMutation.isPending}
-        onConfirm={() => saveStatusOrNoteMutation.mutate()}
+        onConfirm={(releaseLock) => saveStatusOrNoteMutation.mutate(releaseLock)}
       />
     </div>
   );

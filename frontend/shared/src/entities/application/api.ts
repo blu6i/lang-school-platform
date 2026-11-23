@@ -135,3 +135,23 @@ export async function addApplicationNote(
   );
   return data;
 }
+
+export async function takeApplicationInWork(
+  id: number,
+): Promise<GroupApplicationDetail> {
+  const { data } = await apiClient.post<GroupApplicationDetail>(
+    `/admissions/applications/${id}/take/`,
+    {},
+  );
+  return data;
+}
+
+export async function releaseApplicationLock(
+  id: number,
+): Promise<GroupApplicationDetail> {
+  const { data } = await apiClient.post<GroupApplicationDetail>(
+    `/admissions/applications/${id}/release/`,
+    {},
+  );
+  return data;
+}

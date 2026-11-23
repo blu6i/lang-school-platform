@@ -1,43 +1,85 @@
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Clock, Copy, Eye, MoreHorizontal } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import {
   type ApplicationStatus,
-  Button,
   DataTable,
   type DataTableColumn,
+  Dialog,
+  DialogContent,
+  duplicateApplication,
   getApplicationsList,
   type GroupApplication,
+  IconButton,
+  RowActionsMenu,
   StatusBadge,
   type StatusBadgeStatus,
+  takeApplicationInWork,
   useLanguages,
+  useLevels,
+  useToast,
 } from "@lang-school/shared";
 
 const STATUS_BADGE_MAP: Record<ApplicationStatus, StatusBadgeStatus> = {
   new: "new",
-  in_progress: "in_progress",
+  in_review: "in_progress",
+  on_hold: "on_hold",
   approved: "enrolled",
-  enrolled: "enrolled",
   rejected: "rejected",
   canceled: "archived",
 };
 
 const STATUS_LABEL_MAP: Record<ApplicationStatus, string> = {
-  new: "Новая",
-  in_progress: "В работе",
-  approved: "Одобрена",
-  enrolled: "Зачислен",
+  new: "Новый",
+  in_review: "В работе",
+  on_hold: "Ожидание",
+  approved: "Одобрен",
   rejected: "Отказ",
-  canceled: "Отменена",
+  canceled: "Отменён",
 };
+
+function calculateAge(isoDate: string | null | undefined): number | null {
+  if (!isoDate) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]) - 1;
+  const d = Number(match[3]);
+  const today = new Date();
+  let age = today.getFullYear() - y;
+  if (
+    today.getMonth() < m ||
+    (today.getMonth() === m && today.getDate() < d)
+  ) {
+    age -= 1;
+  }
+  return age >= 0 ? age : null;
+}
+
+function formatPhoneDisplay(raw: string | null | undefined): string {
+  if (!raw) return "—";
+  let digits = raw.replace(/\D/g, "");
+  if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
+    digits = digits.slice(1);
+  }
+  if (digits.length !== 10) return raw;
+  return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 8)}-${digits.slice(8, 10)}`;
+}
 
 export function ApplicationsFunnelPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const toast = useToast();
   const languages = useLanguages();
+  const levels = useLevels();
 
   const [activeTab, setActiveTab] = React.useState("all");
   const [search, setSearch] = React.useState("");
+  const [actionsApp, setActionsApp] = React.useState<GroupApplication | null>(
+    null,
+  );
 
   const appsQuery = useQuery({
     queryKey: ["admissions", "applications", activeTab],
@@ -45,6 +87,42 @@ export function ApplicationsFunnelPage() {
       getApplicationsList(
         activeTab === "all" ? undefined : { status: activeTab },
       ),
+  });
+
+  const takeInWorkMutation = useMutation({
+    mutationFn: (id: number) => takeApplicationInWork(id),
+    onSuccess: (updated) => {
+      setActionsApp(null);
+      toast.success(`Заявка № ${updated.id} взята в работу.`);
+      void queryClient.invalidateQueries({
+        queryKey: ["admissions", "applications"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["admissions", "application", updated.id],
+      });
+    },
+    onError: (err: unknown) => {
+      setActionsApp(null);
+      const detail = (err as { response?: { data?: { detail?: string } } })
+        ?.response?.data?.detail;
+      toast.error(detail || "Не удалось взять заявку в работу.");
+    },
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: (id: number) => duplicateApplication(id),
+    onSuccess: (copy) => {
+      setActionsApp(null);
+      toast.success(`Создана копия заявки № ${copy.id}.`);
+      void queryClient.invalidateQueries({
+        queryKey: ["admissions", "applications"],
+      });
+      navigate(`/applications/${copy.id}`);
+    },
+    onError: () => {
+      setActionsApp(null);
+      toast.error("Не удалось создать копию заявки.");
+    },
   });
 
   const filtered = React.useMemo(() => {
@@ -68,7 +146,7 @@ export function ApplicationsFunnelPage() {
   const columns: DataTableColumn<GroupApplication>[] = [
     {
       key: "id",
-      header: "№",
+      header: "Номер",
       widthMode: "hug",
       render: (row) => (
         <span className="font-semibold text-[var(--text-primary,#1a202c)]">
@@ -78,44 +156,88 @@ export function ApplicationsFunnelPage() {
     },
     {
       key: "applicant",
-      header: "Заявитель и контакты",
+      header: "Заявитель",
       render: (row) => {
         const g = row.guest_applicant;
+        const isMinor = Boolean(
+          row.target_guest_child || row.target_client_child,
+        );
         const name = g
           ? [g.last_name, g.first_name, g.middle_name].filter(Boolean).join(" ")
-          : `Клиент #${row.client_applicant ?? "—"}`;
+          : row.client_applicant
+            ? `Клиент #${row.client_applicant}`
+            : "—";
+        const age = calculateAge(
+          row.target_guest_child?.birth_date ?? g?.birth_date,
+        );
+        const categoryText = isMinor
+          ? "Несовершеннолетний"
+          : age !== null
+            ? age < 18
+              ? "Несовершеннолетний"
+              : "Взрослый"
+            : "—";
+
         return (
-          <div className="flex flex-col">
+          <button
+            type="button"
+            onClick={() => navigate(`/applications/${row.id}`)}
+            className="flex flex-col text-left cursor-pointer hover:underline"
+          >
             <span className="font-medium text-[var(--text-primary,#1a202c)]">
-              {name}
+              {name || "—"}
             </span>
             <span className="text-[12px] text-[var(--text-muted,#718096)]">
-              {g?.phone ?? "—"} {g?.email ? `· ${g.email}` : ""}
+              {categoryText} · {age !== null ? `${age} лет` : "—"}
+            </span>
+          </button>
+        );
+      },
+    },
+    {
+      key: "contacts",
+      header: "Контакты",
+      render: (row) => {
+        const g = row.guest_applicant;
+        return (
+          <div className="flex flex-col">
+            <span className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
+              {formatPhoneDisplay(g?.phone)}
+            </span>
+            <span className="text-[12px] text-[var(--text-muted,#718096)]">
+              {g?.email || "—"}
             </span>
           </div>
         );
       },
     },
     {
-      key: "type",
-      header: "Категория",
+      key: "language_level",
+      header: "Язык и уровень",
       render: (row) => {
-        const isMinor = Boolean(row.target_guest_child || row.target_client_child);
+        const lang = row.target_language
+          ? languages.data?.find((l) => l.id === row.target_language)?.name ??
+            `Язык #${row.target_language}`
+          : "—";
+        const lvlObj = row.target_level
+          ? levels.data?.find((l) => l.id === row.target_level)
+          : undefined;
+        const levelText = lvlObj
+          ? `${lvlObj.code} — ${lvlObj.name}`
+          : row.target_level
+            ? `Уровень #${row.target_level}`
+            : "—";
+
         return (
-          <StatusBadge
-            status={isMinor ? "open_set" : "draft"}
-            showLeadingIcon={false}
-            label={isMinor ? "Несовершеннолетний" : "Взрослый"}
-          />
+          <div className="flex flex-col">
+            <span className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
+              {lang}
+            </span>
+            <span className="text-[12px] text-[var(--text-muted,#718096)]">
+              {levelText}
+            </span>
+          </div>
         );
-      },
-    },
-    {
-      key: "language",
-      header: "Язык",
-      render: (row) => {
-        const lang = languages.data?.find((l) => l.id === row.target_language);
-        return <span>{lang?.name ?? `#${row.target_language}`}</span>;
       },
     },
     {
@@ -130,17 +252,17 @@ export function ApplicationsFunnelPage() {
     },
     {
       key: "actions",
-      header: "",
+      header: "Действия",
       align: "right",
       widthMode: "hug",
       render: (row) => (
-        <Button
-          variant="tertiary"
+        <IconButton
+          variant="ghost"
           size="sm"
-          onClick={() => navigate(`/applications/${row.id}`)}
-        >
-          Открыть
-        </Button>
+          aria-label="Действия с заявкой"
+          onClick={() => setActionsApp(row)}
+          icon={<MoreHorizontal className="size-4" />}
+        />
       ),
     },
   ];
@@ -165,7 +287,8 @@ export function ApplicationsFunnelPage() {
         tabs={[
           { id: "all", label: "Все" },
           { id: "new", label: "Новые" },
-          { id: "in_progress", label: "В работе" },
+          { id: "in_review", label: "В работе" },
+          { id: "on_hold", label: "Ожидание" },
           { id: "approved", label: "Одобренные" },
           { id: "rejected", label: "Отказ" },
         ]}
@@ -174,9 +297,52 @@ export function ApplicationsFunnelPage() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Поиск по ФИО, телефону, email или № заявки..."
-        emptyText={appsQuery.isLoading ? "Загрузка заявок..." : "Заявок пока нет."}
+        emptyText={
+          appsQuery.isLoading ? "Загрузка заявок..." : "Заявок пока нет."
+        }
         totalItems={filtered.length}
       />
+
+      <Dialog
+        open={Boolean(actionsApp)}
+        onOpenChange={(open) => {
+          if (!open) setActionsApp(null);
+        }}
+      >
+        <DialogContent className="w-fit border-none bg-transparent p-0 shadow-none">
+          {actionsApp && (
+            <RowActionsMenu
+              title={`Заявка #${actionsApp.id}`}
+              onClose={() => setActionsApp(null)}
+              actions={[
+                {
+                  id: "open",
+                  label: "Открыть заявку",
+                  icon: <Eye className="size-4" />,
+                  onClick: () => {
+                    const id = actionsApp.id;
+                    setActionsApp(null);
+                    navigate(`/applications/${id}`);
+                  },
+                },
+                {
+                  id: "take_in_work",
+                  label: "Взять в работу",
+                  icon: <Clock className="size-4" />,
+                  disabled: !actionsApp.can_take_in_work,
+                  onClick: () => takeInWorkMutation.mutate(actionsApp.id),
+                },
+                {
+                  id: "duplicate",
+                  label: "Создать копию",
+                  icon: <Copy className="size-4" />,
+                  onClick: () => duplicateMutation.mutate(actionsApp.id),
+                },
+              ]}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
