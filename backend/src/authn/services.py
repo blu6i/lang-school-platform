@@ -2,7 +2,9 @@
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from urllib.parse import urlparse
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
@@ -16,7 +18,7 @@ from rest_framework.request import Request
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
-from src.authn.models import RevocationReason, RevokedToken, TokenType, UserSession
+from src.authn.models import PortalScope, RevocationReason, RevokedToken, TokenType, UserSession
 from src.authn.tokens import StatefulAccessToken, StatefulRefreshToken, normalize_jti
 
 User = get_user_model()
@@ -48,6 +50,72 @@ class SessionNotFoundError(AuthServiceError):
 
 class PasswordResetInvalidError(AuthServiceError):
     """Выбрасывается при невалидном или истёкшем токене сброса пароля."""
+
+
+class PortalAccessDeniedError(AuthServiceError):
+    """Выбрасывается, если у пользователя нет профиля для входа в выбранный портал."""
+
+
+def resolve_request_portal(
+    request: Request | None,
+    explicit_portal: str | None = None,
+) -> str | None:
+    """
+    Определяет целевой портал (`crm` или `cabinet`) по домену (Host/Origin) или `X-Portal`.
+
+    Проверка домена (`CRM_DOMAIN` / `CABINET_DOMAIN`) имеет приоритет над заголовком
+    и параметром запроса, чтобы исключить подмену портала на разных доменах.
+
+    Args:
+        request (Request | None): Входящий HTTP-запрос DRF или None.
+        explicit_portal (str | None): Явно переданный портал (например, из тела login).
+
+    Returns:
+        str | None: `crm`, `cabinet`, `api` или None, если портал не определён.
+    """
+    if request is not None:
+        host = request.get_host().split(":")[0].lower() if hasattr(request, "get_host") else ""
+        origin_host = ""
+        origin = request.META.get("HTTP_ORIGIN", "")
+        if origin:
+            origin_host = (urlparse(origin).hostname or "").lower()
+
+        crm_domain = getattr(settings, "CRM_DOMAIN", "").lower()
+        cabinet_domain = getattr(settings, "CABINET_DOMAIN", "").lower()
+
+        if crm_domain and (host == crm_domain or origin_host == crm_domain):
+            return PortalScope.CRM
+        if cabinet_domain and (host == cabinet_domain or origin_host == cabinet_domain):
+            return PortalScope.CABINET
+
+        header_portal = request.META.get("HTTP_X_PORTAL", "").strip().lower()
+        if header_portal in (PortalScope.CRM, PortalScope.CABINET):
+            return header_portal
+
+    if explicit_portal in (PortalScope.CRM, PortalScope.CABINET, PortalScope.API):
+        return explicit_portal
+    return None
+
+
+def assert_user_allowed_for_portal(user: User, portal: str) -> None:
+    """
+    Проверяет, имеет ли пользователь право входа в указанный портал.
+
+    Args:
+        user (User): Аутентифицированный пользователь.
+        portal (str): Целевой портал (`crm`, `cabinet` или `api`).
+
+    Raises:
+        PortalAccessDeniedError: Если у пользователя отсутствует нужный профиль.
+    """
+    if portal == PortalScope.CRM:
+        if user.is_superuser:
+            return
+        employee = getattr(user, "employee_profile", None)
+        if employee is None or not employee.is_active:
+            raise PortalAccessDeniedError("Доступ к CRM разрешён только активным сотрудникам.")
+    elif portal == PortalScope.CABINET and not hasattr(user, "client_profile"):
+        raise PortalAccessDeniedError("Доступ в личный кабинет разрешён только клиентам.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,26 +261,33 @@ def authenticate_by_email(email: str, password: str) -> User:
     return user
 
 
-def issue_tokens(user: User, request: Request | None = None) -> TokenPair:
+def issue_tokens(
+    user: User,
+    request: Request | None = None,
+    portal: str = PortalScope.API,
+) -> TokenPair:
     """
     Создаёт новую `UserSession` и выпускает пару stateful access/refresh токенов.
 
     Args:
         user (User): Аутентифицированный пользователь.
         request (Request | None): Входящий HTTP-запрос для фиксации IP и User-Agent.
+        portal (str): Портал назначения (`crm`, `cabinet` или `api`).
 
     Returns:
         TokenPair: Выпущенная пара токенов и метаданные сессии.
     """
+    assert_user_allowed_for_portal(user, portal)
     now = timezone.now()
     with transaction.atomic():
         session = UserSession.objects.create(
             user=user,
+            portal=portal,
             last_used_at=now,
             user_agent=_extract_user_agent(request),
             ip=_extract_client_ip(request),
         )
-        refresh = StatefulRefreshToken.for_user_session(user, session.sid)
+        refresh = StatefulRefreshToken.for_user_session(user, session.sid, portal=portal)
         access = refresh.access_token
 
         access_exp = _exp_to_utc_datetime(access["exp"])
@@ -293,6 +368,13 @@ def rotate_refresh(raw_refresh: str, request: Request | None = None) -> TokenPai
             raise InvalidTokenError("Session not found.")
 
         user = session.user
+        token_portal = str(token.get("portal", PortalScope.API))
+        expected_portal = resolve_request_portal(request)
+        if expected_portal and expected_portal != PortalScope.API and session.portal != expected_portal:
+            raise InvalidTokenError("Refresh token is not valid for this portal.")
+        if token_portal != session.portal:
+            raise InvalidTokenError("Refresh token portal mismatch.")
+
         if (
             str(user.pk) != str(raw_sub)
             or not user.is_active
@@ -317,7 +399,11 @@ def rotate_refresh(raw_refresh: str, request: Request | None = None) -> TokenPai
                 ignore_conflicts=True,
             )
 
-            new_refresh = StatefulRefreshToken.for_user_session(user, session.sid)
+            new_refresh = StatefulRefreshToken.for_user_session(
+                user,
+                session.sid,
+                portal=session.portal,
+            )
             new_access = new_refresh.access_token
             access_exp = _exp_to_utc_datetime(new_access["exp"])
             refresh_exp = _exp_to_utc_datetime(new_refresh["exp"])

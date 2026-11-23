@@ -13,6 +13,14 @@ class TokenType(models.TextChoices):
     REFRESH = "refresh", "Refresh"
 
 
+class PortalScope(models.TextChoices):
+    """Портал/домен, для которого выпущена сессия и JWT-токены."""
+
+    CRM = "crm", "CRM"
+    CABINET = "cabinet", "Cabinet"
+    API = "api", "API"
+
+
 class RevocationReason(models.TextChoices):
     """Причины отзыва токена или сессии для аудита."""
 
@@ -75,6 +83,11 @@ class UserSession(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="sessions",
+    )
+    portal = models.CharField(
+        max_length=16,
+        choices=PortalScope.choices,
+        default=PortalScope.API,
     )
     created_at = models.DateTimeField(auto_now_add=True)
     last_used_at = models.DateTimeField(auto_now_add=True)

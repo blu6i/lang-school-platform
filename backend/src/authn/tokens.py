@@ -1,4 +1,4 @@
-"""Кастомные классы SimpleJWT с поддержкой сессии (sid) и версии токенов (ver)."""
+"""Кастомные классы SimpleJWT с поддержкой сессии (sid), портала (portal) и версии (ver)."""
 import uuid
 from typing import Any
 
@@ -22,32 +22,39 @@ def normalize_jti(raw_jti: Any) -> str:
 
 
 class StatefulAccessToken(AccessToken):
-    """Access-токен с claims `sub`, `jti`, `sid`, `ver`, `iss`, `aud`, `iat`, `exp`."""
+    """Access-токен с claims `sub`, `jti`, `sid`, `ver`, `portal`, `iss`, `aud`, `iat`, `exp`."""
 
     token_type = "access"
 
 
 class StatefulRefreshToken(RefreshToken):
-    """Refresh-токен, привязанный к `UserSession` (`sid`) и `token_version` (`ver`)."""
+    """Refresh-токен, привязанный к `UserSession` (`sid`), `portal` и `token_version` (`ver`)."""
 
     token_type = "refresh"
     access_token_class = StatefulAccessToken
 
     @classmethod
-    def for_user_session(cls, user: Any, sid: uuid.UUID | str) -> StatefulRefreshToken:
+    def for_user_session(
+        cls,
+        user: Any,
+        sid: uuid.UUID | str,
+        portal: str = "api",
+    ) -> StatefulRefreshToken:
         """
-        Создаёт refresh-токен, привязанный к конкретному пользователю и сессии.
+        Создаёт refresh-токен, привязанный к пользователю, сессии и порталу.
 
         Args:
             user (Any): Экземпляр пользователя.
             sid (uuid.UUID | str): Идентификатор пользовательской сессии.
+            portal (str): Портал назначения (`crm`, `cabinet` или `api`).
 
         Returns:
-            StatefulRefreshToken: Сформированный refresh-токен с claims `sub`, `sid`, `ver`.
+            StatefulRefreshToken: Сформированный refresh-токен.
         """
         token = cls.for_user(user)
         # Гарантируем, что `sub` всегда сериализуется как строка.
         token["sub"] = str(user.pk)
         token["sid"] = str(sid)
         token["ver"] = int(user.token_version)
+        token["portal"] = portal
         return token

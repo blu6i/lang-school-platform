@@ -129,6 +129,10 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
       const axiosErr = err as AxiosError<{ detail?: string }>;
       if (axiosErr.response?.status === 429) {
         setGeneralError("Слишком много попыток входа. Попробуйте позже.");
+      } else if (axiosErr.response?.status === 403) {
+        setGeneralError(
+          axiosErr.response.data?.detail || "Доступ к этому порталу запрещён.",
+        );
       } else {
         setGeneralError("Неверно введены данные");
       }

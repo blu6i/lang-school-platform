@@ -14,11 +14,17 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-dev-key-change-in-p
 APP_ENV = os.getenv("APP_ENV", "development")
 DEBUG = os.getenv("DEBUG", "false").lower() in ("1", "true", "yes")
 
+CRM_DOMAIN = os.getenv("CRM_DOMAIN", "crm.lang-school.ru")
+CABINET_DOMAIN = os.getenv("CABINET_DOMAIN", "lk.lang-school.ru")
+
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,backend").split(",")
     if host.strip()
 ]
+for _portal_domain in (CRM_DOMAIN, CABINET_DOMAIN):
+    if _portal_domain and _portal_domain not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_portal_domain)
 
 INSTALLED_APPS = [
     "django.contrib.admin",

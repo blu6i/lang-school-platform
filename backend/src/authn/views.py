@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.authn import services
-from src.authn.models import RevocationReason, UserSession
+from src.authn.models import PortalScope, RevocationReason, UserSession
 from src.authn.serializers import (
     AccountRestoreSerializer,
     LoginSerializer,
@@ -54,13 +54,29 @@ class LoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        pair = services.issue_tokens(user, request=request)
+        portal = (
+            services.resolve_request_portal(
+                request,
+                explicit_portal=serializer.validated_data.get("portal"),
+            )
+            or PortalScope.API
+        )
+
+        try:
+            pair = services.issue_tokens(user, request=request, portal=portal)
+        except services.PortalAccessDeniedError as exc:
+            return Response(
+                {"detail": str(exc)},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         return Response(
             {
                 "access": pair.access,
                 "refresh": pair.refresh,
                 "expires_in": pair.expires_in,
                 "sid": str(pair.sid),
+                "portal": portal,
             },
             status=status.HTTP_200_OK,
         )

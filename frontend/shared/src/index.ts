@@ -1,4 +1,12 @@
-export { API_BASE_URL, apiClient, tokenStorage, type StoredTokens } from "./shared/api/axios";
+export {
+  API_BASE_URL,
+  apiClient,
+  configureAuthClient,
+  getActivePortal,
+  tokenStorage,
+  type PortalScope,
+  type StoredTokens,
+} from "./shared/api/axios";
 export { figmaIcons } from "./shared/assets/icons";
 export {
   useClassrooms,

@@ -1,14 +1,19 @@
 """Сериализаторы валидации входа/выхода для stateful JWT-аутентификации."""
 from rest_framework import serializers
 
-from src.authn.models import UserSession
+from src.authn.models import PortalScope, UserSession
 
 
 class LoginSerializer(serializers.Serializer):
-    """Валидирует email и пароль для входа в систему."""
+    """Валидирует email, пароль и целевой портал для входа в систему."""
 
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, trim_whitespace=False)
+    portal = serializers.ChoiceField(
+        choices=PortalScope.choices,
+        required=False,
+        default=PortalScope.API,
+    )
 
 
 class RefreshSerializer(serializers.Serializer):

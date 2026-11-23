@@ -1,13 +1,15 @@
-"""Кастомная DRF JWT-аутентификация с проверкой отзыва токенов на сервере."""
+"""Кастомная DRF JWT-аутентификация с проверкой отзыва токенов и привязки к домену."""
 import uuid
 
 from django.contrib.auth import get_user_model
 from django.db.models import Exists, OuterRef
+from rest_framework.request import Request
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import AuthenticationFailed, InvalidToken
 from rest_framework_simplejwt.tokens import Token
 
-from src.authn.models import RevokedToken, UserSession
+from src.authn.models import PortalScope, RevokedToken, UserSession
+from src.authn.services import resolve_request_portal
 from src.authn.tokens import normalize_jti
 
 User = get_user_model()
@@ -15,11 +17,37 @@ User = get_user_model()
 
 class StatefulJWTAuthentication(JWTAuthentication):
     """
-    JWT-аутентификация с проверкой denylist, статуса сессии и `token_version`.
+    JWT-аутентификация с проверкой denylist, статуса сессии, `token_version` и портала.
 
     Загружает пользователя и проверяет отзыв по `RevokedToken` и `UserSession`
     одним SQL-запросом через подзапросы `Exists`, исключая проблему N+1.
     """
+
+    def authenticate(self, request: Request) -> tuple[User, Token] | None:
+        """
+        Аутентифицирует запрос и проверяет, что токен выдан для текущего домена/портала.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+
+        Returns:
+            tuple[User, Token] | None: Пара `(user, validated_token)` или None.
+        """
+        result = super().authenticate(request)
+        if result is None:
+            return None
+
+        user, validated_token = result
+        expected_portal = resolve_request_portal(request)
+        token_portal = str(validated_token.get("portal", PortalScope.API))
+        if expected_portal in (PortalScope.CRM, PortalScope.CABINET) and (
+            token_portal != expected_portal
+        ):
+            raise AuthenticationFailed(
+                "Токен не предназначен для данного домена или портала.",
+                code="wrong_portal",
+            )
+        return user, validated_token
 
     def get_user(self, validated_token: Token) -> User:
         """
@@ -35,6 +63,7 @@ class StatefulJWTAuthentication(JWTAuthentication):
         raw_jti = validated_token.get("jti")
         raw_sid = validated_token.get("sid")
         raw_ver = validated_token.get("ver")
+        token_portal = str(validated_token.get("portal", PortalScope.API))
 
         if not raw_sub or not raw_jti or not raw_sid or raw_ver is None:
             raise InvalidToken("В токене отсутствуют обязательные stateful claims.")
@@ -55,6 +84,7 @@ class StatefulJWTAuthentication(JWTAuthentication):
                     UserSession.objects.filter(
                         sid=sid,
                         user_id=OuterRef("pk"),
+                        portal=token_portal,
                         revoked_at__isnull=True,
                     )
                 ),

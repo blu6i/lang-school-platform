@@ -2,7 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getCurrentUser } from "../../entities/user/api";
 import type { UserRole } from "../../entities/user/types";
-import { apiClient, tokenStorage, type StoredTokens } from "../../shared/api/axios";
+import {
+  apiClient,
+  getActivePortal,
+  tokenStorage,
+  type StoredTokens,
+} from "../../shared/api/axios";
 
 export interface LoginCredentials {
   email: string;
@@ -16,9 +21,10 @@ export interface RestoreAccountPayload {
 
 export function useAuth() {
   const queryClient = useQueryClient();
+  const portal = getActivePortal();
 
   const userQuery = useQuery({
-    queryKey: ["auth", "me"],
+    queryKey: ["auth", "me", portal],
     queryFn: async () => {
       if (!tokenStorage.get()?.access) {
         return null;
@@ -35,13 +41,16 @@ export function useAuth() {
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: LoginCredentials) => {
-      const response = await apiClient.post<StoredTokens>("/auth/login", credentials);
+      const response = await apiClient.post<StoredTokens>("/auth/login", {
+        ...credentials,
+        portal,
+      });
       tokenStorage.set(response.data);
       const user = await getCurrentUser();
       return { user, tokens: response.data };
     },
     onSuccess: ({ user }) => {
-      queryClient.setQueryData(["auth", "me"], user);
+      queryClient.setQueryData(["auth", "me", portal], user);
     },
   });
 
@@ -57,7 +66,7 @@ export function useAuth() {
       }
     },
     onSuccess: () => {
-      queryClient.setQueryData(["auth", "me"], null);
+      queryClient.setQueryData(["auth", "me", portal], null);
       queryClient.clear();
     },
   });

@@ -5,19 +5,32 @@ const envApiBaseUrl = (import.meta as unknown as { env?: Record<string, string> 
 
 export const API_BASE_URL = envApiBaseUrl || "/api";
 
-const TOKEN_STORAGE_KEY = "lang_school_auth_tokens";
+export type PortalScope = "crm" | "cabinet";
+
+let activePortal: PortalScope = "cabinet";
+let activeStorageKey = "lang_school_cabinet_tokens";
+
+export function configureAuthClient(config: { portal: PortalScope; storageKey?: string }): void {
+  activePortal = config.portal;
+  activeStorageKey = config.storageKey ?? `lang_school_${config.portal}_tokens`;
+}
+
+export function getActivePortal(): PortalScope {
+  return activePortal;
+}
 
 export interface StoredTokens {
   access: string;
   refresh: string;
   sid: string;
+  portal?: PortalScope;
   expires_in?: number;
 }
 
 export const tokenStorage = {
   get(): StoredTokens | null {
     try {
-      const raw = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+      const raw = window.localStorage.getItem(activeStorageKey);
       if (!raw) return null;
       return JSON.parse(raw) as StoredTokens;
     } catch {
@@ -25,10 +38,10 @@ export const tokenStorage = {
     }
   },
   set(tokens: StoredTokens): void {
-    window.localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(tokens));
+    window.localStorage.setItem(activeStorageKey, JSON.stringify(tokens));
   },
   clear(): void {
-    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    window.localStorage.removeItem(activeStorageKey);
   },
 };
 
@@ -41,6 +54,7 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  config.headers["X-Portal"] = activePortal;
   const tokens = tokenStorage.get();
   if (tokens?.access && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${tokens.access}`;
@@ -61,7 +75,12 @@ async function refreshAccessToken(): Promise<StoredTokens | null> {
     const response = await axios.post<StoredTokens>(
       `${API_BASE_URL}/auth/refresh`,
       { refresh: current.refresh },
-      { headers: { "Content-Type": "application/json" } },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          "X-Portal": activePortal,
+        },
+      },
     );
     tokenStorage.set(response.data);
     return response.data;
