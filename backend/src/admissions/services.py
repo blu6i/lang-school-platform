@@ -275,12 +275,19 @@ def take_application_in_work(
             raise ApplicationLockedError("Заявка уже взята в работу другим сотрудником.")
 
         if application.locked_by_id != user_pk:
+            previous_status = application.current_status
             application.locked_by = user
             application.locked_at = timezone.now()
-            application.save(update_fields=["locked_by", "locked_at"])
+            update_fields = ["locked_by", "locked_at"]
+
+            if previous_status in (ApplicationStatus.NEW, ApplicationStatus.ON_HOLD):
+                application.current_status = ApplicationStatus.IN_REVIEW
+                update_fields.append("current_status")
+
+            application.save(update_fields=update_fields)
             GroupApplicationAudit.objects.create(
                 application=application,
-                previous_status=application.current_status,
+                previous_status=previous_status,
                 new_status=application.current_status,
                 description="Заявка взята в работу.",
                 changed_employee=employee,
