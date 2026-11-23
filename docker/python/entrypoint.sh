@@ -13,4 +13,4 @@ echo "Collecting static files..."
 /app/.venv/bin/python manage.py collectstatic --noinput
 
 echo "Starting Gunicorn (Django sync WSGI)..."
-exec /app/.venv/bin/gunicorn -c /app/gunicorn.conf.py src.config.wsgi:application
+exec /app/.venv/bin/gunicorn -c /etc/gunicorn.conf.py src.config.wsgi:application
