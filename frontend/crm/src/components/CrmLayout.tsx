@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 
 import {
   Button,
@@ -95,6 +95,7 @@ export interface CrmLayoutProps {
 }
 
 export function CrmLayout({ children }: CrmLayoutProps) {
+  const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -210,6 +211,7 @@ export function CrmLayout({ children }: CrmLayoutProps) {
             <Button
               variant="primary"
               size="md"
+              onClick={() => navigate("/clients/new")}
               leadingIcon={<img src={figmaIcons.plus} alt="" className="size-5 shrink-0" />}
             >
               Добавить клиента

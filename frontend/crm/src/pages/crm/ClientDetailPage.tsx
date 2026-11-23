@@ -1,0 +1,413 @@
+import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Archive, ArrowLeft, Award, BookOpen, CheckCircle2, Edit3 } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+
+import {
+  archiveClient,
+  Button,
+  cn,
+  confirmClientPdn,
+  getClientById,
+  InDevelopmentStub,
+  Input,
+  PropertyItem,
+  StatusBadge,
+  updateClient,
+} from "@lang-school/shared";
+
+type ClientTab = "general" | "education" | "certificates";
+
+export function ClientDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const clientId = Number(id);
+  const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+
+  const [activeTab, setActiveTab] = React.useState<ClientTab>("general");
+  const [isEditing, setIsEditing] = React.useState(
+    searchParams.get("edit") === "1",
+  );
+
+  const [lastName, setLastName] = React.useState("");
+  const [firstName, setFirstName] = React.useState("");
+  const [middleName, setMiddleName] = React.useState("");
+  const [phone, setPhone] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [notes, setNotes] = React.useState("");
+
+  const clientQuery = useQuery({
+    queryKey: ["users", "client", clientId],
+    queryFn: () => getClientById(clientId),
+    enabled: Number.isFinite(clientId) && clientId > 0,
+  });
+
+  React.useEffect(() => {
+    if (clientQuery.data) {
+      const u = clientQuery.data.user;
+      setLastName(u.last_name ?? "");
+      setFirstName(u.first_name ?? "");
+      setMiddleName(u.middle_name ?? "");
+      setPhone(u.primary_phone ?? "");
+      setEmail(u.email ?? "");
+      setNotes(clientQuery.data.notes ?? "");
+    }
+  }, [clientQuery.data]);
+
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      updateClient(clientId, {
+        last_name: lastName.trim(),
+        first_name: firstName.trim(),
+        middle_name: middleName.trim(),
+        primary_phone: phone.trim() || null,
+        email: email.trim() || null,
+        notes,
+      }),
+    onSuccess: () => {
+      setIsEditing(false);
+      void queryClient.invalidateQueries({
+        queryKey: ["users", "client", clientId],
+      });
+    },
+  });
+
+  const confirmPdnMutation = useMutation({
+    mutationFn: () => confirmClientPdn(clientId, { sign_method: "paper" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["users", "client", clientId],
+      });
+    },
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: () => archiveClient(clientId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["users", "client", clientId],
+      });
+    },
+  });
+
+  if (clientQuery.isLoading) {
+    return (
+      <p className="text-[14px] text-[var(--text-muted,#718096)]">
+        Загрузка личного дела...
+      </p>
+    );
+  }
+
+  const client = clientQuery.data;
+  if (!client) {
+    return (
+      <div className="space-y-3">
+        <Link
+          to="/clients"
+          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--brand-primary,#2d5a4c)] hover:underline"
+        >
+          <ArrowLeft className="size-4" />К списку клиентов
+        </Link>
+        <p className="text-[14px] text-[var(--status-canceled-fg,#c0392b)]">
+          Клиент не найден.
+        </p>
+      </div>
+    );
+  }
+
+  const fullName =
+    [client.user.last_name, client.user.first_name, client.user.middle_name]
+      .filter(Boolean)
+      .join(" ") || client.user.email;
+
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+      {/* Header (209:3629) */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to="/clients"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary,#4a5568)] hover:text-[var(--text-primary,#1a202c)]"
+          >
+            <ArrowLeft className="size-4" />
+            Клиенты и представители / Личное дело
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {!isEditing && activeTab === "general" && (
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => setIsEditing(true)}
+              leadingIcon={<Edit3 className="size-4" />}
+            >
+              Редактировать
+            </Button>
+          )}
+          <Button
+            variant="tertiary"
+            size="md"
+            disabled={client.lifecycle_status === "archived"}
+            loading={archiveMutation.isPending}
+            onClick={() => archiveMutation.mutate()}
+            leadingIcon={<Archive className="size-4" />}
+          >
+            Архивировать
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
+          {fullName}
+        </h1>
+        <StatusBadge
+          status={client.lifecycle_status === "active" ? "active" : "archived"}
+          label={client.lifecycle_status === "active" ? "Активный" : "В архиве"}
+        />
+        <StatusBadge
+          status={client.category === "child" ? "open_set" : "draft"}
+          showLeadingIcon={false}
+          label={
+            client.category === "child" ? "Несовершеннолетний" : "Взрослый"
+          }
+        />
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: "general", label: "Общие сведения и ПДн" },
+            { id: "education", label: "Обучение" },
+            { id: "certificates", label: "Сертификаты" },
+          ] as { id: ClientTab; label: string }[]
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              "rounded-[8px] border px-3.5 py-2 text-[13px] font-medium transition-colors cursor-pointer",
+              activeTab === tab.id
+                ? "border-[var(--brand-primary,#2d5a4c)] bg-[var(--brand-primary,#2d5a4c)] text-[var(--text-on-dark,#f7fafc)]"
+                : "border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] text-[var(--text-secondary,#4a5568)] hover:bg-[var(--surface-hover,#f1efea)]",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab 1: Общие сведения (209:3629) */}
+      {activeTab === "general" && (
+        <div className="space-y-5">
+          <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
+                Персональные и контактные данные
+              </h2>
+              {client.age !== null && (
+                <span className="text-[13px] text-[var(--text-secondary,#4a5568)]">
+                  Возраст: {client.age} лет
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Input
+                label="Фамилия"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                locked={!isEditing}
+                readOnly={!isEditing}
+              />
+              <Input
+                label="Имя"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                locked={!isEditing}
+                readOnly={!isEditing}
+              />
+              <Input
+                label="Отчество"
+                value={middleName}
+                onChange={(e) => setMiddleName(e.target.value)}
+                locked={!isEditing}
+                readOnly={!isEditing}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Input
+                label="Дата рождения"
+                value={client.user.birth_date ?? "Не указана"}
+                locked
+                readOnly
+              />
+              <Input
+                label="Основной телефон"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                locked={!isEditing}
+                readOnly={!isEditing}
+              />
+              <Input
+                label="Электронная почта"
+                fieldType="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                locked={!isEditing}
+                readOnly={!isEditing}
+              />
+            </div>
+
+            {isEditing && (
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIsEditing(false)}
+                >
+                  Отмена
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={updateMutation.isPending}
+                  onClick={() => updateMutation.mutate()}
+                >
+                  Сохранить изменения
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Законный представитель и семья */}
+          {(client.parents.length > 0 || client.children.length > 0) && (
+            <div className="space-y-3 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
+              <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
+                Законный представитель и семья
+              </h2>
+              <div className="flex flex-col gap-2.5">
+                {client.parents.map((rel) => (
+                  <div
+                    key={rel.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
+                        {rel.parent_name} ({rel.relation_type_name})
+                      </p>
+                      <p className="text-[12px] text-[var(--text-secondary,#4a5568)]">
+                        {rel.parent_phone}
+                      </p>
+                    </div>
+                    <Link
+                      to={`/clients/${rel.parent_client}`}
+                      className="text-[13px] font-medium text-[var(--brand-primary,#2d5a4c)] hover:underline"
+                    >
+                      Профиль представителя
+                    </Link>
+                  </div>
+                ))}
+                {client.children.map((rel) => (
+                  <div
+                    key={rel.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
+                        {rel.child_name}
+                      </p>
+                      <p className="text-[12px] text-[var(--text-secondary,#4a5568)]">
+                        Ребёнок ({rel.relation_type_name})
+                      </p>
+                    </div>
+                    <Link
+                      to={`/clients/${rel.child_client}`}
+                      className="text-[13px] font-medium text-[var(--brand-primary,#2d5a4c)] hover:underline"
+                    >
+                      Профиль ребёнка
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Юридический статус и аудит согласий (152-ФЗ, 63-ФЗ) */}
+          <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
+                Юридический статус и аудит согласий (152-ФЗ, 63-ФЗ)
+              </h2>
+              {!client.pdn_confirmed && (
+                <Button
+                  variant="success"
+                  size="sm"
+                  loading={confirmPdnMutation.isPending}
+                  onClick={() => confirmPdnMutation.mutate()}
+                  leadingIcon={<CheckCircle2 className="size-4" />}
+                >
+                  Подтвердить ПДн
+                </Button>
+              )}
+            </div>
+
+            <PropertyItem label="Согласие на обработку ПДн">
+              <StatusBadge
+                status={client.pdn_confirmed ? "active" : "in_progress"}
+                label={
+                  client.pdn_confirmed
+                    ? "Согласие действует"
+                    : "Требуется подтверждение"
+                }
+              />
+            </PropertyItem>
+
+            {client.consent_audits.length > 0 && (
+              <div className="space-y-2">
+                {client.consent_audits.map((audit) => (
+                  <div
+                    key={audit.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-[var(--surface-card-subtle,#faf9f5)] px-3 py-2 text-[13px]"
+                  >
+                    <span>
+                      {audit.action_type} · способ: {audit.sign_method} · версия{" "}
+                      {audit.document_version}
+                    </span>
+                    <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                      {new Date(audit.performed_at).toLocaleString("ru-RU")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Tab 2: Обучение (209:3969) */}
+      {activeTab === "education" && (
+        // TODO: реализовать вывод групп у пользователя и успеваемость в них
+        <InDevelopmentStub
+          title="Обучение и успеваемость"
+          description="Здесь будут отображаться учебные группы клиента, расписание занятий и журнал успеваемости."
+          icon={<BookOpen className="size-7" />}
+        />
+      )}
+
+      {/* Tab 3: Сертификаты (209:4181) */}
+      {activeTab === "certificates" && (
+        // TODO: реализовать вывод сертификатов пользователя
+        <InDevelopmentStub
+          title="Сертификаты об обучении"
+          description="Здесь будут отображаться выданные сертификаты клиента с возможностью предпросмотра и скачивания PDF."
+          icon={<Award className="size-7" />}
+        />
+      )}
+    </div>
+  );
+}

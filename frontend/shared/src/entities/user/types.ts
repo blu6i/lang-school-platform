@@ -1,5 +1,14 @@
 export type EmployeeRole = "admin" | "manager" | "teacher";
 export type UserRole = EmployeeRole | "student" | "user";
+export type ClientLifecycleStatus = "active" | "archived";
+export type ClientCategory = "adult" | "child";
+
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
 
 export interface User {
   id: number;
@@ -17,12 +26,125 @@ export interface User {
 export interface ClientProfile {
   id: number;
   user: User;
-  birth_date: string | null;
-  notes: string;
+  birth_date?: string | null;
+  notes?: string;
+  lifecycle_status?: ClientLifecycleStatus;
 }
 
 export interface EmployeeProfile {
   id: number;
   user: User;
   role: EmployeeRole;
+}
+
+export interface PersonContact {
+  id: number;
+  contact_type: number;
+  contact_type_name: string;
+  value: string;
+  is_preferred: boolean;
+  is_verified: boolean;
+}
+
+export interface ClientGroupMembership {
+  id: number;
+  group: number;
+  group_name: string;
+  group_status: string;
+  schedule_summary: string;
+  is_active: boolean;
+}
+
+export interface ContractConsentAudit {
+  id: number;
+  action_type: string;
+  performed_at: string;
+  revoked_at: string | null;
+  sign_method: string;
+  sign_identifier: string;
+  document_version: string;
+}
+
+export interface ClientListItem {
+  id: number;
+  lifecycle_status: ClientLifecycleStatus;
+  notes: string;
+  created_at: string;
+  user: User;
+  age: number | null;
+  category: ClientCategory;
+  contacts: PersonContact[];
+  pdn_confirmed: boolean;
+  groups: ClientGroupMembership[];
+  groups_count: number;
+}
+
+export interface ClientRelationshipBrief {
+  id: number;
+  relation_type: number;
+  relation_type_name: string;
+  parent_client: number;
+  parent_name: string;
+  parent_phone: string;
+  child_client: number;
+  child_name: string;
+}
+
+export interface ClientDetail extends ClientListItem {
+  parents: ClientRelationshipBrief[];
+  children: ClientRelationshipBrief[];
+  consent_audits: ContractConsentAudit[];
+}
+
+export interface ClientListParams {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  lifecycle_status?: ClientLifecycleStatus | "";
+  category?: ClientCategory | "";
+  pdn_confirmed?: "true" | "false" | "";
+  has_groups?: "true" | "false" | "";
+}
+
+export interface ParentCreateInput {
+  first_name: string;
+  last_name: string;
+  middle_name?: string;
+  birth_date?: string | null;
+  phone: string;
+  email?: string | null;
+}
+
+export interface CreateClientPayload {
+  is_child: boolean;
+  first_name: string;
+  last_name: string;
+  middle_name?: string;
+  birth_date?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  relation_type_id?: number | null;
+  parent?: ParentCreateInput | null;
+}
+
+export interface CreateClientResponse {
+  client: ClientProfile;
+  parent?: ClientProfile;
+}
+
+export interface ClientUpdatePayload {
+  first_name?: string;
+  last_name?: string;
+  middle_name?: string;
+  birth_date?: string | null;
+  email?: string | null;
+  primary_phone?: string | null;
+  lifecycle_status?: ClientLifecycleStatus;
+  notes?: string;
+}
+
+export interface ConfirmPdnPayload {
+  sign_method?: "checkbox" | "sms_code" | "paper" | "esia";
+  document_version?: string;
+  sign_identifier?: string;
 }

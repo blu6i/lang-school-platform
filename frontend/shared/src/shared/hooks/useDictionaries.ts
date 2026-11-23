@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 
 import {
   getClassrooms,
+  getContactTypes,
   getLanguages,
   getLevels,
+  getRelationTypes,
   getStudyFormats,
 } from "../../entities/dictionaries/api";
 
@@ -39,21 +41,43 @@ export function useStudyFormats() {
   });
 }
 
+export function useContactTypes() {
+  return useQuery({
+    queryKey: ["dictionaries", "contact-types"],
+    queryFn: getContactTypes,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useRelationTypes() {
+  return useQuery({
+    queryKey: ["dictionaries", "relation-types"],
+    queryFn: getRelationTypes,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 export function useDictionaries() {
   const languages = useLanguages();
   const levels = useLevels();
   const classrooms = useClassrooms();
   const studyFormats = useStudyFormats();
+  const contactTypes = useContactTypes();
+  const relationTypes = useRelationTypes();
 
   return {
     languages,
     levels,
     classrooms,
     studyFormats,
+    contactTypes,
+    relationTypes,
     isLoading:
       languages.isLoading ||
       levels.isLoading ||
       classrooms.isLoading ||
-      studyFormats.isLoading,
+      studyFormats.isLoading ||
+      contactTypes.isLoading ||
+      relationTypes.isLoading,
   };
 }

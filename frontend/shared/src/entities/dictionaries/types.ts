@@ -27,3 +27,17 @@ export interface StudyFormat {
   name: string;
   is_active: boolean;
 }
+
+export interface ContactType {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
+}
+
+export interface RelationType {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
+}

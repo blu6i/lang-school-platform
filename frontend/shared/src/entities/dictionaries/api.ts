@@ -1,5 +1,12 @@
 import { apiClient } from "../../shared/api/axios";
-import type { Classroom, Language, Level, StudyFormat } from "./types";
+import type {
+  Classroom,
+  ContactType,
+  Language,
+  Level,
+  RelationType,
+  StudyFormat,
+} from "./types";
 
 export async function getLanguages(): Promise<Language[]> {
   const { data } = await apiClient.get<Language[]>("/dictionaries/languages/");
@@ -18,5 +25,15 @@ export async function getClassrooms(): Promise<Classroom[]> {
 
 export async function getStudyFormats(): Promise<StudyFormat[]> {
   const { data } = await apiClient.get<StudyFormat[]>("/dictionaries/study-formats/");
+  return data;
+}
+
+export async function getContactTypes(): Promise<ContactType[]> {
+  const { data } = await apiClient.get<ContactType[]>("/dictionaries/contact-types/");
+  return data;
+}
+
+export async function getRelationTypes(): Promise<RelationType[]> {
+  const { data } = await apiClient.get<RelationType[]>("/dictionaries/relation-types/");
   return data;
 }

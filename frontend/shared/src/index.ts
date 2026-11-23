@@ -2,9 +2,11 @@ export { API_BASE_URL, apiClient, tokenStorage, type StoredTokens } from "./shar
 export { figmaIcons } from "./shared/assets/icons";
 export {
   useClassrooms,
+  useContactTypes,
   useDictionaries,
   useLanguages,
   useLevels,
+  useRelationTypes,
   useStudyFormats,
 } from "./shared/hooks/useDictionaries";
 export { cn } from "./shared/lib/utils";
@@ -90,6 +92,10 @@ export {
   type InputSupportingTextProps,
   type SelectOption,
 } from "./shared/ui/input";
+export {
+  InDevelopmentStub,
+  type InDevelopmentStubProps,
+} from "./shared/ui/in-development-stub";
 export { PropertyItem, type PropertyItemProps } from "./shared/ui/property-item";
 export {
   DayToggle,
