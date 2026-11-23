@@ -1,7 +1,14 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 
-import { figmaIcons, type User, useAuth } from "@lang-school/shared";
+import {
+  Button,
+  figmaIcons,
+  IconButton,
+  Tooltip,
+  type User,
+  useAuth,
+} from "@lang-school/shared";
 
 interface NavItem {
   label: string;
@@ -120,18 +127,21 @@ export function CrmLayout({ children }: CrmLayoutProps) {
               Языковая школа
             </span>
           )}
-          <button
-            type="button"
+          <IconButton
+            variant="ghost"
+            size="sm"
             onClick={() => setCollapsed((prev) => !prev)}
             title={collapsed ? "Развернуть меню" : "Свернуть меню"}
-            className="flex size-[32px] shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-white/[0.06] hover:bg-white/[0.12]"
-          >
-            <img
-              src={figmaIcons.collapse}
-              alt=""
-              className={collapsed ? "size-[18px] rotate-180 transition-transform" : "size-[18px]"}
-            />
-          </button>
+            aria-label={collapsed ? "Развернуть меню" : "Свернуть меню"}
+            className="bg-white/[0.06] text-white hover:bg-white/[0.12]"
+            icon={
+              <img
+                src={figmaIcons.collapse}
+                alt=""
+                className={collapsed ? "size-[18px] rotate-180 transition-transform" : "size-[18px]"}
+              />
+            }
+          />
         </div>
 
         {/* Navigation */}
@@ -197,13 +207,13 @@ export function CrmLayout({ children }: CrmLayoutProps) {
         {/* MainHeader (126:6082) */}
         <header className="flex h-[64px] shrink-0 items-center justify-between border-b border-[#ebe8df] bg-white px-[20px]">
           <div className="flex items-center gap-[16px]">
-            <button
-              type="button"
-              className="flex h-[40px] cursor-pointer items-center justify-center gap-[8px] rounded-[8px] bg-[#2d5a4c] px-[16px] text-[14px] font-medium leading-[20px] text-[#f7fafc] hover:opacity-95"
+            <Button
+              variant="primary"
+              size="md"
+              leadingIcon={<img src={figmaIcons.plus} alt="" className="size-5 shrink-0" />}
             >
-              <img src={figmaIcons.plus} alt="" className="size-[20px] shrink-0" />
-              <span className="whitespace-nowrap">Добавить клиента</span>
-            </button>
+              Добавить клиента
+            </Button>
             <div className="h-[24px] w-px bg-[#ebe8df]" />
             <div className="hidden items-center gap-[8px] sm:flex">
               <img src={figmaIcons.time} alt="" className="size-[16px] shrink-0" />
@@ -214,34 +224,36 @@ export function CrmLayout({ children }: CrmLayoutProps) {
           </div>
 
           <div className="flex items-center gap-[16px]">
-            <div className="relative flex size-[40px] items-center justify-center rounded-[8px] hover:bg-[#f1efea]">
-              <img src={figmaIcons.bell} alt="Уведомления" className="size-[20px]" />
-              <span className="absolute right-[1px] top-[1px] flex size-[18px] items-center justify-center rounded-full border-[1.5px] border-white bg-[#c0392b] text-[10px] font-semibold text-[#f7fafc]">
-                9
-              </span>
-            </div>
+            <Tooltip content="Уведомления" placement="bottom">
+              <div className="relative flex size-[40px] items-center justify-center rounded-[8px] hover:bg-[var(--surface-hover,#f1efea)]">
+                <img src={figmaIcons.bell} alt="Уведомления" className="size-[20px]" />
+                <span className="absolute right-[1px] top-[1px] flex size-[18px] items-center justify-center rounded-full border-[1.5px] border-white bg-[var(--status-canceled-fg,#c0392b)] text-[10px] font-semibold text-[var(--text-on-dark,#f7fafc)]">
+                  9
+                </span>
+              </div>
+            </Tooltip>
 
-            <div className="h-[24px] w-px bg-[#ebe8df]" />
+            <div className="h-[24px] w-px bg-[var(--border-subtle,#ebe8df)]" />
 
             <div className="flex flex-col gap-px whitespace-nowrap">
-              <span className="text-[13px] font-medium leading-[18px] text-[#1a202c]">
+              <span className="text-[13px] font-medium leading-[18px] text-[var(--text-primary,#1a202c)]">
                 {formatShortName(user)}
               </span>
-              <span className="text-[11px] leading-[14px] text-[#718096]">
+              <span className="text-[11px] leading-[14px] text-[var(--text-muted,#718096)]">
                 {(user?.role && ROLE_LABELS[user.role]) || "Сотрудник"}
               </span>
             </div>
 
-            <div className="h-[24px] w-px bg-[#ebe8df]" />
+            <div className="h-[24px] w-px bg-[var(--border-subtle,#ebe8df)]" />
 
-            <button
-              type="button"
+            <Button
+              variant="tertiary"
+              size="sm"
               onClick={() => void logout()}
-              className="flex h-[32px] cursor-pointer items-center justify-center gap-[6px] rounded-[8px] bg-[#f1efea] px-[12px] text-[13px] font-medium leading-[18px] text-[#1a202c] hover:bg-[#e5e2da]"
+              leadingIcon={<img src={figmaIcons.logout} alt="" className="size-4 shrink-0" />}
             >
-              <img src={figmaIcons.logout} alt="" className="size-[16px] shrink-0" />
-              <span>Выход</span>
-            </button>
+              Выход
+            </Button>
           </div>
         </header>
 

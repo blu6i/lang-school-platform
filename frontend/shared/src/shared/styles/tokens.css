@@ -1,0 +1,51 @@
+:root {
+  /* Surfaces */
+  --surface-canvas: #f6f4ef;
+  --surface-card-base: #ffffff;
+  --surface-card-subtle: #faf9f5;
+  --surface-hover: #f1efea;
+  --surface-sidebar: #1a202c;
+  --surface-input: #ffffff;
+
+  /* Borders */
+  --border-input: #d9d5ca;
+  --border-subtle: #ebe8df;
+  --border-focus: #2d5a4c;
+  --border-error: #f5c6cb;
+
+  /* Brand */
+  --brand-primary: #2d5a4c;
+  --brand-primary-hover: #23473c;
+  --brand-primary-pressed: #1b382f;
+  --brand-accent-light: #fdf6ed;
+
+  /* Text */
+  --text-primary: #1a202c;
+  --text-secondary: #4a5568;
+  --text-muted: #718096;
+  --text-on-dark: #f7fafc;
+
+  /* Status */
+  --status-live-bg: #ebf5f0;
+  --status-live-fg: #1e6b4d;
+  --status-warning-bg: #fdf6ed;
+  --status-warning-fg: #b86b1b;
+  --status-planned-bg: #eef4fb;
+  --status-planned-fg: #205ca3;
+  --status-completed-bg: #f3f4f6;
+  --status-completed-fg: #4b5563;
+  --status-canceled-bg: #fdf0ed;
+  --status-canceled-fg: #c0392b;
+
+  /* Spacing & Radii & Sizes */
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --size-control-sm: 32px;
+  --size-control-md: 40px;
+  --size-control-lg: 44px;
+}

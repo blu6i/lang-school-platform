@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 
-import { AuthFlow, figmaIcons, useAuth } from "@lang-school/shared";
+import { AuthFlow, Button, figmaIcons, useAuth } from "@lang-school/shared";
 
 import { CertificatesPage } from "./pages/student-cabinet/CertificatesPage";
 import { GradesPage } from "./pages/student-cabinet/GradesPage";
@@ -50,14 +50,14 @@ function ClientAppShell() {
             </nav>
             <div className="flex items-center gap-3">
               <span className="hidden text-[13px] text-[#4a5568] md:inline">{user?.email}</span>
-              <button
-                type="button"
+              <Button
+                variant="tertiary"
+                size="sm"
                 onClick={() => void logout()}
-                className="flex h-[32px] cursor-pointer items-center gap-[6px] rounded-[8px] bg-[#f1efea] px-[12px] text-[13px] font-medium text-[#1a202c] hover:bg-[#e5e2da]"
+                leadingIcon={<img src={figmaIcons.logout} alt="" className="size-4" />}
               >
-                <img src={figmaIcons.logout} alt="" className="size-[16px]" />
-                <span>Выход</span>
-              </button>
+                Выход
+              </Button>
             </div>
           </div>
         </div>

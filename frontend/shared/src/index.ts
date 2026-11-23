@@ -8,7 +8,58 @@ export {
   useStudyFormats,
 } from "./shared/hooks/useDictionaries";
 export { cn } from "./shared/lib/utils";
-export { Button, buttonVariants, type ButtonProps } from "./shared/ui/button";
+export {
+  ActivityCalendar,
+  ActivityDayCell,
+  type ActivityCalendarDay,
+  type ActivityCalendarProps,
+  type ActivityDayCellProps,
+  type ActivityLevel,
+} from "./shared/ui/activity-calendar";
+export {
+  Button,
+  buttonVariants,
+  IconButton,
+  iconButtonVariants,
+  type ButtonProps,
+  type IconButtonProps,
+} from "./shared/ui/button";
+export {
+  CalendarDatePicker,
+  CalendarDay,
+  DatePreset,
+  getMonthGridDates,
+  isSameCalendarDay,
+  RUSSIAN_MONTHS,
+  RUSSIAN_WEEKDAYS_SHORT,
+  type CalendarDatePickerProps,
+  type CalendarDayProps,
+  type CalendarDayState,
+  type DatePresetProps,
+} from "./shared/ui/calendar";
+export { Checkbox, type CheckboxProps } from "./shared/ui/checkbox";
+export {
+  DataTable,
+  type DataTableColumn,
+  type DataTableFilterTab,
+  type DataTableProps,
+} from "./shared/ui/data-table";
+export {
+  DateRangePicker,
+  DEFAULT_DATE_PRESETS,
+  formatRuDate,
+  type DateRangePresetOption,
+  type DateRangePickerProps,
+  type DateRangeValue,
+} from "./shared/ui/date-range-picker";
+export {
+  DaySchedule,
+  ScheduleSlotCell,
+  type DayScheduleProps,
+  type DayScheduleRow,
+  type ScheduleSlotCellProps,
+  type ScheduleSlotStatus,
+} from "./shared/ui/day-schedule";
 export {
   Dialog,
   DialogContent,
@@ -18,7 +69,44 @@ export {
   DialogTitle,
   type DialogProps,
 } from "./shared/ui/dialog";
-export { Input, type InputProps } from "./shared/ui/input";
+export { FilterChip, type FilterChipProps } from "./shared/ui/filter-chip";
+export {
+  FilterSelectDropdown,
+  RowActionsMenu,
+  TableFilterMenu,
+  type FilterSelectDropdownProps,
+  type FilterSelectOption,
+  type RowActionItem,
+  type RowActionsMenuProps,
+  type TableFilterMenuProps,
+} from "./shared/ui/filter-menus";
+export {
+  Input,
+  InputHeader,
+  InputSupportingText,
+  type InputFieldType,
+  type InputHeaderProps,
+  type InputProps,
+  type InputSupportingTextProps,
+  type SelectOption,
+} from "./shared/ui/input";
+export { PropertyItem, type PropertyItemProps } from "./shared/ui/property-item";
+export {
+  DayToggle,
+  SlotBuilder,
+  TimeChip,
+  type DayToggleProps,
+  type DayToggleState,
+  type SlotBuilderDayRow,
+  type SlotBuilderProps,
+  type TimeChipProps,
+  type TimeChipState,
+} from "./shared/ui/slot-builder";
+export {
+  StatusBadge,
+  type StatusBadgeProps,
+  type StatusBadgeStatus,
+} from "./shared/ui/status-badge";
 export {
   Table,
   TableBody,
@@ -27,6 +115,11 @@ export {
   TableHeader,
   TableRow,
 } from "./shared/ui/table";
+export {
+  Tooltip,
+  type TooltipPlacement,
+  type TooltipProps,
+} from "./shared/ui/tooltip";
 
 export * from "./entities/application/api";
 export * from "./entities/application/types";
