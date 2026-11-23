@@ -1,4 +1,5 @@
 COMPOSE = docker compose
+COMPOSE_DEV = $(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml
 
 .DEFAULT_GOAL := help
 
@@ -38,9 +39,9 @@ up: .env
 
 .PHONY: dev
 dev: .env
-	$(COMPOSE) up -d --build
-	$(COMPOSE) exec backend uv sync
-	$(COMPOSE) exec backend uv run python manage.py migrate
+	$(COMPOSE_DEV) up -d --build
+	$(COMPOSE_DEV) exec backend uv sync
+	$(COMPOSE_DEV) exec backend uv run python manage.py migrate
 
 .PHONY: down
 down:

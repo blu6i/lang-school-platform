@@ -6,7 +6,12 @@ export default defineConfig({
   base: "/",
   plugins: [react(), tailwindcss()],
   server: {
+    host: true,
     port: 5174,
+    allowedHosts: true,
+    watch: {
+      usePolling: process.env.CHOKIDAR_USEPOLLING === "true",
+    },
     proxy: {
       "/api": {
         target: "http://localhost:8000",
