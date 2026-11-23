@@ -1,8 +1,37 @@
-"""Сериализаторы пользователей и профилей."""
+"""Сериализаторы пользователей, клиентов, контактов и согласий."""
+from datetime import date
+
 from rest_framework import serializers
 
 from src.dictionaries.models import RelationType
-from src.users.models import ClientProfile, User
+from src.education.models import GroupMember
+from src.users.models import (
+    ClientLifecycleStatus,
+    ClientProfile,
+    ClientRelationship,
+    ConsentSignMethod,
+    ContractConsentAudit,
+    PersonContact,
+    User,
+)
+
+
+def _calculate_age(birth_date: date | None) -> int | None:
+    """
+    Вычисляет возраст в полных годах по дате рождения.
+
+    Args:
+        birth_date (date | None): Дата рождения или None.
+
+    Returns:
+        int | None: Возраст в годах или None.
+    """
+    if birth_date is None:
+        return None
+    today = date.today()
+    return today.year - birth_date.year - (
+        (today.month, today.day) < (birth_date.month, birth_date.day)
+    )
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -111,3 +140,263 @@ class ClientProfileSerializer(serializers.ModelSerializer):
         model = ClientProfile
         fields = ("id", "lifecycle_status", "user")
         read_only_fields = fields
+
+
+class PersonContactSerializer(serializers.ModelSerializer):
+    """Сериализатор дополнительного контакта пользователя."""
+
+    contact_type_name = serializers.CharField(source="contact_type.name", read_only=True)
+
+    class Meta:
+        model = PersonContact
+        fields = ("id", "contact_type", "contact_type_name", "value", "is_preferred", "is_verified")
+
+
+class ClientGroupMembershipSerializer(serializers.ModelSerializer):
+    """Сериализатор участия клиента в учебной группе."""
+
+    group_name = serializers.CharField(source="group.name", read_only=True)
+    group_status = serializers.CharField(source="group.lifecycle_status", read_only=True)
+    schedule_summary = serializers.CharField(source="group.schedule_summary", read_only=True)
+
+    class Meta:
+        model = GroupMember
+        fields = ("id", "group", "group_name", "group_status", "schedule_summary", "is_active")
+
+
+class ContractConsentAuditSerializer(serializers.ModelSerializer):
+    """Сериализатор записи аудита согласий 152-ФЗ / 63-ФЗ."""
+
+    class Meta:
+        model = ContractConsentAudit
+        fields = (
+            "id",
+            "action_type",
+            "performed_at",
+            "revoked_at",
+            "sign_method",
+            "sign_identifier",
+            "document_version",
+        )
+
+
+class ClientListItemSerializer(serializers.ModelSerializer):
+    """Сериализатор элемента списка клиентов и представителей."""
+
+    user = UserSerializer(read_only=True)
+    age = serializers.SerializerMethodField()
+    category = serializers.SerializerMethodField()
+    contacts = PersonContactSerializer(source="user.contacts", many=True, read_only=True)
+    pdn_confirmed = serializers.SerializerMethodField()
+    groups = serializers.SerializerMethodField()
+    groups_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ClientProfile
+        fields = (
+            "id",
+            "lifecycle_status",
+            "notes",
+            "created_at",
+            "user",
+            "age",
+            "category",
+            "contacts",
+            "pdn_confirmed",
+            "groups",
+            "groups_count",
+        )
+
+    def get_age(self, obj: ClientProfile) -> int | None:
+        """
+        Возвращает возраст клиента в годах.
+
+        Args:
+            obj (ClientProfile): Профиль клиента.
+
+        Returns:
+            int | None: Возраст или None.
+        """
+        return _calculate_age(obj.user.birth_date)
+
+    def get_category(self, obj: ClientProfile) -> str:
+        """
+        Определяет возрастную категорию клиента (`child` или `adult`).
+
+        Args:
+            obj (ClientProfile): Профиль клиента.
+
+        Returns:
+            str: `child` (младше 18 или есть родительская связь) или `adult`.
+        """
+        age = _calculate_age(obj.user.birth_date)
+        if age is not None and age < 18:
+            return "child"
+        if obj.parent_relationships.exists():
+            return "child"
+        return "adult"
+
+    def get_pdn_confirmed(self, obj: ClientProfile) -> bool:
+        """
+        Возвращает признак подтверждённого согласия на обработку ПДн.
+
+        Args:
+            obj (ClientProfile): Профиль клиента.
+
+        Returns:
+            bool: True, если есть активное согласие в аудите договоров.
+        """
+        return ContractConsentAudit.objects.filter(
+            contract__subject_client=obj,
+            action_type="granted",
+            revoked_at__isnull=True,
+        ).exists()
+
+    def get_groups(self, obj: ClientProfile) -> list[dict]:
+        """
+        Возвращает активные учебные группы клиента.
+
+        Args:
+            obj (ClientProfile): Профиль клиента.
+
+        Returns:
+            list[dict]: Список активных групп клиента.
+        """
+        active_memberships = [m for m in obj.group_memberships.all() if m.is_active]
+        return ClientGroupMembershipSerializer(active_memberships, many=True).data
+
+    def get_groups_count(self, obj: ClientProfile) -> int:
+        """
+        Возвращает количество активных учебных групп клиента.
+
+        Args:
+            obj (ClientProfile): Профиль клиента.
+
+        Returns:
+            int: Количество активных групп.
+        """
+        return sum(1 for m in obj.group_memberships.all() if m.is_active)
+
+
+class ClientRelationshipBriefSerializer(serializers.ModelSerializer):
+    """Краткий сериализатор родственной связи клиента."""
+
+    relation_type_name = serializers.CharField(source="relation_type.name", read_only=True)
+    parent_name = serializers.SerializerMethodField()
+    parent_phone = serializers.CharField(source="parent_client.user.primary_phone", read_only=True)
+    child_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ClientRelationship
+        fields = (
+            "id",
+            "relation_type",
+            "relation_type_name",
+            "parent_client",
+            "parent_name",
+            "parent_phone",
+            "child_client",
+            "child_name",
+        )
+
+    def get_parent_name(self, obj: ClientRelationship) -> str:
+        """
+        Возвращает ФИО родителя/представителя.
+
+        Args:
+            obj (ClientRelationship): Связь клиентов.
+
+        Returns:
+            str: ФИО или email/телефон родителя.
+        """
+        u = obj.parent_client.user
+        return f"{u.last_name} {u.first_name} {u.middle_name}".strip() or str(u)
+
+    def get_child_name(self, obj: ClientRelationship) -> str:
+        """
+        Возвращает ФИО ребёнка.
+
+        Args:
+            obj (ClientRelationship): Связь клиентов.
+
+        Returns:
+            str: ФИО или строковый идентификатор ребёнка.
+        """
+        u = obj.child_client.user
+        return f"{u.last_name} {u.first_name} {u.middle_name}".strip() or str(u)
+
+
+class ClientDetailSerializer(ClientListItemSerializer):
+    """Детальная карточка клиента со связями, юридическим статусом и аудитом 152-ФЗ/63-ФЗ."""
+
+    parents = ClientRelationshipBriefSerializer(
+        source="parent_relationships",
+        many=True,
+        read_only=True,
+    )
+    children = ClientRelationshipBriefSerializer(
+        source="child_relationships",
+        many=True,
+        read_only=True,
+    )
+    consent_audits = serializers.SerializerMethodField()
+
+    class Meta(ClientListItemSerializer.Meta):
+        fields = (
+            *ClientListItemSerializer.Meta.fields,
+            "parents",
+            "children",
+            "consent_audits",
+        )
+
+    def get_consent_audits(self, obj: ClientProfile) -> list[dict]:
+        """
+        Возвращает историю аудита согласий по договорам клиента (152-ФЗ / 63-ФЗ).
+
+        Args:
+            obj (ClientProfile): Профиль клиента.
+
+        Returns:
+            list[dict]: Записи аудита согласий.
+        """
+        audits = ContractConsentAudit.objects.filter(
+            contract__subject_client=obj,
+        ).order_by("-performed_at")
+        return ContractConsentAuditSerializer(audits, many=True).data
+
+
+class ClientUpdateSerializer(serializers.Serializer):
+    """Сериализатор редактирования данных клиента в CRM."""
+
+    first_name = serializers.CharField(max_length=48, required=False)
+    last_name = serializers.CharField(max_length=48, required=False)
+    middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True)
+    birth_date = serializers.DateField(required=False, allow_null=True)
+    email = serializers.EmailField(required=False, allow_blank=True, allow_null=True)
+    primary_phone = serializers.CharField(
+        max_length=32,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
+    lifecycle_status = serializers.ChoiceField(
+        choices=ClientLifecycleStatus.choices,
+        required=False,
+    )
+    notes = serializers.CharField(required=False, allow_blank=True)
+
+
+class ConfirmPdnSerializer(serializers.Serializer):
+    """Сериализатор подтверждения согласия на обработку ПДн."""
+
+    sign_method = serializers.ChoiceField(
+        choices=ConsentSignMethod.choices,
+        default=ConsentSignMethod.PAPER,
+    )
+    document_version = serializers.CharField(max_length=20, default="1.0")
+    sign_identifier = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+        default="",
+    )

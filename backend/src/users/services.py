@@ -1,15 +1,24 @@
 """Сервисный слой для создания клиентов без пароля и управления родственными связями."""
+import hashlib
 import re
 from dataclasses import dataclass
 from datetime import date
 
 from django.db import transaction
+from django.utils import timezone
+from rest_framework.request import Request
 
 from src.dictionaries.models import ContactType, RelationType
 from src.users.models import (
+    ClientContract,
     ClientLifecycleStatus,
     ClientProfile,
     ClientRelationship,
+    ConsentActionType,
+    ConsentSignMethod,
+    ContractConsentAudit,
+    ContractStatus,
+    ContractType,
     PersonContact,
     User,
 )
@@ -212,3 +221,162 @@ def create_client_without_password(
             relation_type=relation_type,
         )
         return child_profile, parent_profile
+
+
+def update_client_profile(
+    client_profile: ClientProfile,
+    *,
+    validated_data: dict,
+) -> ClientProfile:
+    """
+    Обновляет персональные данные и статус клиента в рамках транзакции.
+
+    Args:
+        client_profile (ClientProfile): Редактируемый профиль клиента.
+        validated_data (dict): Провалидированные поля пользователя и профиля.
+
+    Returns:
+        ClientProfile: Обновлённый профиль клиента.
+
+    Raises:
+        DuplicateClientError: Если указанный email или телефон заняты другим пользователем.
+    """
+    user = client_profile.user
+    with transaction.atomic():
+        if "email" in validated_data:
+            raw_email = validated_data["email"]
+            normalized_email = raw_email.strip().lower() if raw_email and raw_email.strip() else None
+            if (
+                normalized_email
+                and User.objects.exclude(pk=user.pk).filter(email__iexact=normalized_email).exists()
+            ):
+                raise DuplicateClientError("Указанный email уже используется другим пользователем.")
+            user.email = normalized_email
+
+        if "primary_phone" in validated_data:
+            normalized_phone = normalize_phone(validated_data["primary_phone"])
+            if (
+                normalized_phone
+                and User.objects.exclude(pk=user.pk)
+                .filter(primary_phone=normalized_phone)
+                .exists()
+            ):
+                raise DuplicateClientError("Указанный телефон уже используется другим пользователем.")
+            user.primary_phone = normalized_phone
+
+        for field in ("first_name", "last_name", "middle_name", "birth_date"):
+            if field in validated_data:
+                val = validated_data[field]
+                setattr(user, field, val.strip() if isinstance(val, str) else val)
+
+        user.save()
+
+        profile_fields = []
+        if "lifecycle_status" in validated_data:
+            client_profile.lifecycle_status = validated_data["lifecycle_status"]
+            profile_fields.append("lifecycle_status")
+        if "notes" in validated_data:
+            client_profile.notes = validated_data["notes"]
+            profile_fields.append("notes")
+        if profile_fields:
+            client_profile.save(update_fields=profile_fields)
+
+    return client_profile
+
+
+def _hash_request_ip(request: Request | None) -> str:
+    """
+    Возвращает SHA-256 хэш IP-адреса клиента из HTTP-запроса.
+
+    Args:
+        request (Request | None): Входящий HTTP-запрос DRF или None.
+
+    Returns:
+        str: Hex-дайджест IP-адреса или пустая строка.
+    """
+    if request is None:
+        return ""
+    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+    raw_ip = forwarded_for.split(",")[0].strip() if forwarded_for else request.META.get("REMOTE_ADDR")
+    if not raw_ip:
+        return ""
+    return hashlib.sha256(raw_ip.encode("utf-8")).hexdigest()
+
+
+def confirm_client_pdn(
+    client_profile: ClientProfile,
+    *,
+    sign_method: str = ConsentSignMethod.PAPER,
+    document_version: str = "1.0",
+    sign_identifier: str = "",
+    request: Request | None = None,
+) -> ContractConsentAudit:
+    """
+    Фиксирует подтверждение согласия на обработку ПДн (152-ФЗ / 63-ФЗ) для клиента.
+
+    Args:
+        client_profile (ClientProfile): Профиль клиента, для которого подтверждается ПДн.
+        sign_method (str): Способ подписания согласия (`checkbox`, `sms_code`, `paper`).
+        document_version (str): Версия документа согласия.
+        sign_identifier (str): Идентификатор подписанта (по умолчанию телефон или email).
+        request (Request | None): HTTP-запрос для фиксации хэша IP и User-Agent.
+
+    Returns:
+        ContractConsentAudit: Созданная запись аудита согласия.
+    """
+    now = timezone.now()
+    with transaction.atomic():
+        contract = (
+            ClientContract.objects.filter(subject_client=client_profile)
+            .order_by("-id")
+            .first()
+        )
+        if contract is None:
+            last_number = (
+                ClientContract.objects.order_by("-contract_number")
+                .values_list("contract_number", flat=True)
+                .first()
+                or 0
+            )
+            contract = ClientContract.objects.create(
+                client=client_profile,
+                subject_client=client_profile,
+                contract_number=last_number + 1,
+                contract_type=ContractType.OFFER,
+                status=ContractStatus.ACTIVE,
+                valid_from=now,
+            )
+
+        resolved_identifier = (
+            sign_identifier.strip()
+            or client_profile.user.primary_phone
+            or client_profile.user.email
+            or f"client#{client_profile.pk}"
+        )
+        user_agent = str(request.META.get("HTTP_USER_AGENT", "")) if request else ""
+        return ContractConsentAudit.objects.create(
+            contract=contract,
+            action_type=ConsentActionType.GRANTED,
+            performed_at=now,
+            sign_method=sign_method,
+            sign_identifier=resolved_identifier,
+            hash_ip=_hash_request_ip(request),
+            user_agent=user_agent,
+            document_version=document_version,
+        )
+
+
+def archive_client_profile(client_profile: ClientProfile) -> ClientProfile:
+    """
+    Переводит профиль клиента в архивный статус.
+
+    Args:
+        client_profile (ClientProfile): Архивируемый профиль клиента.
+
+    Returns:
+        ClientProfile: Обновлённый профиль со статусом `archived`.
+    """
+    with transaction.atomic():
+        client_profile.lifecycle_status = ClientLifecycleStatus.ARCHIVED
+        client_profile.save(update_fields=["lifecycle_status"])
+    return client_profile

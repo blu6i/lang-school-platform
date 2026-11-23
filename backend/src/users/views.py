@@ -1,13 +1,26 @@
-"""Представления модуля пользователей."""
+"""Представления модуля пользователей и клиентов CRM."""
+from datetime import date
+
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from src.core.pagination import StandardResultsSetPagination
 from src.core.permissions import IsManager
+from src.education.models import GroupMember
+from src.users.models import ClientProfile
 from src.users.serializers import (
+    ClientDetailSerializer,
+    ClientGroupMembershipSerializer,
+    ClientListItemSerializer,
     ClientProfileSerializer,
+    ClientUpdateSerializer,
+    ConfirmPdnSerializer,
+    ContractConsentAuditSerializer,
     CreateClientSerializer,
     UserSerializer,
 )
@@ -15,7 +28,10 @@ from src.users.services import (
     ClientServiceError,
     DuplicateClientError,
     PersonInput,
+    archive_client_profile,
+    confirm_client_pdn,
     create_client_without_password,
+    update_client_profile,
 )
 
 
@@ -38,14 +54,85 @@ class CurrentUserView(APIView):
         return Response(serializer.data)
 
 
-class ClientCreateView(APIView):
-    """Создаёт клиента в CRM без пароля (кнопка «Добавить клиента»)."""
+class ClientListCreateView(APIView):
+    """Список клиентов и представителей с фильтрацией и создание клиента без пароля."""
 
     permission_classes = (IsManager,)
 
+    def get(self, request: Request) -> Response:
+        """
+        Возвращает пагинированный список клиентов и представителей в CRM.
+
+        Args:
+            request (Request): HTTP-запрос с query-параметрами поиска и фильтрации.
+
+        Returns:
+            Response: Пагинированный список клиентов.
+        """
+        qs = (
+            ClientProfile.objects.select_related("user")
+            .prefetch_related(
+                "user__contacts__contact_type",
+                "group_memberships__group",
+                "parent_relationships",
+            )
+            .order_by("-created_at")
+        )
+
+        params = request.query_params
+        if search := params.get("search"):
+            s = search.strip()
+            qs = qs.filter(
+                Q(user__first_name__icontains=s)
+                | Q(user__last_name__icontains=s)
+                | Q(user__middle_name__icontains=s)
+                | Q(user__email__icontains=s)
+                | Q(user__primary_phone__icontains=s)
+            )
+        if lifecycle_status := params.get("lifecycle_status"):
+            qs = qs.filter(lifecycle_status=lifecycle_status)
+
+        category = params.get("category")
+        if category == "child":
+            today = date.today()
+            cutoff = date(today.year - 18, today.month, today.day)
+            qs = qs.filter(
+                Q(user__birth_date__gt=cutoff) | Q(parent_relationships__isnull=False)
+            ).distinct()
+        elif category == "adult":
+            today = date.today()
+            cutoff = date(today.year - 18, today.month, today.day)
+            qs = qs.filter(
+                Q(user__birth_date__lte=cutoff) | Q(user__birth_date__isnull=True),
+                parent_relationships__isnull=True,
+            ).distinct()
+
+        pdn = params.get("pdn_confirmed")
+        if pdn == "true":
+            qs = qs.filter(
+                subject_contracts__consent_audits__action_type="granted",
+                subject_contracts__consent_audits__revoked_at__isnull=True,
+            ).distinct()
+        elif pdn == "false":
+            qs = qs.exclude(
+                subject_contracts__consent_audits__action_type="granted",
+                subject_contracts__consent_audits__revoked_at__isnull=True,
+            ).distinct()
+
+        has_groups = params.get("has_groups")
+        if has_groups == "true":
+            qs = qs.filter(group_memberships__is_active=True).distinct()
+        elif has_groups == "false":
+            qs = qs.exclude(group_memberships__is_active=True).distinct()
+
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        serializer = ClientListItemSerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
     def post(self, request: Request) -> Response:
         """
-        Создаёт взрослого клиента или ребёнка с привязкой к родителю.
+        Создаёт взрослого клиента или ребёнка с привязкой к родителю без пароля.
 
         Args:
             request (Request): Авторизованный HTTP-запрос сотрудника CRM.
@@ -92,3 +179,159 @@ class ClientCreateView(APIView):
         if parent_profile is not None:
             payload["parent"] = ClientProfileSerializer(parent_profile).data
         return Response(payload, status=status.HTTP_201_CREATED)
+
+
+class ClientDetailView(APIView):
+    """Детальная карточка клиента и редактирование его данных в CRM."""
+
+    permission_classes = (IsManager,)
+
+    def _get_client(self, pk: int) -> ClientProfile:
+        """
+        Возвращает профиль клиента с предзагруженными связями или 404.
+
+        Args:
+            pk (int): Идентификатор профиля клиента.
+
+        Returns:
+            ClientProfile: Профиль клиента.
+        """
+        return get_object_or_404(
+            ClientProfile.objects.select_related("user").prefetch_related(
+                "user__contacts__contact_type",
+                "group_memberships__group",
+                "parent_relationships__parent_client__user",
+                "parent_relationships__relation_type",
+                "child_relationships__child_client__user",
+                "child_relationships__relation_type",
+            ),
+            pk=pk,
+        )
+
+    def get(self, request: Request, pk: int) -> Response:
+        """
+        Возвращает полную карточку клиента (контакты, связи, аудит ПДн, группы).
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор профиля клиента.
+
+        Returns:
+            Response: Детальная карточка клиента со статусом 200.
+        """
+        client_profile = self._get_client(pk)
+        return Response(ClientDetailSerializer(client_profile).data, status=status.HTTP_200_OK)
+
+    def patch(self, request: Request, pk: int) -> Response:
+        """
+        Частично обновляет данные клиента в CRM.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос с изменяемыми полями.
+            pk (int): Идентификатор профиля клиента.
+
+        Returns:
+            Response: Обновлённая карточка клиента (200) или ошибка конфликта (409).
+        """
+        client_profile = self._get_client(pk)
+        serializer = ClientUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            updated = update_client_profile(
+                client_profile,
+                validated_data=serializer.validated_data,
+            )
+        except DuplicateClientError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+
+        return Response(ClientDetailSerializer(updated).data, status=status.HTTP_200_OK)
+
+
+class ClientConfirmPdnView(APIView):
+    """Подтверждение согласия клиента на обработку персональных данных (152-ФЗ / 63-ФЗ)."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Создаёт запись аудита подтверждения согласия на обработку ПДн.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор профиля клиента.
+
+        Returns:
+            Response: Созданная запись аудита согласия со статусом 201.
+        """
+        client_profile = get_object_or_404(
+            ClientProfile.objects.select_related("user"),
+            pk=pk,
+        )
+        serializer = ConfirmPdnSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        audit = confirm_client_pdn(
+            client_profile,
+            sign_method=data["sign_method"],
+            document_version=data["document_version"],
+            sign_identifier=data.get("sign_identifier", ""),
+            request=request,
+        )
+        return Response(
+            ContractConsentAuditSerializer(audit).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ClientArchiveView(APIView):
+    """Архивирование профиля клиента в CRM."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Переводит клиента в статус `archived`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор профиля клиента.
+
+        Returns:
+            Response: Обновлённая карточка клиента со статусом 200.
+        """
+        client_profile = get_object_or_404(
+            ClientProfile.objects.select_related("user"),
+            pk=pk,
+        )
+        archived = archive_client_profile(client_profile)
+        return Response(ClientProfileSerializer(archived).data, status=status.HTTP_200_OK)
+
+
+class ClientGroupsView(APIView):
+    """Список учебных групп конкретного клиента."""
+
+    permission_classes = (IsManager,)
+
+    def get(self, request: Request, pk: int) -> Response:
+        """
+        Возвращает список учебных групп, в которых числится клиент.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор профиля клиента.
+
+        Returns:
+            Response: Список записей участия в группах со статусом 200.
+        """
+        client_profile = get_object_or_404(ClientProfile, pk=pk)
+        memberships = (
+            GroupMember.objects.filter(client=client_profile)
+            .select_related("group")
+            .order_by("-is_active", "group__name")
+        )
+        return Response(
+            ClientGroupMembershipSerializer(memberships, many=True).data,
+            status=status.HTTP_200_OK,
+        )
