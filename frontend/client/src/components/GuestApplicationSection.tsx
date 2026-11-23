@@ -11,39 +11,12 @@ import {
   type GroupApplication,
   IconButton,
   Input,
-  useLanguages,
-  useLevels,
-  useRelationTypes,
 } from "@lang-school/shared";
 
-function toIsoDate(ruDate: string): string | null {
-  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(ruDate.trim());
-  if (!match) return null;
-  const [, d, m, y] = match;
-  return `${y}-${m}-${d}`;
-}
-
 export function GuestApplicationSection() {
-  const languages = useLanguages();
-  const levels = useLevels();
-  const relationTypes = useRelationTypes();
-
-  const [isChild, setIsChild] = React.useState(false);
-  const [lastName, setLastName] = React.useState("");
-  const [firstName, setFirstName] = React.useState("");
-  const [middleName, setMiddleName] = React.useState("");
+  const [name, setName] = React.useState("");
   const [phone, setPhone] = React.useState("");
-  const [email, setEmail] = React.useState("");
-  const [languageId, setLanguageId] = React.useState("");
-  const [levelId, setLevelId] = React.useState("");
-  const [description, setDescription] = React.useState("");
-
-  const [childLastName, setChildLastName] = React.useState("");
-  const [childFirstName, setChildFirstName] = React.useState("");
-  const [childMiddleName, setChildMiddleName] = React.useState("");
-  const [childBirthDate, setChildBirthDate] = React.useState("");
-  const [relationTypeId, setRelationTypeId] = React.useState("");
-
+  const [comment, setComment] = React.useState("");
   const [consentAccepted, setConsentAccepted] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [submittedApp, setSubmittedApp] = React.useState<GroupApplication | null>(
@@ -55,6 +28,10 @@ export function GuestApplicationSection() {
     onSuccess: (data) => {
       setSubmittedApp(data);
       setFormError(null);
+      setName("");
+      setPhone("");
+      setComment("");
+      setConsentAccepted(false);
     },
     onError: () => {
       setFormError(
@@ -67,62 +44,28 @@ export function GuestApplicationSection() {
     e.preventDefault();
     setFormError(null);
 
-    if (!lastName.trim() || !firstName.trim() || !phone.trim() || !languageId) {
+    if (!name.trim() || !phone.trim()) {
       setFormError("Пожалуйста, заполните все обязательные поля (*).");
       return;
     }
 
     if (!consentAccepted) {
-      setFormError("Необходимо согласие на обработку персональных данных.");
+      setFormError(
+        "Необходимо согласие на обработку персональных данных в соответствии с политикой конфиденциальности.",
+      );
       return;
-    }
-
-    let childPayload: {
-      first_name: string;
-      last_name: string;
-      middle_name?: string;
-      birth_date: string;
-      relation_type_id: number;
-    } | null = null;
-
-    if (isChild) {
-      const isoBirth = toIsoDate(childBirthDate);
-      if (
-        !childLastName.trim() ||
-        !childFirstName.trim() ||
-        !isoBirth ||
-        !relationTypeId
-      ) {
-        setFormError(
-          "Заполните данные ребёнка (ФИО, дату рождения ДД.ММ.ГГГГ и степень родства).",
-        );
-        return;
-      }
-      childPayload = {
-        last_name: childLastName.trim(),
-        first_name: childFirstName.trim(),
-        middle_name: childMiddleName.trim(),
-        birth_date: isoBirth,
-        relation_type_id: Number(relationTypeId),
-      };
     }
 
     const digits = phone.replace(/\D/g, "");
     const normalizedPhone = digits.length === 10 ? `+7${digits}` : phone.trim();
 
     mutation.mutate({
-      last_name: lastName.trim(),
-      first_name: firstName.trim(),
-      middle_name: middleName.trim(),
+      first_name: name.trim(),
       phone: normalizedPhone,
-      email: email.trim(),
-      target_language_id: Number(languageId),
-      target_level_id: levelId ? Number(levelId) : null,
-      client_description: description.trim(),
+      client_description: comment.trim(),
       consent_accepted: consentAccepted,
       sign_method: "checkbox",
       document_version: "1.0",
-      child: childPayload,
     });
   };
 
@@ -130,7 +73,7 @@ export function GuestApplicationSection() {
     <>
       <div
         id="feedback-form"
-        className="mx-auto flex max-w-6xl flex-col items-start justify-center gap-12 lg:flex-row"
+        className="mx-auto flex max-w-6xl flex-col items-start justify-center gap-14 lg:flex-row"
       >
         {/* Info Column (235:2614) */}
         <div className="flex w-full flex-col gap-6 lg:max-w-[400px]">
@@ -187,144 +130,52 @@ export function GuestApplicationSection() {
             </p>
           </div>
 
-          <Checkbox
-            checked={isChild}
-            onCheckedChange={setIsChild}
-            label="Заявка на обучение ребёнка (несовершеннолетнего)"
+          <Input
+            label="Имя"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Например, Анна Смирнова"
           />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label={isChild ? "Фамилия представителя" : "Фамилия"}
-              required
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              placeholder="Иванов"
-            />
-            <Input
-              label={isChild ? "Имя представителя" : "Имя"}
-              required
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              placeholder="Иван"
-            />
-          </div>
 
           <Input
-            label={isChild ? "Отчество представителя" : "Отчество"}
-            value={middleName}
-            onChange={(e) => setMiddleName(e.target.value)}
-            placeholder="Иванович"
+            label="Номер телефона"
+            required
+            fieldType="phone"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            supportingText="Пример ввода: +7 (999) 999-99-99"
           />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Телефон"
-              required
-              fieldType="phone"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-            <Input
-              label="Электронная почта"
-              fieldType="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-
-          {isChild && (
-            <div className="space-y-4 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] p-4">
-              <p className="text-[13px] font-semibold text-[var(--text-primary,#1a202c)]">
-                Данные ребёнка
-              </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Input
-                  label="Фамилия ребёнка"
-                  required
-                  value={childLastName}
-                  onChange={(e) => setChildLastName(e.target.value)}
-                  placeholder="Иванов"
-                />
-                <Input
-                  label="Имя ребёнка"
-                  required
-                  value={childFirstName}
-                  onChange={(e) => setChildFirstName(e.target.value)}
-                  placeholder="Максим"
-                />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Input
-                  label="Дата рождения"
-                  required
-                  fieldType="date"
-                  value={childBirthDate}
-                  onChange={(e) => setChildBirthDate(e.target.value)}
-                />
-                <Input
-                  label="Кем приходится"
-                  required
-                  fieldType="select"
-                  value={relationTypeId}
-                  onChange={(e) => setRelationTypeId(e.target.value)}
-                  options={(relationTypes.data ?? []).map((rt) => ({
-                    value: String(rt.id),
-                    label: rt.name,
-                  }))}
-                />
-              </div>
-              <Input
-                label="Отчество ребёнка"
-                value={childMiddleName}
-                onChange={(e) => setChildMiddleName(e.target.value)}
-                placeholder="Иванович"
-              />
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Язык обучения"
-              required
-              fieldType="select"
-              value={languageId}
-              onChange={(e) => setLanguageId(e.target.value)}
-              options={(languages.data ?? []).map((lang) => ({
-                value: String(lang.id),
-                label: lang.name,
-              }))}
-            />
-            <Input
-              label="Текущий уровень"
-              fieldType="select"
-              value={levelId}
-              onChange={(e) => setLevelId(e.target.value)}
-              options={(levels.data ?? []).map((lvl) => ({
-                value: String(lvl.id),
-                label: `${lvl.code} — ${lvl.name}`,
-              }))}
-            />
-          </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium text-[var(--text-secondary,#4a5568)]">
-              Комментарий и пожелания
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
+                Комментарий
+              </label>
+              <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                Необязательно
+              </span>
+            </div>
             <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Удобное время занятий, цели обучения..."
-              className="w-full rounded-[var(--radius-md,8px)] border border-[var(--border-input,#d9d5ca)] bg-[var(--surface-input,white)] px-3 py-2 text-[14px] text-[var(--text-primary,#1a202c)] placeholder:text-[var(--text-muted,#718096)] outline-none focus:border-2 focus:border-[var(--border-focus,#2d5a4c)]"
+              rows={4}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Расскажите о ваших предпочтениях: удобные дни и часы занятий, интересующий язык и текущий уровень, а также цель обучения (для работы, учёбы, путешествий, экзамена или для ребёнка)."
+              className="h-[120px] w-full resize-none rounded-[var(--radius-md,8px)] border border-[var(--border-input,#d9d5ca)] bg-[var(--surface-input,white)] px-3.5 py-3 text-[13px] leading-[1.5] text-[var(--text-primary,#1a202c)] placeholder:text-[var(--text-muted,#718096)] outline-none focus:border-2 focus:border-[var(--border-focus,#2d5a4c)] focus:shadow-[0px_0px_0px_3px_rgba(45,90,76,0.16)]"
             />
+            <p className="text-[12px] text-[var(--text-muted,#718096)]">
+              Можно оставить пустым — администратор уточнит все детали по телефону
+            </p>
           </div>
 
-          <Checkbox
-            checked={consentAccepted}
-            onCheckedChange={setConsentAccepted}
-            label="Согласен на обработку персональных данных в соответствии с 152-ФЗ *"
-          />
+          <div className="pt-1">
+            <Checkbox
+              checked={consentAccepted}
+              onCheckedChange={setConsentAccepted}
+              label="Я даю согласие на обработку персональных данных в соответствии с политикой конфиденциальности *"
+              labelClassName="text-[13px] leading-[1.45] text-[var(--text-secondary,#4a5568)]"
+            />
+          </div>
 
           {formError && (
             <p className="text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
@@ -339,7 +190,7 @@ export function GuestApplicationSection() {
             loading={mutation.isPending}
             className="w-full"
           >
-            Отправить заявку
+            Отправить
           </Button>
         </form>
       </div>

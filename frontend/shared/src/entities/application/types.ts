@@ -97,12 +97,12 @@ export interface GroupApplicationDetail extends GroupApplication {
 
 export interface PublicApplicationCreatePayload {
   first_name: string;
-  last_name: string;
+  last_name?: string;
   middle_name?: string;
   birth_date?: string | null;
   phone: string;
   email?: string;
-  target_language_id: number;
+  target_language_id?: number | null;
   target_level_id?: number | null;
   target_group_id?: number | null;
   client_description?: string;
