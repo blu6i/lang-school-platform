@@ -30,14 +30,17 @@ class GuestChildInputSerializer(serializers.Serializer):
 class PublicApplicationCreateSerializer(serializers.Serializer):
     """Сериализатор публичной (гостевой) заявки с сайта."""
 
-    first_name = serializers.CharField(max_length=48)
-    last_name = serializers.CharField(max_length=48)
+    first_name = serializers.CharField(max_length=96)
+    last_name = serializers.CharField(max_length=48, required=False, allow_blank=True, default="")
     middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     birth_date = serializers.DateField(required=False, allow_null=True, default=None)
     phone = serializers.CharField(max_length=32)
     email = serializers.EmailField(required=False, allow_blank=True, default="")
     target_language_id = serializers.PrimaryKeyRelatedField(
         queryset=Language.objects.filter(is_active=True),
+        required=False,
+        allow_null=True,
+        default=None,
     )
     target_level_id = serializers.PrimaryKeyRelatedField(
         queryset=Level.objects.filter(is_active=True),
@@ -73,6 +76,23 @@ class PublicApplicationCreateSerializer(serializers.Serializer):
         if not value:
             raise serializers.ValidationError("Необходимо согласие на обработку персональных данных.")
         return value
+
+    def validate(self, attrs: dict) -> dict:
+        """
+        Разбирает имя и фамилию из одного поля, если фамилия не передана отдельно.
+
+        Args:
+            attrs (dict): Провалидированные поля заявки.
+
+        Returns:
+            dict: Нормализованные поля заявки.
+        """
+        if not attrs.get("last_name"):
+            parts = attrs["first_name"].strip().split(maxsplit=1)
+            if len(parts) == 2:
+                attrs["first_name"] = parts[0][:96]
+                attrs["last_name"] = parts[1][:48]
+        return attrs
 
 
 class InternalApplicationCreateSerializer(serializers.Serializer):

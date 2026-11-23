@@ -32,8 +32,8 @@ class ApplicationStatus(models.TextChoices):
 class GuestApplicant(models.Model):
     """Гостевой заявитель без учётной записи в системе (`guest_applicants`)."""
 
-    first_name = models.CharField(max_length=48)
-    last_name = models.CharField(max_length=48)
+    first_name = models.CharField(max_length=96)
+    last_name = models.CharField(max_length=48, blank=True)
     middle_name = models.CharField(max_length=64, blank=True)
     birth_date = models.DateField(null=True, blank=True)
     phone = models.CharField(max_length=32)
@@ -56,8 +56,8 @@ class GuestChild(models.Model):
         on_delete=models.CASCADE,
         related_name="children",
     )
-    first_name = models.CharField(max_length=48)
-    last_name = models.CharField(max_length=48)
+    first_name = models.CharField(max_length=96)
+    last_name = models.CharField(max_length=48, blank=True)
     middle_name = models.CharField(max_length=64, blank=True)
     birth_date = models.DateField()
     relation_type = models.ForeignKey(
@@ -157,6 +157,8 @@ class GroupApplication(models.Model):
     )
     target_language = models.ForeignKey(
         Language,
+        null=True,
+        blank=True,
         on_delete=models.PROTECT,
         related_name="applications",
     )

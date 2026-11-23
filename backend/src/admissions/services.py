@@ -85,7 +85,7 @@ def _extract_user_agent(request: Request | None) -> str:
 def submit_guest_application(
     *,
     applicant: PersonInput,
-    target_language: Language,
+    target_language: Language | None = None,
     target_level: Level | None = None,
     target_group: StudyGroup | None = None,
     client_description: str = "",
