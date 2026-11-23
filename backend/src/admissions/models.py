@@ -1,4 +1,7 @@
 """Модели приёма и обработки заявок, гостевых заявителей и аудита согласий."""
+from typing import ClassVar
+
+from django.conf import settings
 from django.db import models
 
 from src.dictionaries.models import Language, Level, RelationType
@@ -230,3 +233,32 @@ class GroupApplicationAudit(models.Model):
     def __str__(self) -> str:
         """Возвращает описание смены статуса заявки."""
         return f"Audit({self.application_id}: {self.previous_status} -> {self.new_status})"
+
+
+class ApplicationView(models.Model):
+    """Фиксация факта просмотра заявки сотрудником (`group_application_views`)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="viewed_applications",
+    )
+    application = models.ForeignKey(
+        GroupApplication,
+        on_delete=models.CASCADE,
+        related_name="views",
+    )
+    viewed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "group_application_views"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["user", "application"],
+                name="uq_application_view_user_app",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Возвращает строковое представление просмотра заявки."""
+        return f"View(user={self.user_id}, app={self.application_id})"

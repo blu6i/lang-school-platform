@@ -3,6 +3,7 @@ from django.contrib import admin
 
 from src.admissions.models import (
     ApplicationConsentAudit,
+    ApplicationView,
     GroupApplication,
     GroupApplicationAudit,
     GuestApplicant,
@@ -14,3 +15,4 @@ admin.site.register(GuestChild)
 admin.site.register(ApplicationConsentAudit)
 admin.site.register(GroupApplication)
 admin.site.register(GroupApplicationAudit)
+admin.site.register(ApplicationView)
