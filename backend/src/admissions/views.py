@@ -336,7 +336,6 @@ class ApplicationStatusTransitionView(APIView):
                 new_status=data["new_status"],
                 changed_employee=employee,
                 actor_user=request.user,
-                rejection_reason=data.get("rejection_reason", ""),
                 description=data.get("description", ""),
                 release_lock=data.get("release_lock", False),
             )

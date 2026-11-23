@@ -184,7 +184,6 @@ class GroupApplication(models.Model):
         choices=ApplicationStatus.choices,
         default=ApplicationStatus.NEW,
     )
-    rejection_reason = models.TextField(blank=True)
     submitted_at = models.DateTimeField(auto_now_add=True)
     locked_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -222,7 +221,6 @@ class GroupApplicationAudit(models.Model):
         max_length=32,
         choices=ApplicationStatus.choices,
     )
-    rejection_reason = models.TextField(blank=True)
     description = models.TextField(blank=True)
     changed_employee = models.ForeignKey(
         EmployeeProfile,

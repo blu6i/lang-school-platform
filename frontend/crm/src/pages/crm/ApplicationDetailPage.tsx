@@ -148,7 +148,6 @@ export function ApplicationDetailPage() {
   const [newStatus, setNewStatus] =
     React.useState<ApplicationStatus>("in_progress");
   const [statusComment, setStatusComment] = React.useState("");
-  const [rejectionReason, setRejectionReason] = React.useState("");
 
   // Modals
   const [createClientModalOpen, setCreateClientModalOpen] =
@@ -387,14 +386,11 @@ export function ApplicationDetailPage() {
       return transitionApplicationStatus(appId, {
         new_status: newStatus,
         description: statusComment.trim(),
-        rejection_reason:
-          newStatus === "rejected" ? rejectionReason.trim() : "",
       });
     },
     onSuccess: () => {
       setSaveStatusModalOpen(false);
       setStatusComment("");
-      setRejectionReason("");
       toast.success("Статус и заметка сохранены.");
       invalidateApp();
     },
@@ -892,15 +888,6 @@ export function ApplicationDetailPage() {
           </div>
         </div>
 
-        {newStatus === "rejected" && (
-          <Input
-            label="Причина отказа"
-            value={rejectionReason}
-            onChange={(e) => setRejectionReason(e.target.value)}
-            placeholder="Укажите причину отказа..."
-          />
-        )}
-
         <div className="space-y-1.5">
           <label className="text-[13px] font-medium text-[var(--text-secondary,#4a5568)]">
             Комментарий к изменению статуса или заметка
@@ -972,9 +959,7 @@ export function ApplicationDetailPage() {
                   </div>
 
                   <p className="text-[13px] leading-[19px] text-[var(--text-secondary,#4a5568)]">
-                    {audit.description ||
-                      audit.rejection_reason ||
-                      "Без комментария"}
+                    {audit.description || "Без комментария"}
                   </p>
                 </div>
               );

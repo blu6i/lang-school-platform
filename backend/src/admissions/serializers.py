@@ -119,7 +119,6 @@ class ApplicationStatusTransitionSerializer(serializers.Serializer):
     """Сериализатор перевода заявки в новый статус в CRM."""
 
     new_status = serializers.ChoiceField(choices=ApplicationStatus.choices)
-    rejection_reason = serializers.CharField(required=False, allow_blank=True, default="")
     description = serializers.CharField(required=False, allow_blank=True, default="")
     release_lock = serializers.BooleanField(required=False, default=False)
 
@@ -158,7 +157,6 @@ class GroupApplicationAuditSerializer(serializers.ModelSerializer):
             "id",
             "previous_status",
             "new_status",
-            "rejection_reason",
             "description",
             "changed_employee",
             "changed_at",
@@ -192,7 +190,6 @@ class GroupApplicationSerializer(serializers.ModelSerializer):
             "client_description",
             "target_group",
             "current_status",
-            "rejection_reason",
             "submitted_at",
             "locked_by",
             "locked_by_name",

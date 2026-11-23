@@ -348,7 +348,6 @@ def transition_application_status(
     new_status: str,
     changed_employee: EmployeeProfile | None = None,
     actor_user: object | None = None,
-    rejection_reason: str = "",
     description: str = "",
     release_lock: bool = False,
 ) -> GroupApplication:
@@ -365,8 +364,7 @@ def transition_application_status(
         new_status (str): Новый (или текущий) статус из `ApplicationStatus`.
         changed_employee (EmployeeProfile | None): Сотрудник, изменивший статус.
         actor_user (object | None): Текущий пользователь для проверки блокировки.
-        rejection_reason (str): Причина отказа (для статуса `rejected`).
-        description (str): Комментарий/заметка к изменению статуса.
+        description (str): Комментарий/заметка к изменению статуса (обязателен для `rejected`).
         release_lock (bool): Освободить ли заявку из работы после смены статуса.
 
     Returns:
@@ -397,16 +395,13 @@ def transition_application_status(
         ):
             raise InvalidStatusTransitionError("Заявка уже находится в финальном статусе.")
 
-        if not is_same_status and new_status == ApplicationStatus.REJECTED and not rejection_reason.strip():
-            raise InvalidStatusTransitionError("Для отклонения заявки укажите причину.")
+        if not is_same_status and new_status == ApplicationStatus.REJECTED and not description.strip():
+            raise InvalidStatusTransitionError("Для отклонения заявки укажите причину в комментарии.")
 
         update_fields: list[str] = []
         if not is_same_status:
             application.current_status = new_status
             update_fields.append("current_status")
-            if new_status == ApplicationStatus.REJECTED:
-                application.rejection_reason = rejection_reason.strip()
-                update_fields.append("rejection_reason")
 
         if release_lock and application.locked_by_id is not None:
             application.locked_by = None
@@ -420,7 +415,6 @@ def transition_application_status(
             application=application,
             previous_status=previous_status,
             new_status=new_status,
-            rejection_reason=rejection_reason.strip(),
             description=description.strip()
             or ("Добавлена заметка." if is_same_status else f"Статус изменён на {new_status}."),
             changed_employee=changed_employee,

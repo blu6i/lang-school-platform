@@ -55,7 +55,6 @@ export interface GroupApplicationAudit {
   id: number;
   previous_status: string;
   new_status: string;
-  rejection_reason: string;
   description: string;
   changed_employee: number | null;
   changed_at: string;
@@ -75,7 +74,6 @@ export interface GroupApplication {
   client_description: string;
   target_group: number | null;
   current_status: ApplicationStatus;
-  rejection_reason: string;
   submitted_at: string;
   audits: GroupApplicationAudit[];
 }
@@ -150,7 +148,6 @@ export interface ApplicationUpdatePayload {
 
 export interface ApplicationStatusTransitionPayload {
   new_status: ApplicationStatus;
-  rejection_reason?: string;
   description?: string;
 }
 
