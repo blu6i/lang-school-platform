@@ -338,6 +338,7 @@ class ApplicationStatusTransitionView(APIView):
                 actor_user=request.user,
                 rejection_reason=data.get("rejection_reason", ""),
                 description=data.get("description", ""),
+                release_lock=data.get("release_lock", False),
             )
         except services.ApplicationLockedError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)

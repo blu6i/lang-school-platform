@@ -121,6 +121,7 @@ class ApplicationStatusTransitionSerializer(serializers.Serializer):
     new_status = serializers.ChoiceField(choices=ApplicationStatus.choices)
     rejection_reason = serializers.CharField(required=False, allow_blank=True, default="")
     description = serializers.CharField(required=False, allow_blank=True, default="")
+    release_lock = serializers.BooleanField(required=False, default=False)
 
 
 class GuestApplicantSerializer(serializers.ModelSerializer):

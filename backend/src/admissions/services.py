@@ -350,20 +350,24 @@ def transition_application_status(
     actor_user: object | None = None,
     rejection_reason: str = "",
     description: str = "",
+    release_lock: bool = False,
 ) -> GroupApplication:
     """
     Изменяет статус заявки и фиксирует запись в `group_application_audits`.
 
     Статус является только указателем этапа воронки и не создаёт клиента
     автоматически. Передача текущего статуса (`new_status == previous_status`)
-    разрешена для добавления заметки в историю аудита.
+    разрешена для добавления заметки в историю аудита. При `release_lock=True`
+    менеджер освобождает заявку в общий пул (например, при переводе в `on_hold`).
 
     Args:
         application_id (int): Идентификатор заявки.
         new_status (str): Новый (или текущий) статус из `ApplicationStatus`.
         changed_employee (EmployeeProfile | None): Сотрудник, изменивший статус.
+        actor_user (object | None): Текущий пользователь для проверки блокировки.
         rejection_reason (str): Причина отказа (для статуса `rejected`).
         description (str): Комментарий/заметка к изменению статуса.
+        release_lock (bool): Освободить ли заявку из работы после смены статуса.
 
     Returns:
         GroupApplication: Обновлённая заявка.
@@ -396,11 +400,21 @@ def transition_application_status(
         if not is_same_status and new_status == ApplicationStatus.REJECTED and not rejection_reason.strip():
             raise InvalidStatusTransitionError("Для отклонения заявки укажите причину.")
 
+        update_fields: list[str] = []
         if not is_same_status:
             application.current_status = new_status
+            update_fields.append("current_status")
             if new_status == ApplicationStatus.REJECTED:
                 application.rejection_reason = rejection_reason.strip()
-            application.save(update_fields=["current_status", "rejection_reason"])
+                update_fields.append("rejection_reason")
+
+        if release_lock and application.locked_by_id is not None:
+            application.locked_by = None
+            application.locked_at = None
+            update_fields.extend(["locked_by", "locked_at"])
+
+        if update_fields:
+            application.save(update_fields=update_fields)
 
         GroupApplicationAudit.objects.create(
             application=application,

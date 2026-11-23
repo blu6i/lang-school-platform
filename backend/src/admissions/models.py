@@ -25,6 +25,7 @@ class ApplicationStatus(models.TextChoices):
 
     NEW = "new", "New"
     IN_REVIEW = "in_review", "In review"
+    ON_HOLD = "on_hold", "On hold"
     APPROVED = "approved", "Approved"
     REJECTED = "rejected", "Rejected"
     CANCELED = "canceled", "Canceled"
