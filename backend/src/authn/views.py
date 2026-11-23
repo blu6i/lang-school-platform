@@ -65,6 +65,11 @@ class LoginView(APIView):
         try:
             pair = services.issue_tokens(user, request=request, portal=portal)
         except services.PortalAccessDeniedError as exc:
+            if portal == PortalScope.CABINET:
+                return Response(
+                    {"detail": "Неверные данные"},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
             return Response(
                 {"detail": str(exc)},
                 status=status.HTTP_403_FORBIDDEN,

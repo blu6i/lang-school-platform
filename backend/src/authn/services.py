@@ -115,7 +115,7 @@ def assert_user_allowed_for_portal(user: User, portal: str) -> None:
         if employee is None or not employee.is_active:
             raise PortalAccessDeniedError("Доступ к CRM разрешён только активным сотрудникам.")
     elif portal == PortalScope.CABINET and not hasattr(user, "client_profile"):
-        raise PortalAccessDeniedError("Доступ в личный кабинет разрешён только клиентам.")
+        raise PortalAccessDeniedError("Неверные данные")
 
 
 @dataclass(frozen=True, slots=True)

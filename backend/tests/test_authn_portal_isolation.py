@@ -99,4 +99,5 @@ def test_role_enforcement_on_portal_login(
         {"email": "only-staff@example.com", "password": "StrongPassword99!", "portal": "cabinet"},
         format="json",
     )
-    assert cabinet_denied.status_code == 403
+    assert cabinet_denied.status_code == 401
+    assert cabinet_denied.json()["detail"] == "Неверные данные"
