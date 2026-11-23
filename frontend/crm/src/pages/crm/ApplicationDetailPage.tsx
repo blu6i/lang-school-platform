@@ -21,10 +21,10 @@ import {
   enrollApplication,
   getApplicationById,
   Input,
-  markApplicationViewed,
   StatusBadge,
   type StatusBadgeStatus,
   type StudyGroupItem,
+  Tooltip,
   transitionApplicationStatus,
   updateApplication,
   useToast,
@@ -168,15 +168,6 @@ export function ApplicationDetailPage() {
 
   const app = appQuery.data;
   const matchedClient = app?.matched_client ?? null;
-
-  React.useEffect(() => {
-    if (!Number.isFinite(appId) || appId <= 0 || !app) return;
-    void markApplicationViewed(appId).then(() => {
-      void queryClient.invalidateQueries({
-        queryKey: ["admissions", "notifications"],
-      });
-    });
-  }, [appId, app?.id, queryClient]);
 
   React.useEffect(() => {
     if (!app) return;
@@ -680,15 +671,20 @@ export function ApplicationDetailPage() {
           <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
             Дети клиента
           </h2>
-          <Button
-            variant="tertiary"
-            size="sm"
-            disabled={!matchedClient}
-            onClick={() => setAddChildModalOpen(true)}
-            leadingIcon={<Plus className="size-4" />}
+          <Tooltip
+            placement="left"
+            content={!matchedClient ? "Создайте профиль клиента" : undefined}
           >
-            Добавить ребёнка
-          </Button>
+            <Button
+              variant="tertiary"
+              size="sm"
+              disabled={!matchedClient}
+              onClick={() => setAddChildModalOpen(true)}
+              leadingIcon={<Plus className="size-4" />}
+            >
+              Добавить ребёнка
+            </Button>
+          </Tooltip>
         </div>
 
         {!matchedClient ? (
@@ -761,15 +757,24 @@ export function ApplicationDetailPage() {
             )}
           </div>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!matchedClient}
-            onClick={() => setSubjectModalOpen(true)}
-            leadingIcon={<UserCheck className="size-4" />}
+          <Tooltip
+            placement="left"
+            content={
+              !matchedClient
+                ? "В текущей заявке нет активных субъектов"
+                : undefined
+            }
           >
-            Выбрать субъект
-          </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!matchedClient}
+              onClick={() => setSubjectModalOpen(true)}
+              leadingIcon={<UserCheck className="size-4" />}
+            >
+              Выбрать субъект
+            </Button>
+          </Tooltip>
         </div>
 
         {/* Group selection */}
@@ -803,26 +808,44 @@ export function ApplicationDetailPage() {
             )}
           </div>
 
-          <Button
-            variant="tertiary"
-            size="sm"
-            disabled={!matchedClient || !currentSubject}
-            onClick={() => setGroupModalOpen(true)}
-            leadingIcon={<Users className="size-4" />}
+          <Tooltip
+            placement="left"
+            content={
+              !matchedClient || !currentSubject
+                ? "Не выбран субъект"
+                : undefined
+            }
           >
-            {activeGroupId ? "Выбрать другую группу" : "Выбрать группу"}
-          </Button>
+            <Button
+              variant="tertiary"
+              size="sm"
+              disabled={!matchedClient || !currentSubject}
+              onClick={() => setGroupModalOpen(true)}
+              leadingIcon={<Users className="size-4" />}
+            >
+              {activeGroupId ? "Выбрать другую группу" : "Выбрать группу"}
+            </Button>
+          </Tooltip>
         </div>
 
         <div className="flex items-center justify-end">
-          <Button
-            variant="primary"
-            size="md"
-            disabled={!currentSubject || !activeGroupId}
-            onClick={() => setEnrollModalOpen(true)}
+          <Tooltip
+            placement="left"
+            content={
+              !currentSubject || !activeGroupId
+                ? "Не все обязательные поля заполнены"
+                : undefined
+            }
           >
-            Зачислить в группу
-          </Button>
+            <Button
+              variant="primary"
+              size="md"
+              disabled={!currentSubject || !activeGroupId}
+              onClick={() => setEnrollModalOpen(true)}
+            >
+              Зачислить в группу
+            </Button>
+          </Tooltip>
         </div>
       </div>
 

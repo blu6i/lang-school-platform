@@ -1,16 +1,10 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
 import {
   Button,
-  cn,
   figmaIcons,
-  getNotifications,
   IconButton,
-  markAllNotificationsRead,
-  markApplicationViewed,
-  Tooltip,
   type User,
   useAuth,
 } from "@lang-school/shared";
@@ -19,7 +13,6 @@ interface NavItem {
   label: string;
   to: string;
   icon: string;
-  badgeDot?: boolean;
 }
 
 interface NavGroup {
@@ -32,7 +25,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Оперативный блок",
     items: [
       { label: "Рабочий стол", to: "/", icon: figmaIcons.dashboard },
-      { label: "Заявки", to: "/applications", icon: figmaIcons.inbox, badgeDot: true },
+      { label: "Заявки", to: "/applications", icon: figmaIcons.inbox },
       { label: "Расписание и календарь", to: "/schedule", icon: figmaIcons.calendar },
     ],
   },
@@ -61,22 +54,6 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-function formatClock(date: Date): string {
-  const weekday = date.toLocaleDateString("ru-RU", { weekday: "long" });
-  const capitalizedWeekday = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-  const dayMonthYear = date.toLocaleDateString("ru-RU", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  const time = date.toLocaleTimeString("ru-RU", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-  return `${capitalizedWeekday}, ${dayMonthYear} · ${time}`;
-}
-
 function formatShortName(user: User | null): string {
   if (!user) return "Пользователь";
   if (user.last_name && user.first_name) {
@@ -101,56 +78,8 @@ export interface CrmLayoutProps {
 
 export function CrmLayout({ children }: CrmLayoutProps) {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
-  const [now, setNow] = useState(() => new Date());
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const bellRef = useRef<HTMLDivElement>(null);
-
-  const notificationsQuery = useQuery({
-    queryKey: ["admissions", "notifications"],
-    queryFn: getNotifications,
-    refetchInterval: 30_000,
-  });
-
-  const markReadMutation = useMutation({
-    mutationFn: markApplicationViewed,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["admissions", "notifications"],
-      });
-    },
-  });
-
-  const readAllMutation = useMutation({
-    mutationFn: markAllNotificationsRead,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["admissions", "notifications"],
-      });
-    },
-  });
-
-  const unreadCount = notificationsQuery.data?.unread_count ?? 0;
-  const unreadLabel = unreadCount > 9 ? "9+" : String(unreadCount);
-  const notifications = notificationsQuery.data?.results ?? [];
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!notificationsOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (bellRef.current && !bellRef.current.contains(e.target as Node)) {
-        setNotificationsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [notificationsOpen]);
 
   return (
     <div className="flex min-h-screen bg-[#f6f4ef] font-['Inter',sans-serif] text-[#1a202c]">
@@ -225,15 +154,6 @@ export function CrmLayout({ children }: CrmLayoutProps) {
                   >
                     <img src={item.icon} alt="" className="size-[18px] shrink-0" />
                     {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                    {item.badgeDot && unreadCount > 0 && (
-                      <span
-                        className={
-                          collapsed
-                            ? "absolute right-[7px] top-[8px] size-[5px] rounded-full bg-[#38a169]"
-                            : "size-[6px] shrink-0 rounded-full bg-[#38a169]"
-                        }
-                      />
-                    )}
                   </NavLink>
                 ))}
               </div>
@@ -255,103 +175,9 @@ export function CrmLayout({ children }: CrmLayoutProps) {
             >
               Добавить клиента
             </Button>
-            <div className="h-[24px] w-px bg-[#ebe8df]" />
-            <div className="hidden items-center gap-[8px] sm:flex">
-              <img src={figmaIcons.time} alt="" className="size-[16px] shrink-0" />
-              <span className="text-[13px] leading-[18px] text-[#4a5568] whitespace-nowrap">
-                {formatClock(now)}
-              </span>
-            </div>
           </div>
 
           <div className="flex items-center gap-[16px]">
-            <div ref={bellRef} className="relative">
-              <Tooltip content="Уведомления" placement="bottom">
-                <button
-                  type="button"
-                  onClick={() => setNotificationsOpen((prev) => !prev)}
-                  aria-label="Уведомления"
-                  className="relative flex size-[40px] cursor-pointer items-center justify-center rounded-[8px] hover:bg-[var(--surface-hover,#f1efea)]"
-                >
-                  <img
-                    src={figmaIcons.bell}
-                    alt="Уведомления"
-                    className="size-[20px]"
-                  />
-                  {unreadCount > 0 && (
-                    <span className="absolute right-[1px] top-[1px] flex min-w-[18px] h-[18px] items-center justify-center rounded-full border-[1.5px] border-white bg-[var(--status-canceled-fg,#c0392b)] px-1 text-[10px] font-semibold text-[var(--text-on-dark,#f7fafc)]">
-                      {unreadLabel}
-                    </span>
-                  )}
-                </button>
-              </Tooltip>
-
-              {notificationsOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-[340px] rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-3 shadow-[0px_12px_28px_rgba(26,32,44,0.12)]">
-                  <div className="flex items-center justify-between border-b border-[var(--border-subtle,#ebe8df)] pb-2.5">
-                    <span className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
-                      Новые заявки {unreadCount > 0 ? `(${unreadLabel})` : ""}
-                    </span>
-                    {unreadCount > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        loading={readAllMutation.isPending}
-                        onClick={() => readAllMutation.mutate()}
-                      >
-                        Прочитать все
-                      </Button>
-                    )}
-                  </div>
-
-                  <div className="mt-2 flex max-h-[300px] flex-col gap-1 overflow-y-auto">
-                    {notifications.length === 0 ? (
-                      <p className="py-6 text-center text-[13px] text-[var(--text-muted,#718096)]">
-                        Новых уведомлений нет
-                      </p>
-                    ) : (
-                      notifications.map((n) => (
-                        <button
-                          key={n.id}
-                          type="button"
-                          onClick={() => {
-                            if (!n.is_read) {
-                              markReadMutation.mutate(n.application_id);
-                            }
-                            setNotificationsOpen(false);
-                            navigate(`/applications/${n.application_id}`);
-                          }}
-                          className={cn(
-                            "flex w-full items-start justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left transition-colors cursor-pointer",
-                            n.is_read
-                              ? "hover:bg-[var(--surface-hover,#f1efea)]/60 opacity-70"
-                              : "bg-[var(--surface-card-subtle,#faf9f5)] hover:bg-[var(--surface-hover,#f1efea)]",
-                          )}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-[13px] font-semibold text-[var(--text-primary,#1a202c)]">
-                              Заявка #{n.application_id} · {n.applicant_name}
-                            </p>
-                            <p className="text-[12px] text-[var(--text-secondary,#4a5568)]">
-                              {n.phone || "Телефон не указан"}
-                            </p>
-                            <p className="text-[11px] text-[var(--text-muted,#718096)]">
-                              {new Date(n.submitted_at).toLocaleString("ru-RU")}
-                            </p>
-                          </div>
-                          {!n.is_read && (
-                            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#38a169]" />
-                          )}
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="h-[24px] w-px bg-[var(--border-subtle,#ebe8df)]" />
-
             <div className="flex flex-col gap-px whitespace-nowrap">
               <span className="text-[13px] font-medium leading-[18px] text-[var(--text-primary,#1a202c)]">
                 {formatShortName(user)}

@@ -5,7 +5,7 @@ import { cn } from "../lib/utils";
 export type TooltipPlacement = "top" | "bottom" | "left" | "right";
 
 export interface TooltipProps {
-  content: React.ReactNode;
+  content?: React.ReactNode;
   placement?: TooltipPlacement;
   children: React.ReactNode;
   className?: string;
@@ -33,6 +33,10 @@ export function Tooltip({
   children,
   className,
 }: TooltipProps) {
+  if (!content) {
+    return <>{children}</>;
+  }
+
   return (
     <div className={cn("group relative inline-flex", className)}>
       {children}
