@@ -12,6 +12,7 @@ import {
 import { useNavigate } from "react-router-dom";
 
 import {
+  AnchoredDropdown,
   archiveClient,
   Button,
   type ClientGroupMembership,
@@ -58,8 +59,10 @@ export function ClientsListPage() {
   const [groupsClient, setGroupsClient] = React.useState<ClientListItem | null>(
     null,
   );
-  const [actionsClient, setActionsClient] =
-    React.useState<ClientListItem | null>(null);
+  const [actionsMenu, setActionsMenu] = React.useState<{
+    client: ClientListItem;
+    anchorEl: HTMLElement;
+  } | null>(null);
 
   const clientsQuery = useQuery({
     queryKey: [
@@ -90,7 +93,7 @@ export function ClientsListPage() {
   const confirmPdnMutation = useMutation({
     mutationFn: (id: number) => confirmClientPdn(id, { sign_method: "paper" }),
     onSuccess: () => {
-      setActionsClient(null);
+      setActionsMenu(null);
       void queryClient.invalidateQueries({ queryKey: ["users", "clients"] });
     },
   });
@@ -98,7 +101,7 @@ export function ClientsListPage() {
   const archiveMutation = useMutation({
     mutationFn: (id: number) => archiveClient(id),
     onSuccess: () => {
-      setActionsClient(null);
+      setActionsMenu(null);
       void queryClient.invalidateQueries({ queryKey: ["users", "clients"] });
     },
   });
@@ -204,7 +207,12 @@ export function ClientsListPage() {
           variant="ghost"
           size="sm"
           aria-label="Действия с клиентом"
-          onClick={() => setActionsClient(row)}
+          onClick={(e) => {
+            const anchorEl = e.currentTarget;
+            setActionsMenu((prev) =>
+              prev?.client.id === row.id ? null : { client: row, anchorEl },
+            );
+          }}
           icon={<MoreHorizontal className="size-4" />}
         />
       ),
@@ -252,8 +260,30 @@ export function ClientsListPage() {
         </Button>
       </div>
 
-      {filterOpen && (
-        <div className="flex justify-end">
+      <DataTable
+        data={items}
+        columns={columns}
+        getRowKey={(row) => String(row.id)}
+        tabs={[
+          { id: "all", label: "Все" },
+          { id: "active", label: "Активные" },
+          { id: "archived", label: "В архиве" },
+        ]}
+        activeTabId={statusTab}
+        onTabChange={(id) => {
+          setStatusTab(id as "all" | ClientLifecycleStatus);
+          setPage(1);
+        }}
+        searchValue={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Поиск по ФИО, телефону или email..."
+        onFilterClick={() => setFilterOpen((prev) => !prev)}
+        filterOpen={filterOpen}
+        onFilterClose={() => setFilterOpen(false)}
+        filterMenu={
           <TableFilterMenu
             onClose={() => setFilterOpen(false)}
             onReset={() => {
@@ -289,30 +319,7 @@ export function ClientsListPage() {
               ]}
             />
           </TableFilterMenu>
-        </div>
-      )}
-
-      <DataTable
-        data={items}
-        columns={columns}
-        getRowKey={(row) => String(row.id)}
-        tabs={[
-          { id: "all", label: "Все" },
-          { id: "active", label: "Активные" },
-          { id: "archived", label: "В архиве" },
-        ]}
-        activeTabId={statusTab}
-        onTabChange={(id) => {
-          setStatusTab(id as "all" | ClientLifecycleStatus);
-          setPage(1);
-        }}
-        searchValue={search}
-        onSearchChange={(val) => {
-          setSearch(val);
-          setPage(1);
-        }}
-        searchPlaceholder="Поиск по ФИО, телефону или email..."
-        onFilterClick={() => setFilterOpen((prev) => !prev)}
+        }
         filterChips={
           categoryFilter || pdnFilter ? filterChips : undefined
         }
@@ -439,58 +446,56 @@ export function ClientsListPage() {
       </Dialog>
 
       {/* Menu / Действия с клиентом (202:3622) */}
-      <Dialog
-        open={Boolean(actionsClient)}
-        onOpenChange={(open) => {
-          if (!open) setActionsClient(null);
-        }}
+      <AnchoredDropdown
+        open={Boolean(actionsMenu)}
+        anchorEl={actionsMenu?.anchorEl ?? null}
+        onClose={() => setActionsMenu(null)}
+        align="right"
       >
-        <DialogContent className="w-fit border-none bg-transparent p-0 shadow-none">
-          {actionsClient && (
-            <RowActionsMenu
-              title="Действия с клиентом"
-              onClose={() => setActionsClient(null)}
-              actions={[
-                {
-                  id: "open",
-                  label: "Открыть профиль",
-                  icon: <Eye className="size-4" />,
-                  onClick: () => {
-                    const id = actionsClient.id;
-                    setActionsClient(null);
-                    navigate(`/clients/${id}`);
-                  },
+        {actionsMenu && (
+          <RowActionsMenu
+            title="Действия с клиентом"
+            onClose={() => setActionsMenu(null)}
+            actions={[
+              {
+                id: "open",
+                label: "Открыть профиль",
+                icon: <Eye className="size-4" />,
+                onClick: () => {
+                  const id = actionsMenu.client.id;
+                  setActionsMenu(null);
+                  navigate(`/clients/${id}`);
                 },
-                {
-                  id: "edit",
-                  label: "Редактировать данные",
-                  icon: <Edit3 className="size-4" />,
-                  onClick: () => {
-                    const id = actionsClient.id;
-                    setActionsClient(null);
-                    navigate(`/clients/${id}?edit=1`);
-                  },
+              },
+              {
+                id: "edit",
+                label: "Редактировать данные",
+                icon: <Edit3 className="size-4" />,
+                onClick: () => {
+                  const id = actionsMenu.client.id;
+                  setActionsMenu(null);
+                  navigate(`/clients/${id}?edit=1`);
                 },
-                {
-                  id: "pdn",
-                  label: "Подтвердить ПДн",
-                  icon: <CheckCircle2 className="size-4" />,
-                  disabled: actionsClient.pdn_confirmed,
-                  onClick: () => confirmPdnMutation.mutate(actionsClient.id),
-                },
-                {
-                  id: "archive",
-                  label: "Архивировать",
-                  icon: <Archive className="size-4" />,
-                  variant: "danger",
-                  disabled: actionsClient.lifecycle_status === "archived",
-                  onClick: () => archiveMutation.mutate(actionsClient.id),
-                },
-              ]}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+              },
+              {
+                id: "pdn",
+                label: "Подтвердить ПДн",
+                icon: <CheckCircle2 className="size-4" />,
+                disabled: actionsMenu.client.pdn_confirmed,
+                onClick: () => confirmPdnMutation.mutate(actionsMenu.client.id),
+              },
+              {
+                id: "archive",
+                label: "Архивировать",
+                icon: <Archive className="size-4" />,
+                variant: "danger",
+                disabled: actionsMenu.client.lifecycle_status === "archived",
+                onClick: () => archiveMutation.mutate(actionsMenu.client.id),
+              },
+            ]}
+          />
+        )}
+      </AnchoredDropdown>
     </section>
   );
 }

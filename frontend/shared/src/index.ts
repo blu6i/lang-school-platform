@@ -81,9 +81,11 @@ export {
 } from "./shared/ui/dialog";
 export { FilterChip, type FilterChipProps } from "./shared/ui/filter-chip";
 export {
+  AnchoredDropdown,
   FilterSelectDropdown,
   RowActionsMenu,
   TableFilterMenu,
+  type AnchoredDropdownProps,
   type FilterSelectDropdownProps,
   type FilterSelectOption,
   type RowActionItem,

@@ -4,11 +4,10 @@ import { Clock, Copy, Eye, MoreHorizontal } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import {
+  AnchoredDropdown,
   type ApplicationStatus,
   DataTable,
   type DataTableColumn,
-  Dialog,
-  DialogContent,
   duplicateApplication,
   getApplicationsList,
   type GroupApplication,
@@ -77,9 +76,10 @@ export function ApplicationsFunnelPage() {
 
   const [activeTab, setActiveTab] = React.useState("all");
   const [search, setSearch] = React.useState("");
-  const [actionsApp, setActionsApp] = React.useState<GroupApplication | null>(
-    null,
-  );
+  const [actionsMenu, setActionsMenu] = React.useState<{
+    app: GroupApplication;
+    anchorEl: HTMLElement;
+  } | null>(null);
 
   const appsQuery = useQuery({
     queryKey: ["admissions", "applications", activeTab],
@@ -92,7 +92,7 @@ export function ApplicationsFunnelPage() {
   const takeInWorkMutation = useMutation({
     mutationFn: (id: number) => takeApplicationInWork(id),
     onSuccess: (updated) => {
-      setActionsApp(null);
+      setActionsMenu(null);
       toast.success(`Заявка № ${updated.id} взята в работу.`);
       void queryClient.invalidateQueries({
         queryKey: ["admissions", "applications"],
@@ -102,7 +102,7 @@ export function ApplicationsFunnelPage() {
       });
     },
     onError: (err: unknown) => {
-      setActionsApp(null);
+      setActionsMenu(null);
       const detail = (err as { response?: { data?: { detail?: string } } })
         ?.response?.data?.detail;
       toast.error(detail || "Не удалось взять заявку в работу.");
@@ -112,7 +112,7 @@ export function ApplicationsFunnelPage() {
   const duplicateMutation = useMutation({
     mutationFn: (id: number) => duplicateApplication(id),
     onSuccess: (copy) => {
-      setActionsApp(null);
+      setActionsMenu(null);
       toast.success(`Создана копия заявки № ${copy.id}.`);
       void queryClient.invalidateQueries({
         queryKey: ["admissions", "applications"],
@@ -120,7 +120,7 @@ export function ApplicationsFunnelPage() {
       navigate(`/applications/${copy.id}`);
     },
     onError: () => {
-      setActionsApp(null);
+      setActionsMenu(null);
       toast.error("Не удалось создать копию заявки.");
     },
   });
@@ -260,7 +260,12 @@ export function ApplicationsFunnelPage() {
           variant="ghost"
           size="sm"
           aria-label="Действия с заявкой"
-          onClick={() => setActionsApp(row)}
+          onClick={(e) => {
+            const anchorEl = e.currentTarget;
+            setActionsMenu((prev) =>
+              prev?.app.id === row.id ? null : { app: row, anchorEl },
+            );
+          }}
           icon={<MoreHorizontal className="size-4" />}
         />
       ),
@@ -303,46 +308,44 @@ export function ApplicationsFunnelPage() {
         totalItems={filtered.length}
       />
 
-      <Dialog
-        open={Boolean(actionsApp)}
-        onOpenChange={(open) => {
-          if (!open) setActionsApp(null);
-        }}
+      <AnchoredDropdown
+        open={Boolean(actionsMenu)}
+        anchorEl={actionsMenu?.anchorEl ?? null}
+        onClose={() => setActionsMenu(null)}
+        align="right"
       >
-        <DialogContent className="w-fit border-none bg-transparent p-0 shadow-none">
-          {actionsApp && (
-            <RowActionsMenu
-              title={`Заявка #${actionsApp.id}`}
-              onClose={() => setActionsApp(null)}
-              actions={[
-                {
-                  id: "open",
-                  label: "Открыть заявку",
-                  icon: <Eye className="size-4" />,
-                  onClick: () => {
-                    const id = actionsApp.id;
-                    setActionsApp(null);
-                    navigate(`/applications/${id}`);
-                  },
+        {actionsMenu && (
+          <RowActionsMenu
+            title={`Заявка #${actionsMenu.app.id}`}
+            onClose={() => setActionsMenu(null)}
+            actions={[
+              {
+                id: "open",
+                label: "Открыть заявку",
+                icon: <Eye className="size-4" />,
+                onClick: () => {
+                  const id = actionsMenu.app.id;
+                  setActionsMenu(null);
+                  navigate(`/applications/${id}`);
                 },
-                {
-                  id: "take_in_work",
-                  label: "Взять в работу",
-                  icon: <Clock className="size-4" />,
-                  disabled: !actionsApp.can_take_in_work,
-                  onClick: () => takeInWorkMutation.mutate(actionsApp.id),
-                },
-                {
-                  id: "duplicate",
-                  label: "Создать копию",
-                  icon: <Copy className="size-4" />,
-                  onClick: () => duplicateMutation.mutate(actionsApp.id),
-                },
-              ]}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+              },
+              {
+                id: "take_in_work",
+                label: "Взять в работу",
+                icon: <Clock className="size-4" />,
+                disabled: !actionsMenu.app.can_take_in_work,
+                onClick: () => takeInWorkMutation.mutate(actionsMenu.app.id),
+              },
+              {
+                id: "duplicate",
+                label: "Создать копию",
+                icon: <Copy className="size-4" />,
+                onClick: () => duplicateMutation.mutate(actionsMenu.app.id),
+              },
+            ]}
+          />
+        )}
+      </AnchoredDropdown>
     </section>
   );
 }

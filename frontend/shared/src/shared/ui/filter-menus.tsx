@@ -1,9 +1,120 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
 
 import { cn } from "../lib/utils";
 import { Button, IconButton } from "./button";
 import { Checkbox } from "./checkbox";
+
+export interface AnchoredDropdownProps {
+  open: boolean;
+  anchorEl: HTMLElement | null;
+  onClose: () => void;
+  align?: "left" | "right";
+  children: React.ReactNode;
+}
+
+export function AnchoredDropdown({
+  open,
+  anchorEl,
+  onClose,
+  align = "right",
+  children,
+}: AnchoredDropdownProps) {
+  const menuRef = React.useRef<HTMLDivElement | null>(null);
+  const [coords, setCoords] = React.useState<{
+    top: number;
+    left?: number;
+    right?: number;
+  } | null>(null);
+
+  const updatePosition = React.useCallback(() => {
+    if (!open || !anchorEl) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const menuHeight = menuRef.current?.offsetHeight ?? 200;
+    const gap = 6;
+    const openUp =
+      rect.bottom + gap + menuHeight > window.innerHeight - 8 &&
+      rect.top - gap - menuHeight >= 8;
+
+    const top = openUp
+      ? Math.max(8, rect.top - menuHeight - gap)
+      : Math.min(window.innerHeight - menuHeight - 8, rect.bottom + gap);
+
+    if (align === "right") {
+      setCoords({
+        top,
+        right: Math.max(8, window.innerWidth - rect.right),
+      });
+    } else {
+      setCoords({
+        top,
+        left: Math.max(8, rect.left),
+      });
+    }
+  }, [open, anchorEl, align]);
+
+  React.useLayoutEffect(() => {
+    if (!open || !anchorEl) {
+      setCoords(null);
+      return;
+    }
+    updatePosition();
+  }, [open, anchorEl, updatePosition, children]);
+
+  React.useEffect(() => {
+    if (!open) return;
+
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (menuRef.current?.contains(target)) return;
+      if (anchorEl?.contains(target)) return;
+      onClose();
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+
+    const handleReposition = () => updatePosition();
+
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleReposition);
+    window.addEventListener("scroll", handleReposition, true);
+
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleReposition);
+      window.removeEventListener("scroll", handleReposition, true);
+    };
+  }, [open, anchorEl, onClose, updatePosition]);
+
+  if (!open || !anchorEl || typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      style={{
+        position: "fixed",
+        top: coords?.top ?? -9999,
+        left: coords?.left,
+        right: coords?.right,
+        zIndex: 60,
+        visibility: coords ? "visible" : "hidden",
+      }}
+    >
+      {children}
+    </div>,
+    document.body,
+  );
+}
 
 export interface RowActionItem {
   id: string;

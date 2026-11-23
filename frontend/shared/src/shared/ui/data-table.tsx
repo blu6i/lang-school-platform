@@ -3,6 +3,7 @@ import { Filter, Search } from "lucide-react";
 
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { AnchoredDropdown } from "./filter-menus";
 import { Input } from "./input";
 
 export interface DataTableFilterTab {
@@ -31,6 +32,9 @@ export interface DataTableProps<T> {
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
   onFilterClick?: () => void;
+  filterOpen?: boolean;
+  onFilterClose?: () => void;
+  filterMenu?: React.ReactNode;
   filterChips?: React.ReactNode;
   page?: number;
   totalPages?: number;
@@ -51,6 +55,9 @@ export function DataTable<T>({
   onSearchChange,
   searchPlaceholder = "Поиск по названию, коду или преподавателю...",
   onFilterClick,
+  filterOpen = false,
+  onFilterClose,
+  filterMenu,
   filterChips,
   page = 1,
   totalPages = 1,
@@ -59,6 +66,8 @@ export function DataTable<T>({
   emptyText = "Нет данных для отображения",
   className,
 }: DataTableProps<T>) {
+  const filterButtonRef = React.useRef<HTMLButtonElement | null>(null);
+
   return (
     <div
       className={cn(
@@ -117,14 +126,27 @@ export function DataTable<T>({
               </div>
             )}
             {onFilterClick && (
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={onFilterClick}
-                leadingIcon={<Filter className="size-4" />}
-              >
-                Фильтры
-              </Button>
+              <>
+                <Button
+                  ref={filterButtonRef}
+                  variant="secondary"
+                  size="md"
+                  onClick={onFilterClick}
+                  leadingIcon={<Filter className="size-4" />}
+                >
+                  Фильтры
+                </Button>
+                {filterMenu && (
+                  <AnchoredDropdown
+                    open={filterOpen}
+                    anchorEl={filterButtonRef.current}
+                    onClose={() => onFilterClose?.()}
+                    align="right"
+                  >
+                    {filterMenu}
+                  </AnchoredDropdown>
+                )}
+              </>
             )}
           </div>
           {filterChips && (
