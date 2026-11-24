@@ -4,12 +4,14 @@ from rest_framework import serializers
 from src.dictionaries.models import RelationType
 from src.education.models import GroupMember
 from src.users.models import (
+    ClientContract,
     ClientLifecycleStatus,
     ClientProfile,
     ClientRelationship,
     ConsentSignMethod,
     ContractConsentAudit,
     ContractType,
+    LegalDocumentVersion,
     PersonContact,
     User,
 )
@@ -173,20 +175,86 @@ class ClientGroupMembershipSerializer(serializers.ModelSerializer):
         ).exists()
 
 
+class LegalDocumentVersionSerializer(serializers.ModelSerializer):
+    """Сериализатор версии юридического документа или согласия."""
+
+    class Meta:
+        model = LegalDocumentVersion
+        fields = (
+            "id",
+            "doc_type",
+            "version",
+            "title",
+            "content",
+            "content_hash",
+            "effective_from",
+            "is_active",
+        )
+
+
 class ContractConsentAuditSerializer(serializers.ModelSerializer):
     """Сериализатор записи аудита согласий 152-ФЗ / 63-ФЗ."""
+
+    contract_number = serializers.CharField(source="contract.contract_number", read_only=True)
+    contract_type = serializers.CharField(source="contract.contract_type", read_only=True)
+    document_effective_from = serializers.DateTimeField(
+        source="document.effective_from",
+        read_only=True,
+        default=None,
+    )
 
     class Meta:
         model = ContractConsentAudit
         fields = (
             "id",
+            "contract_number",
+            "contract_type",
             "action_type",
             "performed_at",
             "revoked_at",
             "sign_method",
             "sign_identifier",
             "document_version",
+            "document_effective_from",
         )
+
+
+class ClientContractSerializer(serializers.ModelSerializer):
+    """Сериализатор договора или согласия клиента с последним аудитом ПЭП."""
+
+    latest_audit = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ClientContract
+        fields = (
+            "id",
+            "contract_number",
+            "contract_type",
+            "status",
+            "valid_from",
+            "valid_to",
+            "client",
+            "subject_client",
+            "latest_audit",
+        )
+
+    def get_latest_audit(self, obj: ClientContract) -> dict | None:
+        """
+        Возвращает последнюю запись аудита согласия по договору.
+
+        Args:
+            obj (ClientContract): Экземпляр договора или согласия.
+
+        Returns:
+            dict | None: Данные последнего аудита или None.
+        """
+        audit = obj.consent_audits.select_related("contract", "document").order_by(
+            "-performed_at",
+            "-id",
+        ).first()
+        if audit is None:
+            return None
+        return ContractConsentAuditSerializer(audit).data
 
 
 class ClientListItemSerializer(serializers.ModelSerializer):
@@ -404,6 +472,45 @@ class ConfirmPdnSerializer(serializers.Serializer):
         default=ConsentSignMethod.PAPER,
     )
     document_version = serializers.CharField(max_length=20, default="1.0")
+    sign_identifier = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
+
+
+class ClientConsentActionSerializer(serializers.Serializer):
+    """Сериализатор подтверждения согласия или договора клиента."""
+
+    contract_type = serializers.ChoiceField(
+        choices=ContractType.choices,
+        default=ContractType.PDN,
+    )
+    sign_method = serializers.ChoiceField(
+        choices=ConsentSignMethod.choices,
+        default=ConsentSignMethod.PAPER,
+    )
+    document_version = serializers.CharField(max_length=20, required=False, default="1.0")
+    sign_identifier = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
+
+
+class ClientRevokeConsentSerializer(serializers.Serializer):
+    """Сериализатор отзыва согласия клиента (152-ФЗ)."""
+
+    contract_type = serializers.ChoiceField(
+        choices=ContractType.choices,
+        default=ContractType.PDN,
+    )
+    sign_method = serializers.ChoiceField(
+        choices=ConsentSignMethod.choices,
+        default=ConsentSignMethod.PAPER,
+    )
     sign_identifier = serializers.CharField(
         max_length=255,
         required=False,

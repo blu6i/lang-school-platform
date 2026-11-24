@@ -4,7 +4,7 @@ from datetime import date
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,17 +12,21 @@ from rest_framework.views import APIView
 from src.core.pagination import StandardResultsSetPagination
 from src.core.permissions import IsManager
 from src.education.models import GroupMember
-from src.users.models import ClientProfile
+from src.users.models import ClientContract, ClientProfile, LegalDocumentVersion
 from src.users.serializers import (
     AddChildToParentSerializer,
+    ClientConsentActionSerializer,
+    ClientContractSerializer,
     ClientDetailSerializer,
     ClientGroupMembershipSerializer,
     ClientListItemSerializer,
     ClientProfileSerializer,
+    ClientRevokeConsentSerializer,
     ClientUpdateSerializer,
     ConfirmPdnSerializer,
     ContractConsentAuditSerializer,
     CreateClientSerializer,
+    LegalDocumentVersionSerializer,
     UserSerializer,
 )
 from src.users.services import (
@@ -30,9 +34,11 @@ from src.users.services import (
     DuplicateClientError,
     PersonInput,
     archive_client_profile,
+    confirm_client_consent,
     confirm_client_pdn,
     create_child_for_existing_parent,
     create_client_without_password,
+    revoke_client_consent,
     update_client_profile,
 )
 
@@ -416,4 +422,137 @@ class ClientChildrenCreateView(APIView):
                 "parent": ClientProfileSerializer(parent_profile).data,
             },
             status=status.HTTP_201_CREATED,
+        )
+
+
+class LegalDocumentListView(APIView):
+    """Публичный список актуальных версий юридических документов и согласий."""
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+
+    def get(self, request: Request) -> Response:
+        """
+        Возвращает активные версии документов с опциональной фильтрацией по `doc_type`.
+
+        Args:
+            request (Request): Входящий HTTP-запрос.
+
+        Returns:
+            Response: Список активных версий юридических документов.
+        """
+        qs = LegalDocumentVersion.objects.filter(is_active=True).order_by(
+            "doc_type",
+            "-effective_from",
+            "-id",
+        )
+        if doc_type := request.query_params.get("doc_type"):
+            qs = qs.filter(doc_type=doc_type.strip())
+        return Response(
+            LegalDocumentVersionSerializer(qs, many=True).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class ClientContractsView(APIView):
+    """Список договоров и согласий клиента с последним аудитом ПЭП."""
+
+    permission_classes = (IsManager,)
+
+    def get(self, request: Request, pk: int) -> Response:
+        """
+        Возвращает договоры и согласия клиента `pk`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор профиля клиента.
+
+        Returns:
+            Response: Список договоров с последним аудитом ПЭП.
+        """
+        client_profile = get_object_or_404(ClientProfile, pk=pk)
+        contracts = (
+            ClientContract.objects.filter(subject_client=client_profile)
+            .select_related("client", "subject_client")
+            .prefetch_related("consent_audits__document", "consent_audits__contract")
+            .order_by("-valid_from", "-id")
+        )
+        return Response(
+            ClientContractSerializer(contracts, many=True).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class ClientConfirmConsentView(APIView):
+    """Подтверждение согласия или договора клиента по типу (`pdn`, `marketing`, `education`)."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Фиксирует подтверждение согласия указанного типа для клиента `pk`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор профиля клиента.
+
+        Returns:
+            Response: Созданная запись аудита согласия со статусом 201.
+        """
+        client_profile = get_object_or_404(
+            ClientProfile.objects.select_related("user"),
+            pk=pk,
+        )
+        serializer = ClientConsentActionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        audit = confirm_client_consent(
+            client_profile,
+            contract_type=data["contract_type"],
+            sign_method=data["sign_method"],
+            document_version=data["document_version"],
+            sign_identifier=data.get("sign_identifier", ""),
+            request=request,
+        )
+        return Response(
+            ContractConsentAuditSerializer(audit).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ClientRevokeConsentView(APIView):
+    """Отзыв активного согласия клиента по типу (`pdn`, `marketing`, `education`)."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Отзывает активные согласия клиента `pk` указанного типа (152-ФЗ).
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор профиля клиента.
+
+        Returns:
+            Response: Список созданных записей аудита об отзыве со статусом 200.
+        """
+        client_profile = get_object_or_404(
+            ClientProfile.objects.select_related("user"),
+            pk=pk,
+        )
+        serializer = ClientRevokeConsentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        revoked = revoke_client_consent(
+            client_profile,
+            contract_type=data["contract_type"],
+            sign_method=data["sign_method"],
+            sign_identifier=data.get("sign_identifier", ""),
+            request=request,
+        )
+        return Response(
+            ContractConsentAuditSerializer(revoked, many=True).data,
+            status=status.HTTP_200_OK,
         )
