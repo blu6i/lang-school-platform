@@ -1,6 +1,16 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, Award, BookOpen, Edit3, X } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  Award,
+  BookOpen,
+  Calendar,
+  Edit3,
+  Mail,
+  Phone,
+  X,
+} from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import {
@@ -86,6 +96,26 @@ function toIsoDateTimeFromRu(raw: string): string | null {
     return null;
   }
   return `${y}-${m}-${d}T12:00:00Z`;
+}
+
+function formatPhoneDisplay(raw: string | null | undefined): string {
+  if (!raw) return "Не указан";
+  let digits = raw.replace(/\D/g, "");
+  if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
+    digits = digits.slice(1);
+  }
+  if (digits.length !== 10) return raw;
+  return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 8)}-${digits.slice(8, 10)}`;
+}
+
+function formatContactsCountLabel(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} контакт`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${count} контакта`;
+  }
+  return `${count} контактов`;
 }
 
 type ClientTab = "general" | "education" | "certificates";
@@ -320,85 +350,201 @@ export function ClientDetailPage() {
       {/* Tab 1: Общие сведения (209:3629) */}
       {activeTab === "general" && (
         <div className="space-y-5">
-          <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
+          {/* 1. Персональные и контактные данные (209:3796) */}
+          <div className="space-y-4 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
+              <h2 className="text-[17px] font-semibold leading-[22px] text-[var(--text-primary,#1a202c)]">
                 Персональные и контактные данные
               </h2>
-              {client.age !== null && (
-                <span className="text-[13px] text-[var(--text-secondary,#4a5568)]">
-                  Возраст: {client.age} лет
-                </span>
-              )}
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Input
-                label="Фамилия"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                locked={!isEditing}
-                readOnly={!isEditing}
-              />
-              <Input
-                label="Имя"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                locked={!isEditing}
-                readOnly={!isEditing}
-              />
-              <Input
-                label="Отчество"
-                value={middleName}
-                onChange={(e) => setMiddleName(e.target.value)}
-                locked={!isEditing}
-                readOnly={!isEditing}
-              />
-            </div>
+            {isEditing ? (
+              <>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <Input
+                    label="Фамилия"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                  />
+                  <Input
+                    label="Имя"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                  />
+                  <Input
+                    label="Отчество"
+                    value={middleName}
+                    onChange={(e) => setMiddleName(e.target.value)}
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Input
-                label="Дата рождения"
-                value={client.user.birth_date ?? "Не указана"}
-                locked
-                readOnly
-              />
-              <Input
-                label="Основной телефон"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                locked={!isEditing}
-                readOnly={!isEditing}
-              />
-              <Input
-                label="Электронная почта"
-                fieldType="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                locked={!isEditing}
-                readOnly={!isEditing}
-              />
-            </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <Input
+                    label="Дата рождения"
+                    value={
+                      client.user.birth_date
+                        ? formatDateOnly(client.user.birth_date)
+                        : "Не указана"
+                    }
+                    locked
+                    readOnly
+                  />
+                  <Input
+                    label="Основной телефон"
+                    fieldType="phone"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                  <Input
+                    label="Электронная почта"
+                    fieldType="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
 
-            {isEditing && (
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setIsEditing(false)}
-                >
-                  Отмена
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  loading={updateMutation.isPending}
-                  onClick={() => updateMutation.mutate()}
-                >
-                  Сохранить изменения
-                </Button>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsEditing(false)}
+                  >
+                    Отмена
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    loading={updateMutation.isPending}
+                    onClick={() => updateMutation.mutate()}
+                  >
+                    Сохранить изменения
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[12px] leading-[16px] text-[var(--text-muted,#718096)]">
+                      Фамилия
+                    </span>
+                    <span className="text-[14px] font-medium leading-[20px] text-[var(--text-primary,#1a202c)]">
+                      {client.user.last_name || "—"}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[12px] leading-[16px] text-[var(--text-muted,#718096)]">
+                      Имя
+                    </span>
+                    <span className="text-[14px] font-medium leading-[20px] text-[var(--text-primary,#1a202c)]">
+                      {client.user.first_name || "—"}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[12px] leading-[16px] text-[var(--text-muted,#718096)]">
+                      Отчество
+                    </span>
+                    <span className="text-[14px] font-medium leading-[20px] text-[var(--text-primary,#1a202c)]">
+                      {client.user.middle_name || "—"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[12px] leading-[16px] text-[var(--text-muted,#718096)]">
+                      Дата рождения
+                    </span>
+                    <div className="flex items-center gap-1.5 text-[14px] font-medium leading-[20px] text-[var(--text-primary,#1a202c)]">
+                      <Calendar
+                        className="size-[15px] shrink-0 text-[var(--text-muted,#718096)]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {client.user.birth_date
+                          ? formatDateOnly(client.user.birth_date)
+                          : "Не указана"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[12px] leading-[16px] text-[var(--text-muted,#718096)]">
+                      Возраст
+                    </span>
+                    <span className="text-[14px] font-medium leading-[20px] text-[var(--text-primary,#1a202c)]">
+                      {client.age !== null ? `${client.age} лет` : "—"}
+                    </span>
+                  </div>
+                  <div className="hidden sm:block" aria-hidden="true" />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[12px] leading-[16px] text-[var(--text-muted,#718096)]">
+                      Основной телефон
+                    </span>
+                    <div className="flex items-center gap-1.5 text-[14px] font-medium leading-[20px] text-[var(--text-primary,#1a202c)]">
+                      <Phone
+                        className="size-[15px] shrink-0 text-[var(--text-muted,#718096)]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {formatPhoneDisplay(client.user.primary_phone)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[12px] leading-[16px] text-[var(--text-muted,#718096)]">
+                      Электронная почта
+                    </span>
+                    <div className="flex items-center gap-1.5 text-[14px] font-medium leading-[20px] text-[var(--text-primary,#1a202c)]">
+                      <Mail
+                        className="size-[15px] shrink-0 text-[var(--text-muted,#718096)]"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">
+                        {client.user.email || "Не указана"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="hidden sm:block" aria-hidden="true" />
+                </div>
               </div>
             )}
+
+            {/* Дополнительные контакты (подблок) */}
+            <div className="flex flex-col gap-[10px] rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-semibold text-[var(--text-primary,#1a202c)]">
+                  Дополнительные контакты
+                </span>
+                <span className="rounded-full border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted,#718096)]">
+                  {formatContactsCountLabel(client.contacts.length)}
+                </span>
+              </div>
+
+              {client.contacts.length === 0 ? (
+                <p className="text-[13px] text-[var(--text-muted,#718096)]">
+                  Дополнительные контакты не указаны
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {client.contacts.map((contact) => (
+                    <div
+                      key={contact.id}
+                      className="flex flex-col gap-0.5 rounded-[8px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-3 py-2"
+                    >
+                      <span className="text-[11px] text-[var(--text-muted,#718096)]">
+                        {contact.contact_type_name}
+                      </span>
+                      <span className="truncate text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
+                        {contact.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Законный представитель и семья */}
