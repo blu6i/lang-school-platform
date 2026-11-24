@@ -1,16 +1,25 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { AlertCircle, ArrowLeft, Search } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import {
   Button,
   cn,
   createClient,
+  createClientChild,
+  formatPhoneMask,
   Input,
   normalizePhone,
+  StatusBadge,
   useRelationTypes,
+  type ClientListItem,
 } from "@lang-school/shared";
+
+import {
+  CancelCreateModal,
+  RepresentativeSelectModal,
+} from "../../components/ClientCreateModals";
 
 function toIsoDate(ruDate: string): string | null {
   if (!ruDate.trim()) return null;
@@ -18,6 +27,29 @@ function toIsoDate(ruDate: string): string | null {
   if (!match) return null;
   const [, d, m, y] = match;
   return `${y}-${m}-${d}`;
+}
+
+function formatRepresentativePhone(raw: string): string {
+  const masked = formatPhoneMask(raw);
+  return masked ? `+7 ${masked}` : "Телефон не указан";
+}
+
+function getRepresentativeBadge(status: ClientListItem["lifecycle_status"]) {
+  if (status === "active") {
+    return { status: "active" as const, label: "Активный" };
+  }
+  if (status === "archived") {
+    return { status: "archived" as const, label: "В архиве" };
+  }
+  return { status: "draft" as const, label: "Черновик" };
+}
+
+function extractMutationError(err: unknown): string {
+  return (
+    (err as { response?: { data?: { detail?: string } } })?.response?.data
+      ?.detail ??
+    "Не удалось создать профиль клиента. Проверьте заполненные поля."
+  );
 }
 
 export function ClientCreatePage() {
@@ -34,30 +66,65 @@ export function ClientCreatePage() {
   const [phone, setPhone] = React.useState("");
   const [email, setEmail] = React.useState("");
 
-  // Parent fields for minor
+  // Representative selection for minor
+  const [selectedRepresentative, setSelectedRepresentative] =
+    React.useState<ClientListItem | null>(null);
   const [relationTypeId, setRelationTypeId] = React.useState("");
-  const [parentLastName, setParentLastName] = React.useState("");
-  const [parentFirstName, setParentFirstName] = React.useState("");
-  const [parentMiddleName, setParentMiddleName] = React.useState("");
-  const [parentPhone, setParentPhone] = React.useState("");
-  const [parentEmail, setParentEmail] = React.useState("");
+  const [representativeAttempted, setRepresentativeAttempted] =
+    React.useState(false);
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = React.useState(false);
 
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
-  const mutation = useMutation({
+  const hasDirtyFields = Boolean(
+    lastName.trim() ||
+      firstName.trim() ||
+      middleName.trim() ||
+      birthDate.trim() ||
+      phone.trim() ||
+      email.trim() ||
+      selectedRepresentative ||
+      relationTypeId,
+  );
+
+  const handleRequestExit = () => {
+    if (hasDirtyFields) {
+      setCancelModalOpen(true);
+    } else {
+      navigate("/clients");
+    }
+  };
+
+  const adultMutation = useMutation({
     mutationFn: createClient,
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: ["users", "clients"] });
       navigate(`/clients/${data.client.id}`);
     },
     onError: (err: unknown) => {
-      const detail =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data
-          ?.detail ??
-        "Не удалось создать профиль клиента. Проверьте заполненные поля.";
-      setErrorMsg(detail);
+      setErrorMsg(extractMutationError(err));
     },
   });
+
+  const childMutation = useMutation({
+    mutationFn: ({
+      parentId,
+      payload,
+    }: {
+      parentId: number;
+      payload: Parameters<typeof createClientChild>[1];
+    }) => createClientChild(parentId, payload),
+    onSuccess: (childProfile) => {
+      void queryClient.invalidateQueries({ queryKey: ["users", "clients"] });
+      navigate(`/clients/${childProfile.id}`);
+    },
+    onError: (err: unknown) => {
+      setErrorMsg(extractMutationError(err));
+    },
+  });
+
+  const isSubmitting = adultMutation.isPending || childMutation.isPending;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,15 +142,8 @@ export function ClientCreatePage() {
     }
 
     if (isChild) {
-      if (
-        !relationTypeId ||
-        !parentLastName.trim() ||
-        !parentFirstName.trim() ||
-        !parentPhone.trim()
-      ) {
-        setErrorMsg(
-          "Заполните обязательные данные законного представителя и степень родства.",
-        );
+      if (!selectedRepresentative || !relationTypeId) {
+        setRepresentativeAttempted(true);
         return;
       }
 
@@ -93,44 +153,28 @@ export function ClientCreatePage() {
         return;
       }
 
-      const normalizedParentPhone = normalizePhone(parentPhone);
-      if (!normalizedParentPhone) {
-        setErrorMsg("Укажите корректный номер телефона представителя (10 цифр).");
-        return;
-      }
-
-      mutation.mutate({
-        is_child: true,
-        last_name: lastName.trim(),
-        first_name: firstName.trim(),
-        middle_name: middleName.trim(),
-        birth_date: isoBirth,
-        phone: normalizedChildPhone,
-        email: email.trim() || null,
-        relation_type_id: Number(relationTypeId),
-        parent: {
-          last_name: parentLastName.trim(),
-          first_name: parentFirstName.trim(),
-          middle_name: parentMiddleName.trim(),
-          phone: normalizedParentPhone,
-          email: parentEmail.trim() || null,
+      childMutation.mutate({
+        parentId: selectedRepresentative.id,
+        payload: {
+          last_name: lastName.trim(),
+          first_name: firstName.trim(),
+          middle_name: middleName.trim(),
+          birth_date: isoBirth,
+          phone: normalizedChildPhone,
+          email: email.trim() || null,
+          relation_type_id: Number(relationTypeId),
         },
       });
       return;
     }
 
-    if (!phone.trim() && !email.trim()) {
-      setErrorMsg("Укажите телефон или электронную почту клиента.");
-      return;
-    }
-
     const normalizedPhone = normalizePhone(phone);
-    if (phone.trim() && !normalizedPhone) {
-      setErrorMsg("Укажите корректный номер телефона клиента (10 цифр).");
+    if (!normalizedPhone) {
+      setErrorMsg("Укажите корректный основной телефон клиента (10 цифр).");
       return;
     }
 
-    mutation.mutate({
+    adultMutation.mutate({
       is_child: false,
       last_name: lastName.trim(),
       first_name: firstName.trim(),
@@ -141,54 +185,93 @@ export function ClientCreatePage() {
     });
   };
 
+  const repFullName = selectedRepresentative
+    ? [
+        selectedRepresentative.user.last_name,
+        selectedRepresentative.user.first_name,
+        selectedRepresentative.user.middle_name,
+      ]
+        .filter(Boolean)
+        .join(" ") || `Клиент #${selectedRepresentative.id}`
+    : "";
+
+  const repMeta = selectedRepresentative
+    ? (() => {
+        const phoneText = formatRepresentativePhone(
+          selectedRepresentative.user.primary_phone ||
+            selectedRepresentative.user.phone,
+        );
+        return selectedRepresentative.user.email
+          ? `${phoneText}  ·  ${selectedRepresentative.user.email}`
+          : phoneText;
+      })()
+    : "";
+
+  const repBadge = selectedRepresentative
+    ? getRepresentativeBadge(selectedRepresentative.lifecycle_status)
+    : null;
+
+  const repMissingError = representativeAttempted && !selectedRepresentative;
+  const relationMissingError = representativeAttempted && !relationTypeId;
+
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-5">
-      <div className="flex items-center gap-3">
-        <Link
-          to="/clients"
-          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary,#4a5568)] hover:text-[var(--text-primary,#1a202c)]"
+    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          onClick={handleRequestExit}
+          className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary,#4a5568)] hover:text-[var(--text-primary,#1a202c)]"
         >
           <ArrowLeft className="size-4" />
           Клиенты и представители
-        </Link>
-        <span className="text-[var(--text-muted,#718096)]">/</span>
-        <h1 className="text-[22px] font-bold text-[var(--text-primary,#1a202c)]">
+        </button>
+        <span className="text-[13px] text-[var(--text-muted,#718096)]">/</span>
+        <h1 className="text-[20px] font-bold text-[var(--text-primary,#1a202c)]">
           Создание профиля клиента
         </h1>
       </div>
 
-      {/* Category Switcher (182:2918 vs 182:3242) */}
-      <div className="inline-flex w-fit rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-1">
+      {/* Client Type Tabs */}
+      <div className="inline-flex w-fit items-center gap-1 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-1">
         <button
           type="button"
-          onClick={() => setIsChild(false)}
+          onClick={() => {
+            setIsChild(false);
+            setErrorMsg(null);
+            setRepresentativeAttempted(false);
+          }}
           className={cn(
-            "rounded-[8px] px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer",
+            "cursor-pointer rounded-[7px] px-3.5 py-[7px] text-[13px] transition-colors",
             !isChild
-              ? "bg-[var(--brand-primary,#2d5a4c)] text-[var(--text-on-dark,#f7fafc)]"
-              : "text-[var(--text-secondary,#4a5568)] hover:bg-[var(--surface-hover,#f1efea)]",
+              ? "bg-[var(--brand-primary,#2d5a4c)] font-semibold text-white"
+              : "font-medium text-[var(--text-secondary,#4a5568)] hover:text-[var(--text-primary,#1a202c)]",
           )}
         >
           Взрослый клиент (18+)
         </button>
         <button
           type="button"
-          onClick={() => setIsChild(true)}
+          onClick={() => {
+            setIsChild(true);
+            setErrorMsg(null);
+          }}
           className={cn(
-            "rounded-[8px] px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer",
+            "cursor-pointer rounded-[7px] px-3.5 py-[7px] text-[13px] transition-colors",
             isChild
-              ? "bg-[var(--brand-primary,#2d5a4c)] text-[var(--text-on-dark,#f7fafc)]"
-              : "text-[var(--text-secondary,#4a5568)] hover:bg-[var(--surface-hover,#f1efea)]",
+              ? "bg-[var(--brand-primary,#2d5a4c)] font-semibold text-white"
+              : "font-medium text-[var(--text-secondary,#4a5568)] hover:text-[var(--text-primary,#1a202c)]",
           )}
         >
           Несовершеннолетний (до 18 лет)
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-[22px]">
           <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
-            {isChild ? "Персональные данные ребёнка" : "Персональные и контактные данные"}
+            {isChild
+              ? "Персональные данные ребёнка"
+              : "Персональные и контактные данные"}
           </h2>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -240,58 +323,75 @@ export function ClientCreatePage() {
         </div>
 
         {isChild && (
-          <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
-            <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
-              Законный представитель (родитель / опекун)
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Input
-                label="Фамилия представителя"
-                required
-                value={parentLastName}
-                onChange={(e) => setParentLastName(e.target.value)}
-                placeholder="Иванов"
-              />
-              <Input
-                label="Имя представителя"
-                required
-                value={parentFirstName}
-                onChange={(e) => setParentFirstName(e.target.value)}
-                placeholder="Иван"
-              />
-              <Input
-                label="Отчество представителя"
-                value={parentMiddleName}
-                onChange={(e) => setParentMiddleName(e.target.value)}
-                placeholder="Иванович"
-              />
+          <div
+            className={cn(
+              "flex flex-col gap-4 rounded-[12px] bg-[var(--surface-card-base,white)] px-6 py-[22px]",
+              repMissingError
+                ? "border-[1.5px] border-[#b91c1c]"
+                : "border border-[var(--border-subtle,#ebe8df)]",
+            )}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
+                Законный представитель (родитель / опекун)
+              </h2>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setPickerOpen(true)}
+                leadingIcon={<Search className="size-4" />}
+              >
+                {selectedRepresentative
+                  ? "Сменить из списка"
+                  : "Найти из списка"}
+              </Button>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {selectedRepresentative && repBadge ? (
+              <div className="flex items-center justify-between gap-4 rounded-[10px] border-[1.5px] border-[var(--brand-primary,#2d5a4c)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-[14px]">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className="truncate text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
+                    {repFullName}
+                  </span>
+                  <span className="truncate text-[13px] text-[var(--text-secondary,#4a5568)]">
+                    {repMeta}
+                  </span>
+                </div>
+                <StatusBadge
+                  status={repBadge.status}
+                  label={repBadge.label}
+                />
+              </div>
+            ) : repMissingError ? (
+              <div className="flex items-center gap-2.5 rounded-[10px] border border-[var(--status-canceled-fg,#c0392b)] bg-[var(--status-canceled-bg,#fdf0ed)] px-4 py-[14px]">
+                <AlertCircle className="size-4 shrink-0 text-[var(--status-canceled-fg,#c0392b)]" />
+                <p className="text-[13px] font-medium text-[var(--status-canceled-fg,#c0392b)]">
+                  Законный представитель не выбран. Выберите представителя через
+                  «Найти из списка».
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-[14px]">
+                <p className="text-[13px] text-[var(--text-secondary,#4a5568)]">
+                  Законный представитель не выбран.
+                </p>
+              </div>
+            )}
+
+            <div className="w-full sm:w-[346px]">
               <Input
                 label="Кем приходится"
                 required
                 fieldType="select"
+                disabled={!selectedRepresentative}
                 value={relationTypeId}
                 onChange={(e) => setRelationTypeId(e.target.value)}
+                error={relationMissingError ? "Выберите значение" : undefined}
                 options={(relationTypes.data ?? []).map((rt) => ({
                   value: String(rt.id),
                   label: rt.name,
                 }))}
-              />
-              <Input
-                label="Телефон представителя"
-                required
-                fieldType="phone"
-                value={parentPhone}
-                onChange={(e) => setParentPhone(e.target.value)}
-              />
-              <Input
-                label="Email представителя"
-                fieldType="email"
-                value={parentEmail}
-                onChange={(e) => setParentEmail(e.target.value)}
               />
             </div>
           </div>
@@ -305,9 +405,10 @@ export function ClientCreatePage() {
 
         <div className="flex items-center justify-end gap-3">
           <Button
+            type="button"
             variant="secondary"
             size="md"
-            onClick={() => navigate("/clients")}
+            onClick={handleRequestExit}
           >
             Отмена
           </Button>
@@ -315,12 +416,28 @@ export function ClientCreatePage() {
             type="submit"
             variant="primary"
             size="md"
-            loading={mutation.isPending}
+            loading={isSubmitting}
           >
             Создать профиль
           </Button>
         </div>
       </form>
+
+      <RepresentativeSelectModal
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        selectedId={selectedRepresentative?.id}
+        onSelect={(client) => {
+          setSelectedRepresentative(client);
+          setRepresentativeAttempted(false);
+        }}
+      />
+
+      <CancelCreateModal
+        open={cancelModalOpen}
+        onOpenChange={setCancelModalOpen}
+        onConfirmExit={() => navigate("/clients")}
+      />
     </div>
   );
 }

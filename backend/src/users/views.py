@@ -397,9 +397,13 @@ class ClientChildrenCreateView(APIView):
                     last_name=data["last_name"],
                     middle_name=data.get("middle_name", ""),
                     birth_date=data["birth_date"],
+                    phone=data.get("phone"),
+                    email=data.get("email"),
                 ),
                 relation_type=data["relation_type_id"],
             )
+        except DuplicateClientError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         except ClientServiceError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 

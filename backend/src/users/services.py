@@ -641,15 +641,27 @@ def create_child_for_existing_parent(
         ClientProfile: Созданный профиль ребёнка.
     """
     validate_student_age(child_data.birth_date, has_parent=True)
+    normalized_phone = normalize_phone(child_data.phone)
+    normalized_email = (
+        child_data.email.strip().lower()
+        if child_data.email and child_data.email.strip()
+        else None
+    )
+
     with transaction.atomic():
+        if normalized_phone and User.objects.select_for_update().filter(primary_phone=normalized_phone).exists():
+            raise DuplicateClientError("Пользователь с таким телефоном или email уже существует.")
+        if normalized_email and User.objects.select_for_update().filter(email__iexact=normalized_email).exists():
+            raise DuplicateClientError("Пользователь с таким телефоном или email уже существует.")
+
         child_user = User.objects.create_user(
-            email=None,
+            email=normalized_email,
             password=None,
             first_name=child_data.first_name.strip(),
             last_name=child_data.last_name.strip(),
             middle_name=child_data.middle_name.strip(),
             birth_date=child_data.birth_date,
-            primary_phone=None,
+            primary_phone=normalized_phone,
             is_active=True,
         )
         child_profile = ClientProfile.objects.create(

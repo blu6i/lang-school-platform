@@ -201,6 +201,8 @@ export interface AddChildToParentPayload {
   last_name: string;
   middle_name?: string;
   birth_date: string;
+  phone?: string | null;
+  email?: string | null;
   relation_type_id: number;
   application_id?: number;
 }

@@ -106,6 +106,11 @@ export async function getClientGroups(
   return data;
 }
 
+const AddChildToParentResponseSchema = z.object({
+  child: ClientProfileSchema,
+  parent: ClientProfileSchema,
+});
+
 export async function createClientChild(
   parentId: number,
   payload: AddChildToParentPayload,
@@ -114,11 +119,12 @@ export async function createClientChild(
     `/users/clients/${parentId}/children/`,
     payload,
   );
-  return parseApiResponse(
-    ClientProfileSchema,
+  const parsed = parseApiResponse(
+    AddChildToParentResponseSchema,
     data,
     `POST /users/clients/${parentId}/children/`,
   );
+  return parsed.child;
 }
 
 export async function getLegalDocuments(

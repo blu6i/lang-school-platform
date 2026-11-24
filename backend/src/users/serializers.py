@@ -585,6 +585,8 @@ class AddChildToParentSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=48)
     middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     birth_date = serializers.DateField()
+    phone = serializers.CharField(max_length=32, required=False, allow_blank=True, allow_null=True, default=None)
+    email = serializers.EmailField(required=False, allow_blank=True, allow_null=True, default=None)
     relation_type_id = serializers.PrimaryKeyRelatedField(
         queryset=RelationType.objects.filter(is_active=True),
     )
