@@ -541,7 +541,7 @@ export function SaveStatusConfirmModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[480px] rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
+      <DialogContent className="flex w-[min(480px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
         <DialogHeader className="flex flex-row items-center justify-between space-y-0">
           <DialogTitle className="text-[18px] font-semibold leading-[24px] text-[var(--text-primary,#1a202c)]">
             Сохранить статус и заметку?
@@ -581,16 +581,16 @@ export function SaveStatusConfirmModal({
         )}
 
         {isOnHold && (
-          <div className="space-y-2 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] p-3.5">
+          <div className="flex flex-col gap-3 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] p-4">
             <p className="text-[13px] font-semibold text-[var(--text-primary,#1a202c)]">
               Продолжить работу с заявкой или освободить её?
             </p>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2.5">
               <label
-                className={`flex cursor-pointer items-start gap-2.5 rounded-[8px] border px-3 py-2.5 transition-colors ${
+                className={`flex cursor-pointer items-start gap-3 rounded-[8px] border px-3.5 py-3 transition-colors ${
                   !releaseLock
                     ? "border-[var(--brand-primary,#2d5a4c)] bg-[var(--surface-card-base,white)]"
-                    : "border-transparent hover:bg-[var(--surface-card-base,white)]"
+                    : "border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)]/60 hover:bg-[var(--surface-card-base,white)]"
                 }`}
               >
                 <input
@@ -598,23 +598,23 @@ export function SaveStatusConfirmModal({
                   name="on_hold_lock_action"
                   checked={!releaseLock}
                   onChange={() => setReleaseLock(false)}
-                  className="mt-0.5 accent-[var(--brand-primary,#2d5a4c)]"
+                  className="mt-1 accent-[var(--brand-primary,#2d5a4c)]"
                 />
-                <div>
+                <div className="flex flex-col gap-0.5">
                   <p className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
                     Продолжить работать с текущей заявкой
                   </p>
-                  <p className="text-[12px] text-[var(--text-muted,#718096)]">
+                  <p className="text-[12px] leading-[17px] text-[var(--text-muted,#718096)]">
                     Заявка останется закреплённой за вами для редактирования.
                   </p>
                 </div>
               </label>
 
               <label
-                className={`flex cursor-pointer items-start gap-2.5 rounded-[8px] border px-3 py-2.5 transition-colors ${
+                className={`flex cursor-pointer items-start gap-3 rounded-[8px] border px-3.5 py-3 transition-colors ${
                   releaseLock
                     ? "border-[var(--brand-primary,#2d5a4c)] bg-[var(--surface-card-base,white)]"
-                    : "border-transparent hover:bg-[var(--surface-card-base,white)]"
+                    : "border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)]/60 hover:bg-[var(--surface-card-base,white)]"
                 }`}
               >
                 <input
@@ -622,13 +622,13 @@ export function SaveStatusConfirmModal({
                   name="on_hold_lock_action"
                   checked={releaseLock}
                   onChange={() => setReleaseLock(true)}
-                  className="mt-0.5 accent-[var(--brand-primary,#2d5a4c)]"
+                  className="mt-1 accent-[var(--brand-primary,#2d5a4c)]"
                 />
-                <div>
+                <div className="flex flex-col gap-0.5">
                   <p className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
                     Освободить работу с заявкой
                   </p>
-                  <p className="text-[12px] text-[var(--text-muted,#718096)]">
+                  <p className="text-[12px] leading-[17px] text-[var(--text-muted,#718096)]">
                     Блокировка будет снята, и другой сотрудник сможет взять заявку.
                   </p>
                 </div>
@@ -637,9 +637,9 @@ export function SaveStatusConfirmModal({
           </div>
         )}
 
-        <DialogFooter className="gap-2.5 pt-1">
+        <DialogFooter className="mt-0 flex items-center justify-end gap-2.5 pt-1 sm:space-x-0">
           <Button
-            variant="ghost"
+            variant="secondary"
             size="md"
             onClick={() => onOpenChange(false)}
           >
