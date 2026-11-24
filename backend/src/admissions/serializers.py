@@ -389,6 +389,7 @@ class RelatedApplicationBriefSerializer(serializers.ModelSerializer):
         read_only=True,
         default=None,
     )
+    applicant_name = serializers.SerializerMethodField()
 
     class Meta:
         model = GroupApplication
@@ -400,8 +401,29 @@ class RelatedApplicationBriefSerializer(serializers.ModelSerializer):
             "target_level",
             "target_group",
             "target_group_name",
+            "applicant_name",
             "submitted_at",
         )
+
+    def get_applicant_name(self, obj: GroupApplication) -> str:
+        """
+        Возвращает отображаемое имя заявителя (клиента из базы или гостя).
+
+        Args:
+            obj (GroupApplication): Экземпляр заявки.
+
+        Returns:
+            str: ФИО или имя заявителя.
+        """
+        if obj.client_applicant is not None:
+            u = obj.client_applicant.user
+            full = " ".join(part for part in (u.last_name, u.first_name, u.middle_name) if part)
+            return full or u.primary_phone or ""
+        if obj.guest_applicant is not None:
+            g = obj.guest_applicant
+            full = " ".join(part for part in (g.last_name, g.first_name, g.middle_name) if part)
+            return full or g.phone or ""
+        return ""
 
 
 class GroupApplicationDetailSerializer(GroupApplicationSerializer):

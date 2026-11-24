@@ -1,8 +1,9 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   ArrowLeft,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   Eye,
@@ -47,6 +48,7 @@ import {
   SaveStatusConfirmModal,
   type SubjectOption,
   SubjectSelectModal,
+  SwitchApplicationConfirmModal,
 } from "../../components/ApplicationModals";
 import { GroupSelectModal } from "../../components/GroupSelectModal";
 
@@ -165,6 +167,10 @@ export function ApplicationDetailPage() {
   const [enrollModalOpen, setEnrollModalOpen] = React.useState(false);
   const [duplicateModalOpen, setDuplicateModalOpen] = React.useState(false);
   const [saveStatusModalOpen, setSaveStatusModalOpen] = React.useState(false);
+  const [showAllRelated, setShowAllRelated] = React.useState(false);
+  const [switchTargetId, setSwitchTargetId] = React.useState<number | null>(
+    null,
+  );
 
   const appQuery = useQuery({
     queryKey: ["admissions", "application", appId],
@@ -592,37 +598,142 @@ export function ApplicationDetailPage() {
         </div>
       )}
 
-      {/* Related applications banner (154:1133) */}
-      {app.related_applications.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--status-warning-bg,#fdf6ed)] p-4">
-          <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--status-warning-fg,#b86b1b)]">
-            <AlertTriangle className="size-4 shrink-0" />
-            <span>
-              Заявки с тем же телефоном и почтой (
-              {app.guest_applicant?.phone ?? "—"}
-              {app.guest_applicant?.email
-                ? ` · ${app.guest_applicant.email}`
-                : ""}
-              )
-            </span>
+      {/* Active related applications block (185:3514) */}
+      {(() => {
+        const terminalStatuses = new Set<ApplicationStatus>([
+          "approved",
+          "rejected",
+          "canceled",
+        ]);
+        const activeRelated = app.related_applications.filter(
+          (rel) => !terminalStatuses.has(rel.current_status),
+        );
+        if (activeRelated.length === 0) return null;
+
+        const currentName =
+          [lastName, firstName, middleName].filter(Boolean).join(" ") ||
+          app.guest_applicant?.first_name ||
+          `Заявка № ${app.id}`;
+
+        const items = [
+          ...(!terminalStatuses.has(app.current_status)
+            ? [
+                {
+                  id: app.id,
+                  current_status: app.current_status,
+                  applicant_name: currentName,
+                  isCurrent: true,
+                },
+              ]
+            : []),
+          ...activeRelated.map((rel) => ({
+            id: rel.id,
+            current_status: rel.current_status,
+            applicant_name: rel.applicant_name || currentName,
+            isCurrent: false,
+          })),
+        ];
+
+        const visibleItems = showAllRelated ? items : items.slice(0, 3);
+        const contactPhoneRaw =
+          app.matched_client?.user.primary_phone ||
+          app.guest_applicant?.phone ||
+          "";
+        const contactPhoneFormatted = formatPhoneMask(contactPhoneRaw);
+        const contactLabel = contactPhoneFormatted
+          ? `+7 ${contactPhoneFormatted}`
+          : app.matched_client?.user.email ||
+            app.guest_applicant?.email ||
+            "—";
+
+        return (
+          <div className="flex flex-col gap-3 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--status-warning-bg,#fdf6ed)] px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[14px] font-semibold leading-5 text-[var(--text-primary,#1a202c)]">
+                Заявки с тем же телефоном ({contactLabel})
+              </p>
+              <StatusBadge status="new" label={`Всего: ${items.length}`} />
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              {visibleItems.map((item) => {
+                const badge = (
+                  <StatusBadge
+                    status={STATUS_TO_BADGE[item.current_status] ?? "new"}
+                    label={
+                      STATUS_LABELS[item.current_status] ?? item.current_status
+                    }
+                  />
+                );
+
+                if (item.isCurrent) {
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-3.5 py-2.5"
+                    >
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="text-[13px] font-semibold text-[var(--text-primary,#1a202c)]">
+                          Заявка № {item.id}
+                        </span>
+                        <span className="text-[13px] text-[var(--text-secondary,#4a5568)]">
+                          {item.applicant_name}
+                        </span>
+                        {badge}
+                      </div>
+                      <span className="text-[12px] font-medium text-[var(--text-muted,#718096)]">
+                        Текущая
+                      </span>
+                    </div>
+                  );
+                }
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSwitchTargetId(item.id)}
+                    className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--brand-primary,#2d5a4c)]"
+                  >
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-[13px] font-semibold text-[var(--text-primary,#1a202c)]">
+                        Заявка № {item.id}
+                      </span>
+                      <span className="text-[13px] text-[var(--text-secondary,#4a5568)]">
+                        {item.applicant_name}
+                      </span>
+                      {badge}
+                    </div>
+                    <span className="text-[12px] font-medium text-[var(--brand-primary,#2d5a4c)]">
+                      Перейти →
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {items.length > 3 && (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowAllRelated((prev) => !prev)}
+                  trailingIcon={
+                    showAllRelated ? (
+                      <ChevronUp className="size-4" />
+                    ) : (
+                      <ChevronDown className="size-4" />
+                    )
+                  }
+                >
+                  {showAllRelated ? "Свернуть" : "Развернуть"}
+                </Button>
+              </div>
+            )}
           </div>
-          <div className="flex flex-wrap gap-2">
-            {app.related_applications.map((rel) => (
-              <Link
-                key={rel.id}
-                to={`/applications/${rel.id}`}
-                className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-primary,#1a202c)] hover:border-[var(--brand-primary,#2d5a4c)]"
-              >
-                <span>Заявка № {rel.id}</span>
-                <StatusBadge
-                  status={STATUS_TO_BADGE[rel.current_status] ?? "new"}
-                  label={STATUS_LABELS[rel.current_status] ?? rel.current_status}
-                />
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Card 1: Исходные данные заявки (135:7091) */}
       <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
@@ -822,6 +933,7 @@ export function ApplicationDetailPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input
                 label="Дата рождения"
+                required={!matchedClient}
                 fieldType="date"
                 value={birthDate}
                 onChange={(e) => {
@@ -1290,6 +1402,34 @@ export function ApplicationDetailPage() {
         group={selectedGroup}
         loading={enrollMutation.isPending}
         onConfirm={() => enrollMutation.mutate()}
+      />
+
+      <SwitchApplicationConfirmModal
+        open={switchTargetId !== null}
+        onOpenChange={(open) => {
+          if (!open) setSwitchTargetId(null);
+        }}
+        targetApplicationId={switchTargetId}
+        hasUnsavedChanges={Boolean(
+          !isReadonly &&
+            (statusComment.trim() !== "" ||
+              newStatus !== app.current_status ||
+              (!matchedClient &&
+                app.guest_applicant &&
+                (lastName !== (app.guest_applicant.last_name ?? "") ||
+                  firstName !== (app.guest_applicant.first_name ?? "") ||
+                  middleName !== (app.guest_applicant.middle_name ?? "") ||
+                  phone !== (app.guest_applicant.phone ?? "") ||
+                  email !== (app.guest_applicant.email ?? "") ||
+                  birthDate !== (app.guest_applicant.birth_date ?? "")))),
+        )}
+        onConfirm={() => {
+          if (switchTargetId) {
+            const target = switchTargetId;
+            setSwitchTargetId(null);
+            navigate(`/applications/${target}`);
+          }
+        }}
       />
 
       <DuplicateApplicationModal

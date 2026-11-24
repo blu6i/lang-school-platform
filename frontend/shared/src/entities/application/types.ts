@@ -93,6 +93,7 @@ export interface RelatedApplicationBrief {
   target_level: number | null;
   target_group: number | null;
   target_group_name: string | null;
+  applicant_name?: string;
   submitted_at: string;
 }
 

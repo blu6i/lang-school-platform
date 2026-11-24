@@ -813,6 +813,11 @@ def get_related_applications(application: GroupApplication) -> QuerySet[GroupApp
     return (
         GroupApplication.objects.filter(contact_filter)
         .exclude(pk=application.pk)
-        .select_related("guest_applicant", "target_guest_child", "target_group")
+        .select_related(
+            "guest_applicant",
+            "target_guest_child",
+            "target_group",
+            "client_applicant__user",
+        )
         .order_by("-submitted_at")
     )

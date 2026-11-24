@@ -76,6 +76,7 @@ export const RelatedApplicationBriefSchema = z.object({
   target_level: z.number().nullable(),
   target_group: z.number().nullable(),
   target_group_name: z.string().nullable(),
+  applicant_name: z.string().optional(),
   submitted_at: z.string(),
 });
 

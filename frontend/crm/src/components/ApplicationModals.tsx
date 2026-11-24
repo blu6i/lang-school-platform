@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, X } from "lucide-react";
+import { AlertCircle, Check, X } from "lucide-react";
 
 import {
   Button,
@@ -653,6 +653,77 @@ export function SaveStatusConfirmModal({
             leadingIcon={<Check className="size-5" />}
           >
             Подтвердить и сохранить
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export interface SwitchApplicationConfirmModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  targetApplicationId: number | null;
+  hasUnsavedChanges: boolean;
+  onConfirm: () => void;
+}
+
+export function SwitchApplicationConfirmModal({
+  open,
+  onOpenChange,
+  targetApplicationId,
+  hasUnsavedChanges,
+  onConfirm,
+}: SwitchApplicationConfirmModalProps) {
+  if (!targetApplicationId) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex w-[min(460px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
+        <div className="flex items-center justify-between gap-3">
+          <DialogTitle className="text-[18px] font-semibold leading-6 text-[var(--text-primary,#1a202c)]">
+            {hasUnsavedChanges
+              ? "Несохранённые изменения"
+              : `Перейти к заявке № ${targetApplicationId}?`}
+          </DialogTitle>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Закрыть"
+            onClick={() => onOpenChange(false)}
+          >
+            <X className="size-4" />
+          </IconButton>
+        </div>
+
+        {hasUnsavedChanges ? (
+          <div className="flex items-start gap-3 rounded-[8px] bg-[var(--status-warning-bg,#fdf6ed)] px-[14px] py-3">
+            <AlertCircle className="mt-0.5 size-[18px] shrink-0 text-[#b45309]" />
+            <p className="text-[13px] leading-[19px] text-[var(--text-primary,#1a202c)]">
+              В текущей заявке есть несохранённые изменения. При переходе к
+              заявке № {targetApplicationId} они будут потеряны. Продолжить?
+            </p>
+          </div>
+        ) : (
+          <p className="text-[14px] leading-5 text-[var(--text-secondary,#4a5568)]">
+            Вы перейдёте к просмотру заявки № {targetApplicationId}.
+          </p>
+        )}
+
+        <DialogFooter className="gap-2.5 pt-1">
+          <Button
+            variant="ghost"
+            size="md"
+            onClick={() => onOpenChange(false)}
+          >
+            {hasUnsavedChanges ? "Остаться" : "Отмена"}
+          </Button>
+          <Button
+            variant={hasUnsavedChanges ? "danger" : "primary"}
+            size="md"
+            onClick={onConfirm}
+          >
+            {hasUnsavedChanges ? "Перейти без сохранения" : "Перейти"}
           </Button>
         </DialogFooter>
       </DialogContent>
