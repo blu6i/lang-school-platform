@@ -109,7 +109,7 @@ def test_marketing_consent_does_not_mark_pdn_confirmed_and_revoke_works(
     detail_before_pdn = crm.get(f"/api/users/clients/{student.pk}/").json()
     assert detail_before_pdn["pdn_confirmed"] is False
 
-    # Подтверждаем ПДн -> pdn_confirmed становится True, появляется договор с маской ПДн-YYYY/1
+    # Подтверждаем ПДн через ПЭП и дополнительно на бумаге -> оба аудита доступны одновременно
     pdn_resp = crm.post(
         f"/api/users/clients/{student.pk}/confirm-consent/",
         {"contract_type": "pdn", "sign_method": "sms_code", "document_version": "v2.4"},
@@ -119,12 +119,25 @@ def test_marketing_consent_does_not_mark_pdn_confirmed_and_revoke_works(
     assert pdn_resp.json()["contract_number"].startswith("ПДн-")
     assert pdn_resp.json()["document_effective_from"] is not None
 
+    paper_resp = crm.post(
+        f"/api/users/clients/{student.pk}/confirm-consent/",
+        {
+            "contract_type": "pdn",
+            "sign_method": "paper",
+            "performed_at": "2026-02-12T10:00:00Z",
+        },
+        format="json",
+    )
+    assert paper_resp.status_code == 201
+
     contracts_resp = crm.get(f"/api/users/clients/{student.pk}/contracts/")
     assert contracts_resp.status_code == 200
     assert len(contracts_resp.json()) == 2
     pdn_contract = next(c for c in contracts_resp.json() if c["contract_type"] == "pdn")
-    assert pdn_contract["latest_audit"]["document_version"] == pdn_doc.version
-    assert pdn_contract["latest_audit"]["sign_method"] == "sms_code"
+    assert pdn_contract["pep_audit"]["document_version"] == pdn_doc.version
+    assert pdn_contract["pep_audit"]["sign_method"] == "sms_code"
+    assert pdn_contract["paper_audit"]["sign_method"] == "paper"
+    assert pdn_contract["paper_audit"]["performed_at"].startswith("2026-02-12")
     assert pdn_contract["client_case_number"] == student.case_number
     assert student.case_number.startswith("ЛД-")
 
@@ -139,7 +152,7 @@ def test_marketing_consent_does_not_mark_pdn_confirmed_and_revoke_works(
         format="json",
     )
     assert revoke_resp.status_code == 200
-    assert len(revoke_resp.json()) == 1
+    assert len(revoke_resp.json()) == 2
     assert revoke_resp.json()[0]["action_type"] == ConsentActionType.REVOKED
 
     detail_after_revoke = crm.get(f"/api/users/clients/{student.pk}/").json()

@@ -220,9 +220,11 @@ class ContractConsentAuditSerializer(serializers.ModelSerializer):
 
 
 class ClientContractSerializer(serializers.ModelSerializer):
-    """Сериализатор договора или согласия клиента с последним аудитом ПЭП."""
+    """Сериализатор договора или согласия клиента с разделением ПЭП и бумажного аудита."""
 
     latest_audit = serializers.SerializerMethodField()
+    pep_audit = serializers.SerializerMethodField()
+    paper_audit = serializers.SerializerMethodField()
     client_case_number = serializers.CharField(
         source="subject_client.case_number",
         read_only=True,
@@ -241,6 +243,8 @@ class ClientContractSerializer(serializers.ModelSerializer):
             "subject_client",
             "client_case_number",
             "latest_audit",
+            "pep_audit",
+            "paper_audit",
         )
 
     def get_latest_audit(self, obj: ClientContract) -> dict | None:
@@ -257,6 +261,54 @@ class ClientContractSerializer(serializers.ModelSerializer):
             "-performed_at",
             "-id",
         ).first()
+        if audit is None:
+            return None
+        return ContractConsentAuditSerializer(audit).data
+
+    def get_pep_audit(self, obj: ClientContract) -> dict | None:
+        """
+        Возвращает актуальный ПЭП-аудит (`sms_code` или `checkbox`) по договору.
+
+        Args:
+            obj (ClientContract): Экземпляр договора или согласия.
+
+        Returns:
+            dict | None: Данные ПЭП-аудита или None.
+        """
+        audit = (
+            obj.consent_audits.select_related("contract", "document")
+            .filter(
+                sign_method__in=(ConsentSignMethod.SMS_CODE, ConsentSignMethod.CHECKBOX),
+                action_type="granted",
+                revoked_at__isnull=True,
+            )
+            .order_by("-performed_at", "-id")
+            .first()
+        )
+        if audit is None:
+            return None
+        return ContractConsentAuditSerializer(audit).data
+
+    def get_paper_audit(self, obj: ClientContract) -> dict | None:
+        """
+        Возвращает актуальный бумажный аудит (`paper`) по договору.
+
+        Args:
+            obj (ClientContract): Экземпляр договора или согласия.
+
+        Returns:
+            dict | None: Данные бумажного аудита или None.
+        """
+        audit = (
+            obj.consent_audits.select_related("contract", "document")
+            .filter(
+                sign_method=ConsentSignMethod.PAPER,
+                action_type="granted",
+                revoked_at__isnull=True,
+            )
+            .order_by("-performed_at", "-id")
+            .first()
+        )
         if audit is None:
             return None
         return ContractConsentAuditSerializer(audit).data
@@ -504,6 +556,7 @@ class ClientConsentActionSerializer(serializers.Serializer):
         allow_blank=True,
         default="",
     )
+    performed_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
 
 
 class ClientRevokeConsentSerializer(serializers.Serializer):

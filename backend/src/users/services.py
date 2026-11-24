@@ -2,7 +2,7 @@
 import hashlib
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from django.db import transaction
 from django.utils import timezone
@@ -432,6 +432,7 @@ def confirm_client_consent(
     sign_method: str = ConsentSignMethod.PAPER,
     document_version: str = "1.0",
     sign_identifier: str = "",
+    performed_at: datetime | None = None,
     request: Request | None = None,
 ) -> ContractConsentAudit:
     """
@@ -444,12 +445,13 @@ def confirm_client_consent(
         sign_method (str): Способ подписания (`checkbox`, `sms_code`, `paper`).
         document_version (str): Версия документа согласия.
         sign_identifier (str): Идентификатор подписанта (по умолчанию телефон или email).
+        performed_at (datetime | None): Дата и время подписания (по умолчанию текущее время).
         request (Request | None): HTTP-запрос для фиксации хэша IP и User-Agent.
 
     Returns:
         ContractConsentAudit: Созданная запись аудита согласия.
     """
-    now = timezone.now()
+    effective_dt = performed_at or timezone.now()
     target_subject = subject_client or client_profile
     with transaction.atomic():
         contract = (
@@ -466,10 +468,10 @@ def confirm_client_consent(
             contract = ClientContract.objects.create(
                 client=client_profile,
                 subject_client=target_subject,
-                contract_number=generate_contract_number(contract_type, year=now.year),
+                contract_number=generate_contract_number(contract_type, year=effective_dt.year),
                 contract_type=contract_type,
                 status=ContractStatus.ACTIVE,
-                valid_from=now,
+                valid_from=effective_dt,
             )
 
         document = resolve_legal_document(contract_type, document_version)
@@ -485,7 +487,7 @@ def confirm_client_consent(
             contract=contract,
             document=document,
             action_type=ConsentActionType.GRANTED,
-            performed_at=now,
+            performed_at=effective_dt,
             sign_method=sign_method,
             sign_identifier=resolved_identifier,
             hash_ip=_hash_request_ip(request),

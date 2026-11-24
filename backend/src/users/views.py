@@ -513,6 +513,7 @@ class ClientConfirmConsentView(APIView):
             sign_method=data["sign_method"],
             document_version=data["document_version"],
             sign_identifier=data.get("sign_identifier", ""),
+            performed_at=data.get("performed_at"),
             request=request,
         )
         return Response(
