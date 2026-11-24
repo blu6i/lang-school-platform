@@ -69,12 +69,12 @@ export function ClientCreatePage() {
     }
 
     const isoBirth = toIsoDate(birthDate);
+    if (!isoBirth) {
+      setErrorMsg("Укажите дату рождения клиента (ДД.ММ.ГГГГ).");
+      return;
+    }
 
     if (isChild) {
-      if (!isoBirth) {
-        setErrorMsg("Для несовершеннолетнего укажите дату рождения (ДД.ММ.ГГГГ).");
-        return;
-      }
       if (
         !relationTypeId ||
         !parentLastName.trim() ||
@@ -217,7 +217,7 @@ export function ClientCreatePage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Input
               label="Дата рождения"
-              required={isChild}
+              required
               fieldType="date"
               value={birthDate}
               onChange={(e) => setBirthDate(e.target.value)}
