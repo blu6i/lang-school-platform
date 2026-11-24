@@ -189,10 +189,19 @@ export function CalendarDatePicker({
     setViewDate(new Date(year, month + 1, 1));
   };
 
+  const activeYearRef = React.useRef<HTMLButtonElement | null>(null);
+
   const years = React.useMemo(() => {
-    const base = year;
-    return Array.from({ length: 12 }, (_, idx) => base - 5 + idx);
-  }, [year]);
+    const minYear = 1900;
+    const maxYear = today.getFullYear() + 10;
+    return Array.from({ length: maxYear - minYear + 1 }, (_, idx) => minYear + idx);
+  }, [today]);
+
+  React.useEffect(() => {
+    if (mode === "monthYear") {
+      activeYearRef.current?.scrollIntoView({ block: "center" });
+    }
+  }, [mode]);
 
   return (
     <div
@@ -264,6 +273,7 @@ export function CalendarDatePicker({
             {years.map((y) => (
               <button
                 key={y}
+                ref={y === year ? activeYearRef : undefined}
                 type="button"
                 onClick={() => {
                   setViewDate(new Date(y, month, 1));
