@@ -308,6 +308,28 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       }
     }, [leadingIcon, resolvedFieldType]);
 
+    const snapPhoneCaret = (el: HTMLInputElement) => {
+      if (resolvedFieldType !== "phone" || isNonEditable) return;
+      const firstEmptyIdx = el.value.indexOf("_");
+      if (firstEmptyIdx === -1) return;
+      const start = el.selectionStart ?? 0;
+      const end = el.selectionEnd ?? 0;
+      if (start === end && start > firstEmptyIdx) {
+        el.setSelectionRange(firstEmptyIdx, firstEmptyIdx);
+      }
+    };
+
+    const handlePhoneFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+      props.onFocus?.(e);
+      const target = e.currentTarget;
+      requestAnimationFrame(() => snapPhoneCaret(target));
+    };
+
+    const handlePhoneClick = (e: React.MouseEvent<HTMLInputElement>) => {
+      props.onClick?.(e);
+      snapPhoneCaret(e.currentTarget);
+    };
+
     const handleMaskedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       if (!onChange) return;
       if (resolvedFieldType === "phone") {
@@ -430,6 +452,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               placeholder={resolvedPlaceholder}
               className="min-w-0 flex-1 bg-transparent text-[14px] leading-[20px] text-[var(--text-primary,#1a202c)] placeholder:text-[var(--text-muted,#718096)] outline-none disabled:cursor-not-allowed"
               {...props}
+              onFocus={handlePhoneFocus}
+              onClick={handlePhoneClick}
             />
 
             {resolvedFieldType === "password" && (
