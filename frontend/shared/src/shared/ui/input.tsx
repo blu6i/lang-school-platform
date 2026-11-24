@@ -12,7 +12,9 @@ import {
   User,
 } from "lucide-react";
 
-import { formatPhoneMask } from "../lib/phone";
+import { unformat, useMask } from "@react-input/mask";
+
+import { formatPhoneMask, formatPhoneMaskWithSlots } from "../lib/phone";
 import { cn } from "../lib/utils";
 import { CalendarDatePicker } from "./calendar";
 
@@ -207,9 +209,48 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const wrapperRef = React.useRef<HTMLDivElement>(null);
     const internalInputRef = React.useRef<HTMLInputElement | null>(null);
 
+    const resolvedFieldType: InputFieldType =
+      fieldType ??
+      (type === "password"
+        ? "password"
+        : type === "email"
+          ? "email"
+          : "text");
+
+    const phoneMaskOptions = React.useMemo(
+      () => ({
+        mask: "(___) ___-__-__",
+        replacement: { _: /\d/ },
+      }),
+      [],
+    );
+
+    const phoneMaskRef = useMask({
+      ...phoneMaskOptions,
+      showMask: true,
+      track: ({ inputType, data }) => {
+        if (inputType !== "insert" || !data) return data;
+        const trimmed = data.trim();
+        if (trimmed.startsWith("+7")) {
+          return trimmed.slice(2).replace(/\D/g, "").slice(0, 10);
+        }
+        const digits = trimmed.replace(/\D/g, "");
+        if (
+          digits.length >= 11 &&
+          (digits.startsWith("7") || digits.startsWith("8"))
+        ) {
+          return digits.slice(1, 11);
+        }
+        return data;
+      },
+    });
+
     const setMergedRef = React.useCallback(
       (node: HTMLInputElement | null) => {
         internalInputRef.current = node;
+        if (resolvedFieldType === "phone") {
+          phoneMaskRef.current = node as HTMLInputElement;
+        }
         if (typeof ref === "function") {
           ref(node);
         } else if (ref) {
@@ -230,13 +271,6 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       return () => document.removeEventListener("mousedown", handleOutside);
     }, [calendarOpen]);
 
-    const resolvedFieldType: InputFieldType =
-      fieldType ??
-      (type === "password"
-        ? "password"
-        : type === "email"
-          ? "email"
-          : "text");
 
     const isError = Boolean(error);
     const isLocked = locked;
@@ -246,7 +280,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const displayValue = React.useMemo(() => {
       if (value === undefined || value === null) return value;
       const str = String(value);
-      if (resolvedFieldType === "phone") return formatPhoneMask(str);
+      if (resolvedFieldType === "phone") {
+        return isNonEditable ? formatPhoneMask(str) : formatPhoneMaskWithSlots(str);
+      }
       if (resolvedFieldType === "date") return formatDateDigits(str);
       if (resolvedFieldType === "time") return formatTimeDigits(str);
       return value;
@@ -275,7 +311,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const handleMaskedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       if (!onChange) return;
       if (resolvedFieldType === "phone") {
-        e.target.value = formatPhoneMask(e.target.value);
+        const digits = unformat(e.target.value, phoneMaskOptions);
+        if (!digits) {
+          e.target.value = "";
+        }
       } else if (resolvedFieldType === "date") {
         e.target.value = formatDateDigits(e.target.value);
       } else if (resolvedFieldType === "time") {

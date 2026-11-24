@@ -73,3 +73,32 @@ export function formatPhoneMask(raw: string): string {
   if (p4) out += `-${p4}`;
   return out;
 }
+
+/**
+ * Formats a phone string into a fixed `(___) ___-__-__` template with `_`
+ * placeholders for unfilled digits, stripping `+7`, `7`, or `8` prefixes.
+ */
+export function formatPhoneMaskWithSlots(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("+") && !trimmed.startsWith("+7")) {
+    return raw;
+  }
+
+  const isAlreadyMasked = trimmed.startsWith("(");
+  const hasExplicitPlus7 = trimmed.startsWith("+7");
+  const source = hasExplicitPlus7 ? trimmed.slice(2) : trimmed;
+  let digits = source.replace(/\D/g, "");
+
+  if (
+    !isAlreadyMasked &&
+    !hasExplicitPlus7 &&
+    digits.length >= 11 &&
+    (digits.startsWith("7") || digits.startsWith("8"))
+  ) {
+    digits = digits.slice(1);
+  }
+
+  digits = digits.slice(0, 10);
+  const padded = digits.padEnd(10, "_");
+  return `(${padded.slice(0, 3)}) ${padded.slice(3, 6)}-${padded.slice(6, 8)}-${padded.slice(8, 10)}`;
+}
