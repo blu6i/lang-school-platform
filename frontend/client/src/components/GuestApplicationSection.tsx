@@ -11,6 +11,8 @@ import {
   type GroupApplication,
   IconButton,
   Input,
+  normalizePhone,
+  Textarea,
 } from "@lang-school/shared";
 
 export function GuestApplicationSection() {
@@ -56,8 +58,11 @@ export function GuestApplicationSection() {
       return;
     }
 
-    const digits = phone.replace(/\D/g, "");
-    const normalizedPhone = digits.length === 10 ? `+7${digits}` : phone.trim();
+    const normalizedPhone = normalizePhone(phone);
+    if (!normalizedPhone) {
+      setFormError("Укажите корректный номер телефона (10 цифр).");
+      return;
+    }
 
     mutation.mutate({
       first_name: name.trim(),
@@ -147,26 +152,20 @@ export function GuestApplicationSection() {
             supportingText="Пример ввода: +7 (999) 999-99-99"
           />
 
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
-                Комментарий
-              </label>
+          <Textarea
+            label="Комментарий"
+            labelExtra={
               <span className="text-[12px] text-[var(--text-muted,#718096)]">
                 Необязательно
               </span>
-            </div>
-            <textarea
-              rows={4}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Расскажите о ваших предпочтениях: удобные дни и часы занятий, интересующий язык и текущий уровень, а также цель обучения (для работы, учёбы, путешествий, экзамена или для ребёнка)."
-              className="h-[120px] w-full resize-none rounded-[var(--radius-md,8px)] border border-[var(--border-input,#d9d5ca)] bg-[var(--surface-input,white)] px-3.5 py-3 text-[13px] leading-[1.5] text-[var(--text-primary,#1a202c)] placeholder:text-[var(--text-muted,#718096)] outline-none focus:border-2 focus:border-[var(--border-focus,#2d5a4c)] focus:shadow-[0px_0px_0px_3px_rgba(45,90,76,0.16)]"
-            />
-            <p className="text-[12px] text-[var(--text-muted,#718096)]">
-              Можно оставить пустым — администратор уточнит все детали по телефону
-            </p>
-          </div>
+            }
+            rows={4}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Расскажите о ваших предпочтениях: удобные дни и часы занятий, интересующий язык и текущий уровень, а также цель обучения (для работы, учёбы, путешествий, экзамена или для ребёнка)."
+            supportingText="Можно оставить пустым — администратор уточнит все детали по телефону"
+            className="h-[120px] resize-none text-[13px] leading-[1.5]"
+          />
 
           <div className="pt-1">
             <Checkbox

@@ -5,6 +5,7 @@ import {
   Button,
   figmaIcons,
   IconButton,
+  LogoutButton,
   type User,
   useAuth,
 } from "@lang-school/shared";
@@ -78,7 +79,7 @@ export interface CrmLayoutProps {
 
 export function CrmLayout({ children }: CrmLayoutProps) {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -189,14 +190,7 @@ export function CrmLayout({ children }: CrmLayoutProps) {
 
             <div className="h-[24px] w-px bg-[var(--border-subtle,#ebe8df)]" />
 
-            <Button
-              variant="tertiary"
-              size="sm"
-              onClick={() => void logout()}
-              leadingIcon={<img src={figmaIcons.logout} alt="" className="size-4 shrink-0" />}
-            >
-              Выход
-            </Button>
+            <LogoutButton />
           </div>
         </header>
 

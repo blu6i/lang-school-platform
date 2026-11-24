@@ -8,7 +8,12 @@ import {
   useLocation,
 } from "react-router-dom";
 
-import { AuthFlow, Button, figmaIcons, useAuth } from "@lang-school/shared";
+import {
+  AuthFlow,
+  AuthLoadingScreen,
+  LogoutButton,
+  useAuth,
+} from "@lang-school/shared";
 
 import { FeedbackPage } from "./pages/FeedbackPage";
 import { LandingPage } from "./pages/LandingPage";
@@ -22,7 +27,7 @@ const queryClient = new QueryClient();
 
 function ClientAppShell() {
   const location = useLocation();
-  const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   if (location.pathname === "/feedback" || location.pathname === "/apply") {
     return <FeedbackPage />;
@@ -33,11 +38,7 @@ function ClientAppShell() {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--surface-canvas,#f6f4ef)] text-[14px] text-[var(--text-secondary,#4a5568)]">
-        Загрузка...
-      </div>
-    );
+    return <AuthLoadingScreen />;
   }
 
   if (!isAuthenticated) {
@@ -95,16 +96,7 @@ function ClientAppShell() {
               <span className="hidden text-[13px] text-[var(--text-secondary,#4a5568)] md:inline">
                 {user?.email}
               </span>
-              <Button
-                variant="tertiary"
-                size="sm"
-                onClick={() => void logout()}
-                leadingIcon={
-                  <img src={figmaIcons.logout} alt="" className="size-4" />
-                }
-              >
-                Выход
-              </Button>
+              <LogoutButton />
             </div>
           </div>
         </div>

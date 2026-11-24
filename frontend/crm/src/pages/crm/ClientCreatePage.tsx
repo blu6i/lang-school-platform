@@ -8,6 +8,7 @@ import {
   cn,
   createClient,
   Input,
+  normalizePhone,
   useRelationTypes,
 } from "@lang-school/shared";
 
@@ -17,14 +18,6 @@ function toIsoDate(ruDate: string): string | null {
   if (!match) return null;
   const [, d, m, y] = match;
   return `${y}-${m}-${d}`;
-}
-
-function normalizePhoneInput(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "");
-  if (!digits) return null;
-  if (digits.length === 10) return `+7${digits}`;
-  if (digits.length === 11 && digits.startsWith("7")) return `+${digits}`;
-  return raw.trim();
 }
 
 export function ClientCreatePage() {
@@ -94,20 +87,32 @@ export function ClientCreatePage() {
         return;
       }
 
+      const normalizedChildPhone = normalizePhone(phone);
+      if (phone.trim() && !normalizedChildPhone) {
+        setErrorMsg("Укажите корректный номер телефона ребёнка (10 цифр).");
+        return;
+      }
+
+      const normalizedParentPhone = normalizePhone(parentPhone);
+      if (!normalizedParentPhone) {
+        setErrorMsg("Укажите корректный номер телефона представителя (10 цифр).");
+        return;
+      }
+
       mutation.mutate({
         is_child: true,
         last_name: lastName.trim(),
         first_name: firstName.trim(),
         middle_name: middleName.trim(),
         birth_date: isoBirth,
-        phone: normalizePhoneInput(phone),
+        phone: normalizedChildPhone,
         email: email.trim() || null,
         relation_type_id: Number(relationTypeId),
         parent: {
           last_name: parentLastName.trim(),
           first_name: parentFirstName.trim(),
           middle_name: parentMiddleName.trim(),
-          phone: normalizePhoneInput(parentPhone) ?? parentPhone.trim(),
+          phone: normalizedParentPhone,
           email: parentEmail.trim() || null,
         },
       });
@@ -119,13 +124,19 @@ export function ClientCreatePage() {
       return;
     }
 
+    const normalizedPhone = normalizePhone(phone);
+    if (phone.trim() && !normalizedPhone) {
+      setErrorMsg("Укажите корректный номер телефона клиента (10 цифр).");
+      return;
+    }
+
     mutation.mutate({
       is_child: false,
       last_name: lastName.trim(),
       first_name: firstName.trim(),
       middle_name: middleName.trim(),
       birth_date: isoBirth,
-      phone: normalizePhoneInput(phone),
+      phone: normalizedPhone,
       email: email.trim() || null,
     });
   };

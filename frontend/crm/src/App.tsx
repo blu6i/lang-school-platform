@@ -1,7 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
-import { AuthFlow, ToastProvider, useAuth } from "@lang-school/shared";
+import {
+  AuthFlow,
+  AuthLoadingScreen,
+  ToastProvider,
+  useAuth,
+} from "@lang-school/shared";
 
 import { CrmLayout } from "./components/CrmLayout";
 import { ApplicationDetailPage } from "./pages/crm/ApplicationDetailPage";
@@ -20,11 +25,7 @@ function CrmAppShell() {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--surface-canvas,#f6f4ef)] text-[14px] text-[var(--text-secondary,#4a5568)]">
-        Загрузка...
-      </div>
-    );
+    return <AuthLoadingScreen />;
   }
 
   if (!isAuthenticated) {

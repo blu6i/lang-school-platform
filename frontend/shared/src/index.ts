@@ -19,6 +19,11 @@ export {
 } from "./shared/hooks/useDictionaries";
 export { cn } from "./shared/lib/utils";
 export {
+  extractPhoneDigits,
+  formatPhoneMask,
+  normalizePhone,
+} from "./shared/lib/phone";
+export {
   ActivityCalendar,
   ActivityDayCell,
   type ActivityCalendarDay,
@@ -131,6 +136,7 @@ export {
   TableHeader,
   TableRow,
 } from "./shared/ui/table";
+export { Textarea, type TextareaProps } from "./shared/ui/textarea";
 export {
   Tooltip,
   type TooltipPlacement,
@@ -155,10 +161,26 @@ export * from "./entities/lesson/api";
 export * from "./entities/lesson/types";
 export * from "./entities/user/api";
 export * from "./entities/user/types";
+export {
+  formatUserFullName,
+  type FullNameSource,
+} from "./entities/user/lib/formatUserName";
+export {
+  UserWelcomeCard,
+  type UserWelcomeCardProps,
+} from "./entities/user/ui/UserWelcomeCard";
 
 export { ApplicationSubmitForm } from "./features/application-submit/ApplicationSubmitForm";
+export {
+  AuthLoadingScreen,
+  type AuthLoadingScreenProps,
+} from "./features/auth/AuthLoadingScreen";
 export { AuthFlow, type AuthFlowProps } from "./features/auth/AuthFlow";
 export { LoginForm, type LoginFormProps } from "./features/auth/LoginForm";
+export {
+  LogoutButton,
+  type LogoutButtonProps,
+} from "./features/auth/LogoutButton";
 export { useAuth, type LoginCredentials, type RestoreAccountPayload } from "./features/auth/useAuth";
 export {
   CertificateDownloadButton,

@@ -25,11 +25,13 @@ import {
   enrollApplication,
   getApplicationById,
   Input,
+  normalizePhone,
   releaseApplicationLock,
   StatusBadge,
   type StatusBadgeStatus,
   type StudyGroupItem,
   takeApplicationInWork,
+  Textarea,
   Tooltip,
   transitionApplicationStatus,
   updateApplication,
@@ -99,16 +101,6 @@ function calculateAgeFromIso(isoDate: string | null): number | null {
     age -= 1;
   }
   return age >= 0 ? age : null;
-}
-
-function normalizePhone(raw: string): string | null {
-  let digits = raw.replace(/\D/g, "");
-  if (!digits) return null;
-  if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
-    digits = digits.slice(1);
-  }
-  if (digits.length === 10) return `+7${digits}`;
-  return raw.trim();
 }
 
 function extractApiError(err: unknown, fallback: string): string {
@@ -280,13 +272,17 @@ export function ApplicationDetailPage() {
       if (trimmedBirth && !isoBirth) {
         throw new Error("INVALID_BIRTH_DATE");
       }
+      const normalizedPhone = normalizePhone(phone);
+      if (phone.trim() && !normalizedPhone) {
+        throw new Error("INVALID_PHONE");
+      }
       return createClientFromApplication(appId, {
         is_child: false,
         last_name: lastName.trim(),
         first_name: firstName.trim(),
         middle_name: middleName.trim(),
         birth_date: isoBirth,
-        phone: normalizePhone(phone),
+        phone: normalizedPhone,
         email: email.trim() || null,
       });
     },
@@ -302,6 +298,10 @@ export function ApplicationDetailPage() {
       setCreateClientModalOpen(false);
       if (err instanceof Error && err.message === "INVALID_BIRTH_DATE") {
         toast.error("Укажите корректную дату рождения в формате ДД.ММ.ГГГГ.");
+        return;
+      }
+      if (err instanceof Error && err.message === "INVALID_PHONE") {
+        toast.error("Укажите корректный номер телефона (10 цифр).");
         return;
       }
       toast.error(extractApiError(err, "Не удалось создать профиль клиента."));
@@ -997,26 +997,24 @@ export function ApplicationDetailPage() {
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-[13px] font-medium text-[var(--text-secondary,#4a5568)]">
-            {isRejecting
+        <Textarea
+          label={
+            isRejecting
               ? "Комментарий к отказу (обязательно)"
-              : "Комментарий к изменению статуса или заметка"}
-          </label>
-          <textarea
-            rows={2}
-            disabled={isReadonly}
-            readOnly={isReadonly}
-            value={statusComment}
-            onChange={(e) => setStatusComment(e.target.value)}
-            placeholder={
-              isRejecting
-                ? "Укажите причину отказа в комментарии..."
-                : "Заметка сохранится в истории вместе с выбранным статусом..."
-            }
-            className="w-full rounded-[var(--radius-md,8px)] border border-[var(--border-input,#d9d5ca)] bg-[var(--surface-input,white)] px-3 py-2 text-[14px] text-[var(--text-primary,#1a202c)] outline-none focus:border-2 focus:border-[var(--border-focus,#2d5a4c)] disabled:cursor-not-allowed disabled:bg-[var(--surface-card-subtle,#faf9f5)] disabled:text-[var(--text-muted,#718096)]"
-          />
-        </div>
+              : "Комментарий к изменению статуса или заметка"
+          }
+          required={isRejecting}
+          rows={2}
+          disabled={isReadonly}
+          readOnly={isReadonly}
+          value={statusComment}
+          onChange={(e) => setStatusComment(e.target.value)}
+          placeholder={
+            isRejecting
+              ? "Укажите причину отказа в комментарии..."
+              : "Заметка сохранится в истории вместе с выбранным статусом..."
+          }
+        />
 
         <div className="flex justify-end">
           <Button

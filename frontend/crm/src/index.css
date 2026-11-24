@@ -1,3 +1,1 @@
-@import "tailwindcss";
-@import "../../shared/src/shared/styles/tokens.css";
-@source "../../shared/src";
+@import "../../shared/src/shared/styles/app.css";

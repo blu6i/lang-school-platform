@@ -12,6 +12,7 @@ import {
   User,
 } from "lucide-react";
 
+import { formatPhoneMask } from "../lib/phone";
 import { cn } from "../lib/utils";
 import { CalendarDatePicker } from "./calendar";
 
@@ -47,12 +48,14 @@ export function InputHeader({
 }
 
 export interface InputSupportingTextProps {
+  id?: string;
   message?: string;
   variant?: "info" | "error";
   className?: string;
 }
 
 export function InputSupportingText({
+  id,
   message,
   variant = "info",
   className,
@@ -60,7 +63,7 @@ export function InputSupportingText({
   if (!message) return null;
 
   return (
-    <div className={cn("flex items-center gap-[6px] text-[12px] leading-[16px]", className)}>
+    <div id={id} className={cn("flex items-center gap-[6px] text-[12px] leading-[16px]", className)}>
       {variant === "error" && (
         <AlertCircle
           className="size-[14px] shrink-0 text-[var(--status-canceled-fg,#c0392b)]"
@@ -122,25 +125,6 @@ const DEFAULT_PLACEHOLDERS: Record<InputFieldType, string> = {
   date: "__.__.____",
   time: "__:__",
 };
-
-function formatPhoneDigits(raw: string): string {
-  let digits = raw.replace(/\D/g, "");
-  if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
-    digits = digits.slice(1);
-  }
-  digits = digits.slice(0, 10);
-  if (!digits) return "";
-  const p1 = digits.slice(0, 3);
-  const p2 = digits.slice(3, 6);
-  const p3 = digits.slice(6, 8);
-  const p4 = digits.slice(8, 10);
-  let out = `(${p1}`;
-  if (p1.length === 3) out += ")";
-  if (p2) out += ` ${p2}`;
-  if (p3) out += `-${p3}`;
-  if (p4) out += `-${p4}`;
-  return out;
-}
 
 function formatDateDigits(raw: string): string {
   const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
@@ -261,7 +245,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const displayValue = React.useMemo(() => {
       if (value === undefined || value === null) return value;
       const str = String(value);
-      if (resolvedFieldType === "phone") return formatPhoneDigits(str);
+      if (resolvedFieldType === "phone") return formatPhoneMask(str);
       if (resolvedFieldType === "date") return formatDateDigits(str);
       if (resolvedFieldType === "time") return formatTimeDigits(str);
       return value;
@@ -290,7 +274,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const handleMaskedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       if (!onChange) return;
       if (resolvedFieldType === "phone") {
-        e.target.value = formatPhoneDigits(e.target.value);
+        e.target.value = formatPhoneMask(e.target.value);
       } else if (resolvedFieldType === "date") {
         e.target.value = formatDateDigits(e.target.value);
       } else if (resolvedFieldType === "time") {

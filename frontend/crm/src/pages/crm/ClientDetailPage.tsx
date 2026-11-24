@@ -8,6 +8,7 @@ import {
   Button,
   cn,
   confirmClientPdn,
+  formatUserFullName,
   getClientById,
   InDevelopmentStub,
   Input,
@@ -115,10 +116,7 @@ export function ClientDetailPage() {
     );
   }
 
-  const fullName =
-    [client.user.last_name, client.user.first_name, client.user.middle_name]
-      .filter(Boolean)
-      .join(" ") || client.user.email;
+  const fullName = formatUserFullName(client.user);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
