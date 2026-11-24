@@ -9,7 +9,6 @@ import {
   Eye,
   Lock,
   Plus,
-  Unlock,
   UserCheck,
   UserPlus,
   Users,
@@ -28,7 +27,6 @@ import {
   getApplicationById,
   Input,
   normalizePhone,
-  releaseApplicationLock,
   StatusBadge,
   type StatusBadgeStatus,
   type StudyGroupItem,
@@ -412,17 +410,6 @@ export function ApplicationDetailPage() {
     },
   });
 
-  const releaseLockMutation = useMutation({
-    mutationFn: () => releaseApplicationLock(appId),
-    onSuccess: () => {
-      toast.success("Заявка освобождена.");
-      invalidateApp();
-    },
-    onError: (err: unknown) => {
-      toast.error(extractApiError(err, "Не удалось освободить заявку."));
-    },
-  });
-
   const saveStatusOrNoteMutation = useMutation({
     mutationFn: async (releaseLock: boolean) => {
       if (!app) return;
@@ -541,15 +528,6 @@ export function ApplicationDetailPage() {
 
         {!isReadonly && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              loading={releaseLockMutation.isPending}
-              onClick={() => releaseLockMutation.mutate()}
-              leadingIcon={<Unlock className="size-4" />}
-            >
-              Освободить
-            </Button>
             <Button
               variant="secondary"
               size="sm"
