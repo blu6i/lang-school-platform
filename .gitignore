@@ -206,6 +206,7 @@ conda-meta/
 SKILL.md
 .agents/
 AGENTS.md
+RULES.md
 
 # tmp
 .tmp/

@@ -22,6 +22,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       required = false,
       disabled = false,
       readOnly = false,
+      placeholder,
       id,
       className,
       containerClassName,
@@ -61,13 +62,14 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={textareaId}
           disabled={disabled}
           readOnly={readOnly}
+          placeholder={disabled || readOnly ? "—" : placeholder}
           required={required}
           aria-invalid={Boolean(error)}
           aria-describedby={supportingId}
           className={cn(
             "w-full rounded-[var(--radius-md,8px)] border px-[var(--space-sm,12px)] py-2.5 text-[14px] leading-[20px] text-[var(--text-primary,#1a202c)] placeholder:text-[var(--text-muted,#718096)] outline-none transition-all",
             disabled
-              ? "cursor-not-allowed border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] text-[var(--text-muted,#718096)]"
+              ? "cursor-not-allowed border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)]"
               : readOnly
                 ? "border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)]"
                 : error

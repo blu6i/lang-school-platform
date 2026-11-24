@@ -241,6 +241,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const isError = Boolean(error);
     const isLocked = locked;
     const isReadOnly = readOnly || isLocked;
+    const isNonEditable = disabled || isReadOnly;
 
     const displayValue = React.useMemo(() => {
       if (value === undefined || value === null) return value;
@@ -307,8 +308,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       controlClassName,
     );
 
-    const resolvedPlaceholder =
-      placeholder ?? DEFAULT_PLACEHOLDERS[resolvedFieldType];
+    const resolvedPlaceholder = isNonEditable
+      ? "—"
+      : placeholder ?? DEFAULT_PLACEHOLDERS[resolvedFieldType];
 
     const htmlInputType =
       resolvedFieldType === "password"
