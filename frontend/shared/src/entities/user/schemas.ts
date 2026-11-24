@@ -25,6 +25,7 @@ export const UserSchema = z.object({
 
 export const ClientProfileSchema = z.object({
   id: z.number(),
+  case_number: z.string().optional(),
   user: UserSchema,
   birth_date: z.string().nullable().optional(),
   notes: z.string().optional(),
@@ -61,6 +62,7 @@ export const ClientContractSchema = z.object({
   valid_to: z.string().nullable(),
   client: z.number(),
   subject_client: z.number(),
+  client_case_number: z.string().nullable().optional(),
   latest_audit: ContractConsentAuditSchema.nullable(),
 });
 

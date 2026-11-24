@@ -34,4 +34,8 @@ class Migration(migrations.Migration):
             name='case_number',
             field=models.CharField(blank=True, max_length=32, unique=True),
         ),
+        migrations.RunSQL(
+            "UPDATE client_contracts SET contract_type = 'pdn' WHERE contract_type = 'offer';",
+            reverse_sql=migrations.RunSQL.noop,
+        ),
     ]

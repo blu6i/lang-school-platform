@@ -27,6 +27,7 @@ export interface User {
 
 export interface ClientProfile {
   id: number;
+  case_number?: string;
   user: User;
   birth_date?: string | null;
   notes?: string;
@@ -79,6 +80,7 @@ export interface ClientContract {
   valid_to: string | null;
   client: number;
   subject_client: number;
+  client_case_number?: string | null;
   latest_audit: ContractConsentAudit | null;
 }
 
@@ -108,6 +110,7 @@ export interface ClientRevokeConsentPayload {
 
 export interface ClientListItem {
   id: number;
+  case_number?: string;
   lifecycle_status: ClientLifecycleStatus;
   notes: string;
   created_at: string;

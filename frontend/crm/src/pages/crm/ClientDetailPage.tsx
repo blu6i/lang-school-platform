@@ -22,21 +22,21 @@ import {
 } from "@lang-school/shared";
 
 const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
-  pdn: "Согласие на обработку ПДн",
-  education: "Договор об образовании",
+  pdn: "Согласие на ПДн",
+  education: "Об образовании",
   marketing: "Согласие на рекламу",
 };
 
 const SIGN_METHOD_LABELS: Record<string, string> = {
-  sms_code: "смс (ПЭП)",
-  paper: "бумага",
-  checkbox: "чекбокс",
+  sms_code: "ПЭП (63-ФЗ)",
+  paper: "Бумажный носитель",
+  checkbox: "Чекбокс",
 };
 
-function formatUtc3Timestamp(iso: string): string {
+function formatDateTimeShort(iso: string): string {
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return iso;
-  const formatted = new Intl.DateTimeFormat("ru-RU", {
+  return new Intl.DateTimeFormat("ru-RU", {
     timeZone: "Europe/Moscow",
     day: "2-digit",
     month: "2-digit",
@@ -48,7 +48,6 @@ function formatUtc3Timestamp(iso: string): string {
   })
     .format(dt)
     .replace(",", "");
-  return `${formatted} (UTC+3)`;
 }
 
 function formatDateOnly(iso: string): string {
@@ -471,8 +470,20 @@ export function ClientDetailPage() {
               />
             </PropertyItem>
 
-            {(contractsQuery.data ?? []).length > 0 && (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {contractsQuery.isLoading ? (
+              <p className="text-[13px] text-[var(--text-muted,#718096)]">
+                Загрузка договоров и согласий...
+              </p>
+            ) : contractsQuery.isError ? (
+              <p className="text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
+                Не удалось загрузить список договоров и согласий.
+              </p>
+            ) : (contractsQuery.data ?? []).length === 0 ? (
+              <p className="text-[13px] text-[var(--text-muted,#718096)]">
+                Оформленных договоров и согласий пока нет.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-[14px] md:grid-cols-3">
                 {(contractsQuery.data ?? []).map((contract: ClientContract) => {
                   const audit = contract.latest_audit;
                   const versionDate =
@@ -482,45 +493,108 @@ export function ClientDetailPage() {
                   const signMethodLabel = audit
                     ? SIGN_METHOD_LABELS[audit.sign_method] ?? audit.sign_method
                     : "—";
+                  const isPaper = audit?.sign_method === "paper";
+                  const caseNumber =
+                    contract.client_case_number ?? client.case_number ?? "—";
 
                   return (
                     <div
                       key={contract.id}
-                      className="space-y-2 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] p-4"
+                      className="flex flex-col gap-[12px] rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-[16px] py-[14px]"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-col gap-[2px]">
                           <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
-                            Цифровой аудит ПЭП (63-ФЗ)
+                            {CONTRACT_TYPE_LABELS[contract.contract_type]}
                           </p>
-                          <p className="text-[12px] text-[var(--text-secondary,#4a5568)]">
-                            {CONTRACT_TYPE_LABELS[contract.contract_type]} ·{" "}
+                          <p className="text-[12px] font-medium text-[var(--text-muted,#718096)]">
                             {contract.contract_number}
                           </p>
                         </div>
                         <StatusBadge
                           status={
-                            contract.status === "active" ? "active" : "archived"
+                            contract.status === "active"
+                              ? "no_background"
+                              : "archived"
                           }
                           label={
                             contract.status === "active"
                               ? "Действует"
                               : "Расторгнут"
                           }
+                          className={
+                            contract.status === "active"
+                              ? "text-[var(--brand-primary,#2d5a4c)]"
+                              : undefined
+                          }
                         />
                       </div>
 
+                      <div className="h-px w-full bg-[var(--border-subtle,#ebe8df)]" />
+
                       {audit && (
-                        <div className="space-y-1 text-[12px] text-[var(--text-secondary,#4a5568)]">
-                          <p>
-                            Метка времени:{" "}
-                            {formatUtc3Timestamp(audit.performed_at)}
-                          </p>
-                          <p>
-                            Версия оферты: {audit.document_version} от{" "}
-                            {formatDateOnly(versionDate)}
-                          </p>
-                          <p>Тип валидации: {signMethodLabel}</p>
+                        <div className="flex flex-col gap-[6px] text-[12px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[var(--text-secondary,#4a5568)]">
+                              Способ
+                            </span>
+                            <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                              {signMethodLabel}
+                            </span>
+                          </div>
+
+                          {isPaper ? (
+                            <>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[var(--text-secondary,#4a5568)]">
+                                  Дата подписания
+                                </span>
+                                <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                  {formatDateOnly(audit.performed_at)}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[var(--text-secondary,#4a5568)]">
+                                  Номер дела
+                                </span>
+                                <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                  {caseNumber}
+                                </span>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[var(--text-secondary,#4a5568)]">
+                                  Дата и время
+                                </span>
+                                <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                  {formatDateTimeShort(audit.performed_at)}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[var(--text-secondary,#4a5568)]">
+                                  Версия оферты
+                                </span>
+                                <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                  {audit.document_version} от{" "}
+                                  {formatDateOnly(versionDate)}
+                                </span>
+                              </div>
+                              {audit.sign_identifier && (
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[var(--text-secondary,#4a5568)]">
+                                    {audit.sign_method === "sms_code"
+                                      ? "SMS-валидация"
+                                      : "Идентификатор"}
+                                  </span>
+                                  <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                    {audit.sign_identifier}
+                                  </span>
+                                </div>
+                              )}
+                            </>
+                          )}
                         </div>
                       )}
                     </div>
