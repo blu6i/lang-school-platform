@@ -23,7 +23,8 @@ export type StatusBadgeStatus =
   | "draft"
   | "new"
   | "enrolled"
-  | "rejected";
+  | "rejected"
+  | "no_background";
 
 interface StatusConfig {
   defaultLabel: string;
@@ -105,6 +106,13 @@ const STATUS_CONFIG: Record<StatusBadgeStatus, StatusConfig> = {
     textClass: "text-[var(--status-canceled-fg,#c0392b)]",
     hoverBorderClass: "hover:border-[var(--status-canceled-fg,#c0392b)]",
     icon: X,
+  },
+  no_background: {
+    defaultLabel: "Без фона",
+    bgClass: "bg-transparent",
+    textClass: "text-[var(--text-secondary,#4a5568)]",
+    hoverBorderClass: "hover:border-[var(--border-subtle,#ebe8df)]",
+    icon: Check,
   },
 };
 
