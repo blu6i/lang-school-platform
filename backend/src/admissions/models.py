@@ -9,7 +9,15 @@ from src.users.models import (
     ConsentActionType,
     ConsentSignMethod,
     EmployeeProfile,
+    LegalDocumentVersion,
 )
+
+
+class ConsentType(models.TextChoices):
+    """Тип согласия в гостевой заявке."""
+
+    PDN = "pdn", "PDN"
+    MARKETING = "marketing", "Marketing"
 
 
 class SubmissionChannel(models.TextChoices):
@@ -83,6 +91,18 @@ class ApplicationConsentAudit(models.Model):
         GuestApplicant,
         on_delete=models.CASCADE,
         related_name="consent_audits",
+    )
+    consent_type = models.CharField(
+        max_length=16,
+        choices=ConsentType.choices,
+        default=ConsentType.PDN,
+    )
+    document = models.ForeignKey(
+        LegalDocumentVersion,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="application_audits",
     )
     action_type = models.CharField(
         max_length=16,

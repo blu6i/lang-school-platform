@@ -27,10 +27,21 @@ class ClientLifecycleStatus(models.TextChoices):
 
 
 class ContractType(models.TextChoices):
-    """Типы договоров с клиентом."""
+    """Типы договоров и согласий с клиентом."""
 
     EDUCATION = "education", "Education"
-    OFFER = "offer", "Offer"
+    PDN = "pdn", "PDN"
+    MARKETING = "marketing", "Marketing"
+
+
+class LegalDocumentType(models.TextChoices):
+    """Типы версионируемых юридических документов."""
+
+    EDUCATION = "education", "Education"
+    PDN = "pdn", "PDN"
+    MARKETING = "marketing", "Marketing"
+    GUEST_PDN = "guest_pdn", "Guest PDN"
+    GUEST_MARKETING = "guest_marketing", "Guest Marketing"
 
 
 class ContractStatus(models.TextChoices):
@@ -266,8 +277,38 @@ class ClientRelationship(models.Model):
         return f"{self.parent_client} -> {self.child_client} ({self.relation_type.name})"
 
 
+class LegalDocumentVersion(models.Model):
+    """Версия текста юридического документа или согласия (`legal_document_versions`)."""
+
+    doc_type = models.CharField(
+        max_length=32,
+        choices=LegalDocumentType.choices,
+    )
+    version = models.CharField(max_length=20)
+    title = models.CharField(max_length=255)
+    content = models.TextField()
+    content_hash = models.CharField(max_length=64, blank=True)
+    effective_from = models.DateTimeField()
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "legal_document_versions"
+        ordering = ("-effective_from", "-id")
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["doc_type", "version"],
+                name="uq_legal_document_version",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Возвращает тип и версию юридического документа."""
+        return f"{self.doc_type} {self.version}"
+
+
 class ClientContract(models.Model):
-    """Договор клиента на обучение или оферту (`client_contracts`)."""
+    """Договор или согласие клиента (`client_contracts`)."""
 
     client = models.ForeignKey(
         ClientProfile,
@@ -279,7 +320,7 @@ class ClientContract(models.Model):
         on_delete=models.PROTECT,
         related_name="subject_contracts",
     )
-    contract_number = models.IntegerField(unique=True)
+    contract_number = models.CharField(max_length=64, unique=True)
     contract_type = models.CharField(
         max_length=32,
         choices=ContractType.choices,
@@ -298,7 +339,7 @@ class ClientContract(models.Model):
 
     def __str__(self) -> str:
         """Возвращает номер и статус договора."""
-        return f"Contract #{self.contract_number} ({self.status})"
+        return f"Contract {self.contract_number} ({self.status})"
 
 
 class ContractConsentAudit(models.Model):
@@ -308,6 +349,13 @@ class ContractConsentAudit(models.Model):
         ClientContract,
         on_delete=models.CASCADE,
         related_name="consent_audits",
+    )
+    document = models.ForeignKey(
+        LegalDocumentVersion,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="contract_audits",
     )
     action_type = models.CharField(
         max_length=16,

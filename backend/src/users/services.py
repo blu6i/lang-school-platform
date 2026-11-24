@@ -398,8 +398,10 @@ def confirm_client_pdn(
             contract = ClientContract.objects.create(
                 client=client_profile,
                 subject_client=client_profile,
-                contract_number=last_number + 1,
-                contract_type=ContractType.OFFER,
+                contract_number=str(int(last_number) + 1)
+                if str(last_number).isdigit()
+                else f"ПДн-{timezone.now().year}/1",
+                contract_type=ContractType.PDN,
                 status=ContractStatus.ACTIVE,
                 valid_from=now,
             )
