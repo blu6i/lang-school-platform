@@ -67,6 +67,14 @@ const STATUS_LABELS: Record<ApplicationStatus, string> = {
   canceled: "Отменён",
 };
 
+function formatAuditDescription(description: string): string {
+  if (!description) return "Без комментария";
+  return description.replace(
+    /^Статус изменён на (new|in_review|on_hold|approved|rejected|canceled)\.$/,
+    (_match, code: ApplicationStatus) => `Статус изменён на «${STATUS_LABELS[code]}».`,
+  );
+}
+
 function toIsoDate(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -1041,9 +1049,10 @@ export function ApplicationDetailPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[13px] font-semibold text-[var(--text-primary,#1a202c)]">
-                      {audit.changed_employee
-                        ? `Сотрудник #${audit.changed_employee}`
-                        : "Система"}
+                      {audit.changed_employee_name ||
+                        (audit.changed_employee
+                          ? `Сотрудник #${audit.changed_employee}`
+                          : "Система")}
                     </span>
                     <span className="text-[12px] text-[var(--text-muted,#718096)]">
                       {new Date(audit.changed_at).toLocaleString("ru-RU")}
@@ -1072,7 +1081,7 @@ export function ApplicationDetailPage() {
                   </div>
 
                   <p className="text-[13px] leading-[19px] text-[var(--text-secondary,#4a5568)]">
-                    {audit.description || "Без комментария"}
+                    {formatAuditDescription(audit.description)}
                   </p>
                 </div>
               );

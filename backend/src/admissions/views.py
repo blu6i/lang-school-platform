@@ -104,7 +104,7 @@ class ApplicationListCreateView(APIView):
             "client_applicant__user",
             "target_group",
             "locked_by",
-        ).prefetch_related("audits")
+        ).prefetch_related("audits__changed_employee__user")
 
         if request.user.is_superuser or (
             employee is not None and employee.is_active and employee.role in ("admin", "manager")
@@ -226,7 +226,7 @@ class ApplicationDetailView(APIView):
                 "client_applicant__user",
                 "target_group",
                 "locked_by",
-            ).prefetch_related("audits"),
+            ).prefetch_related("audits__changed_employee__user"),
             pk=pk,
         )
 

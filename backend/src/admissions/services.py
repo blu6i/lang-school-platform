@@ -418,12 +418,21 @@ def transition_application_status(
         if update_fields:
             application.save(update_fields=update_fields)
 
+        status_label = {
+            ApplicationStatus.NEW: "Новый",
+            ApplicationStatus.IN_REVIEW: "В работе",
+            ApplicationStatus.ON_HOLD: "Ожидание",
+            ApplicationStatus.APPROVED: "Одобрен",
+            ApplicationStatus.REJECTED: "Отказ",
+            ApplicationStatus.CANCELED: "Отменён",
+        }.get(new_status, new_status)
+
         GroupApplicationAudit.objects.create(
             application=application,
             previous_status=previous_status,
             new_status=new_status,
             description=description.strip()
-            or ("Добавлена заметка." if is_same_status else f"Статус изменён на {new_status}."),
+            or ("Добавлена заметка." if is_same_status else f"Статус изменён на «{status_label}»."),
             changed_employee=changed_employee,
         )
 

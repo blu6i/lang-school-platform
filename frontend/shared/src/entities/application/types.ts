@@ -57,6 +57,7 @@ export interface GroupApplicationAudit {
   new_status: string;
   description: string;
   changed_employee: number | null;
+  changed_employee_name?: string | null;
   changed_at: string;
 }
 

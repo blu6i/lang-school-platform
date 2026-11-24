@@ -151,6 +151,8 @@ class GuestChildSerializer(serializers.ModelSerializer):
 class GroupApplicationAuditSerializer(serializers.ModelSerializer):
     """Сериализатор записи аудита смены статуса заявки."""
 
+    changed_employee_name = serializers.SerializerMethodField()
+
     class Meta:
         model = GroupApplicationAudit
         fields = (
@@ -159,8 +161,24 @@ class GroupApplicationAuditSerializer(serializers.ModelSerializer):
             "new_status",
             "description",
             "changed_employee",
+            "changed_employee_name",
             "changed_at",
         )
+
+    def get_changed_employee_name(self, obj: GroupApplicationAudit) -> str | None:
+        """
+        Возвращает ФИО или email сотрудника, оставившего запись аудита.
+
+        Args:
+            obj (GroupApplicationAudit): Запись аудита заявки.
+
+        Returns:
+            str | None: ФИО сотрудника или None, если изменение системное.
+        """
+        if obj.changed_employee is None:
+            return None
+        u = obj.changed_employee.user
+        return f"{u.last_name} {u.first_name} {u.middle_name}".strip() or u.email or str(u)
 
 
 class GroupApplicationSerializer(serializers.ModelSerializer):
