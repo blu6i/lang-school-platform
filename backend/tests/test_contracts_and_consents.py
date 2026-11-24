@@ -125,9 +125,12 @@ def test_marketing_consent_does_not_mark_pdn_confirmed_and_revoke_works(
     pdn_contract = next(c for c in contracts_resp.json() if c["contract_type"] == "pdn")
     assert pdn_contract["latest_audit"]["document_version"] == pdn_doc.version
     assert pdn_contract["latest_audit"]["sign_method"] == "sms_code"
+    assert pdn_contract["client_case_number"] == student.case_number
+    assert student.case_number.startswith("ЛД-")
 
     detail_after_pdn = crm.get(f"/api/users/clients/{student.pk}/").json()
     assert detail_after_pdn["pdn_confirmed"] is True
+    assert detail_after_pdn["case_number"] == student.case_number
 
     # Отзываем ПДн -> pdn_confirmed снова False, договор terminated
     revoke_resp = crm.post(

@@ -123,7 +123,7 @@ class ClientProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ClientProfile
-        fields = ("id", "lifecycle_status", "user")
+        fields = ("id", "case_number", "lifecycle_status", "user")
         read_only_fields = fields
 
 
@@ -223,6 +223,10 @@ class ClientContractSerializer(serializers.ModelSerializer):
     """Сериализатор договора или согласия клиента с последним аудитом ПЭП."""
 
     latest_audit = serializers.SerializerMethodField()
+    client_case_number = serializers.CharField(
+        source="subject_client.case_number",
+        read_only=True,
+    )
 
     class Meta:
         model = ClientContract
@@ -235,6 +239,7 @@ class ClientContractSerializer(serializers.ModelSerializer):
             "valid_to",
             "client",
             "subject_client",
+            "client_case_number",
             "latest_audit",
         )
 
@@ -272,6 +277,7 @@ class ClientListItemSerializer(serializers.ModelSerializer):
         model = ClientProfile
         fields = (
             "id",
+            "case_number",
             "lifecycle_status",
             "notes",
             "created_at",

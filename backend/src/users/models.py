@@ -3,7 +3,8 @@ from typing import ClassVar
 
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
-from django.db import models
+from django.db import models, transaction
+from django.utils import timezone
 
 from src.core.models import TimestampedModel
 from src.dictionaries.models import ContactType, RelationType
@@ -234,10 +235,46 @@ class ClientProfile(TimestampedModel):
         choices=ClientLifecycleStatus.choices,
         default=ClientLifecycleStatus.LEAD,
     )
+    case_number = models.CharField(max_length=32, unique=True, blank=True)
     notes = models.TextField(blank=True)
 
     class Meta:
         db_table = "client_profiles"
+
+    @classmethod
+    def generate_case_number(cls, year: int | None = None) -> str:
+        """
+        Генерирует независимый от `id` номер личного дела по маске `ЛД-<ГОД>/<НОМЕР>`.
+
+        Args:
+            year (int | None): Календарный год (по умолчанию текущий).
+
+        Returns:
+            str: Уникальный номер личного дела.
+        """
+        target_year = year or timezone.now().year
+        prefix = f"ЛД-{target_year}/"
+        existing = (
+            cls.objects.select_for_update()
+            .filter(case_number__startswith=prefix)
+            .values_list("case_number", flat=True)
+        )
+        max_seq = 0
+        for val in existing:
+            tail = val[len(prefix) :]
+            if tail.isdigit():
+                max_seq = max(max_seq, int(tail))
+        return f"{prefix}{max_seq + 1}"
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        """Сохраняет профиль клиента, автоматически присваивая `case_number` при создании."""
+        if not self.case_number:
+            with transaction.atomic():
+                if not self.case_number:
+                    self.case_number = self.generate_case_number()
+                super().save(*args, **kwargs)
+            return
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         """Возвращает строковое представление профиля клиента."""
