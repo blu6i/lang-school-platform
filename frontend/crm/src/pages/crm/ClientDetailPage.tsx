@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, Award, BookOpen, CheckCircle2, Edit3 } from "lucide-react";
+import { Archive, ArrowLeft, Award, BookOpen, Edit3, X } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import {
@@ -10,15 +10,22 @@ import {
   cn,
   confirmClientConsent,
   type ContractType,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   formatUserFullName,
   getClientById,
   getClientContracts,
+  IconButton,
   InDevelopmentStub,
   Input,
   PropertyItem,
   revokeClientConsent,
   StatusBadge,
   updateClient,
+  useToast,
 } from "@lang-school/shared";
 
 const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
@@ -59,6 +66,26 @@ function formatDateOnly(iso: string): string {
     month: "2-digit",
     year: "numeric",
   }).format(dt);
+}
+
+function toIsoDateTimeFromRu(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return `${trimmed}T12:00:00Z`;
+  }
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(trimmed);
+  if (!match) return null;
+  const [, d, m, y] = match;
+  const dt = new Date(Number(y), Number(m) - 1, Number(d));
+  if (
+    dt.getFullYear() !== Number(y) ||
+    dt.getMonth() !== Number(m) - 1 ||
+    dt.getDate() !== Number(d)
+  ) {
+    return null;
+  }
+  return `${y}-${m}-${d}T12:00:00Z`;
 }
 
 type ClientTab = "general" | "education" | "certificates";
@@ -123,19 +150,38 @@ export function ClientDetailPage() {
     enabled: Number.isFinite(clientId) && clientId > 0,
   });
 
+  const toast = useToast();
+  const [paperModalType, setPaperModalType] =
+    React.useState<ContractType | null>(null);
+  const [paperSignedDate, setPaperSignedDate] = React.useState("");
+  const [paperModalError, setPaperModalError] = React.useState<string | null>(
+    null,
+  );
+
   const confirmConsentMutation = useMutation({
-    mutationFn: (contractType: ContractType) =>
+    mutationFn: (payload: {
+      contractType: ContractType;
+      performedAt: string;
+    }) =>
       confirmClientConsent(clientId, {
-        contract_type: contractType,
+        contract_type: payload.contractType,
         sign_method: "paper",
+        performed_at: payload.performedAt,
       }),
     onSuccess: () => {
+      setPaperModalType(null);
+      setPaperSignedDate("");
+      setPaperModalError(null);
+      toast.success("Реквизиты бумажного документа сохранены.");
       void queryClient.invalidateQueries({
         queryKey: ["users", "client", clientId],
       });
       void queryClient.invalidateQueries({
         queryKey: ["users", "client-contracts", clientId],
       });
+    },
+    onError: () => {
+      setPaperModalError("Не удалось сохранить реквизиты документа.");
     },
   });
 
@@ -409,23 +455,13 @@ export function ClientDetailPage() {
           )}
 
           {/* Юридический статус и аудит согласий (152-ФЗ, 63-ФЗ) */}
-          <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
+          <div className="space-y-5 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
+              <h2 className="text-[17px] font-semibold text-[var(--text-primary,#1a202c)]">
                 Юридический статус и аудит согласий (152-ФЗ, 63-ФЗ)
               </h2>
               <div className="flex flex-wrap items-center gap-2">
-                {!client.pdn_confirmed ? (
-                  <Button
-                    variant="success"
-                    size="sm"
-                    loading={confirmConsentMutation.isPending}
-                    onClick={() => confirmConsentMutation.mutate("pdn")}
-                    leadingIcon={<CheckCircle2 className="size-4" />}
-                  >
-                    Подтвердить ПДн
-                  </Button>
-                ) : (
+                {client.pdn_confirmed && (
                   <Button
                     variant="secondary"
                     size="sm"
@@ -435,18 +471,10 @@ export function ClientDetailPage() {
                     Отозвать ПДн
                   </Button>
                 )}
-                {!(contractsQuery.data ?? []).some(
-                  (c) => c.contract_type === "marketing" && c.status === "active",
-                ) ? (
-                  <Button
-                    variant="tertiary"
-                    size="sm"
-                    loading={confirmConsentMutation.isPending}
-                    onClick={() => confirmConsentMutation.mutate("marketing")}
-                  >
-                    Подтвердить рекламу
-                  </Button>
-                ) : (
+                {(contractsQuery.data ?? []).some(
+                  (c) =>
+                    c.contract_type === "marketing" && c.status === "active",
+                ) && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -468,178 +496,228 @@ export function ClientDetailPage() {
                 Не удалось загрузить список договоров и согласий.
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-[14px] md:grid-cols-3">
-                {(["education", "pdn", "marketing"] as const).map(
-                  (contractType) => {
-                    const contractsOfType = (contractsQuery.data ?? []).filter(
-                      (c) => c.contract_type === contractType,
-                    );
-                    const contract: ClientContract | undefined =
-                      contractsOfType.find((c) => c.status === "active") ??
-                      contractsOfType[0];
-                    const audit = contract?.latest_audit ?? null;
-                    const isSigned = Boolean(contract && audit);
-                    const isActive = contract?.status === "active";
+              <div className="space-y-5">
+                {/* 1. Оформлено через ПЭП (63-ФЗ) */}
+                <div className="space-y-2.5">
+                  <h3 className="text-[12px] font-semibold text-[var(--text-secondary,#4a5568)]">
+                    Оформлено через ПЭП (63-ФЗ)
+                  </h3>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    {(["education", "pdn", "marketing"] as const).map(
+                      (contractType) => {
+                        const contractsOfType = (
+                          contractsQuery.data ?? []
+                        ).filter((c) => c.contract_type === contractType);
+                        const contract: ClientContract | undefined =
+                          contractsOfType.find(
+                            (c) => c.status === "active" && c.pep_audit,
+                          ) ??
+                          contractsOfType.find((c) => c.pep_audit) ??
+                          contractsOfType[0];
+                        const pepAudit = contract?.pep_audit ?? null;
+                        const isSigned = Boolean(contract && pepAudit);
+                        const versionDate =
+                          pepAudit?.document_effective_from ??
+                          pepAudit?.performed_at ??
+                          "";
 
-                    const versionDate =
-                      audit?.document_effective_from ??
-                      audit?.performed_at ??
-                      contract?.valid_from ??
-                      "";
-                    const signMethodLabel = audit
-                      ? SIGN_METHOD_LABELS[audit.sign_method] ??
-                        audit.sign_method
-                      : "—";
-                    const isPaper = audit?.sign_method === "paper";
-                    const caseNumber =
-                      contract?.client_case_number ?? client.case_number ?? "—";
+                        return (
+                          <div
+                            key={`pep-${contractType}`}
+                            className="flex flex-col gap-[12px] rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] p-[14px]"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-col gap-[2px]">
+                                <p className="text-[13px] font-semibold text-[var(--text-primary,#1a202c)]">
+                                  {CONTRACT_TYPE_LABELS[contractType]}
+                                </p>
+                                <p className="text-[11px] font-medium text-[var(--text-muted,#718096)]">
+                                  {isSigned && contract
+                                    ? contract.contract_number
+                                    : "—"}
+                                </p>
+                              </div>
+                              <StatusBadge
+                                status="no_background"
+                                showLeadingIcon={isSigned}
+                                label={isSigned ? "Действует" : "Не подписано"}
+                                className={
+                                  isSigned
+                                    ? "text-[var(--brand-primary,#2d5a4c)]"
+                                    : "text-[var(--text-muted,#718096)]"
+                                }
+                              />
+                            </div>
 
-                    return (
-                      <div
-                        key={contractType}
-                        className="flex flex-col gap-[12px] rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-[16px] py-[14px]"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex flex-col gap-[2px]">
-                            <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
-                              {CONTRACT_TYPE_LABELS[contractType]}
-                            </p>
-                            <p className="text-[12px] font-medium text-[var(--text-muted,#718096)]">
-                              {contract?.contract_number ?? "—"}
-                            </p>
+                            <div className="h-px w-full bg-[var(--border-subtle,#ebe8df)]" />
+
+                            <div className="flex flex-col gap-[6px] text-[12px]">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[var(--text-secondary,#4a5568)]">
+                                  Дата и время
+                                </span>
+                                <span
+                                  className={
+                                    isSigned && pepAudit
+                                      ? "font-medium text-[var(--text-primary,#1a202c)]"
+                                      : "font-medium text-[var(--text-muted,#718096)]"
+                                  }
+                                >
+                                  {isSigned && pepAudit
+                                    ? formatDateTimeShort(pepAudit.performed_at)
+                                    : "—"}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[var(--text-secondary,#4a5568)]">
+                                  Версия оферты
+                                </span>
+                                <span
+                                  className={
+                                    isSigned && pepAudit
+                                      ? "font-medium text-[var(--text-primary,#1a202c)]"
+                                      : "font-medium text-[var(--text-muted,#718096)]"
+                                  }
+                                >
+                                  {isSigned && pepAudit
+                                    ? `${pepAudit.document_version} от ${formatDateOnly(versionDate)}`
+                                    : "—"}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[var(--text-secondary,#4a5568)]">
+                                  SMS-валидация
+                                </span>
+                                <span
+                                  className={
+                                    isSigned && pepAudit?.sign_identifier
+                                      ? "font-medium text-[var(--text-primary,#1a202c)]"
+                                      : "font-medium text-[var(--text-muted,#718096)]"
+                                  }
+                                >
+                                  {isSigned && pepAudit?.sign_identifier
+                                    ? pepAudit.sign_identifier
+                                    : "—"}
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                          <StatusBadge
-                            status={
-                              !isSigned
-                                ? "no_background"
-                                : isActive
-                                  ? "no_background"
-                                  : "archived"
-                            }
-                            showLeadingIcon={isSigned}
-                            label={
-                              !isSigned
-                                ? "Не подписано"
-                                : isActive
-                                  ? "Действует"
-                                  : "Расторгнут"
-                            }
-                            className={
-                              !isSigned
-                                ? "text-[var(--text-muted,#718096)]"
-                                : isActive
-                                  ? "text-[var(--brand-primary,#2d5a4c)]"
-                                  : undefined
-                            }
-                          />
-                        </div>
+                        );
+                      },
+                    )}
+                  </div>
+                </div>
 
-                        <div className="h-px w-full bg-[var(--border-subtle,#ebe8df)]" />
+                {/* 2. Оформлено на бумажном носителе (очный контур) */}
+                <div className="space-y-2.5">
+                  <h3 className="text-[12px] font-semibold text-[var(--text-secondary,#4a5568)]">
+                    Оформлено на бумажном носителе (очный контур)
+                  </h3>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    {(["education", "pdn", "marketing"] as const).map(
+                      (contractType) => {
+                        const contractsOfType = (
+                          contractsQuery.data ?? []
+                        ).filter((c) => c.contract_type === contractType);
+                        const contract: ClientContract | undefined =
+                          contractsOfType.find(
+                            (c) => c.status === "active" && c.paper_audit,
+                          ) ??
+                          contractsOfType.find((c) => c.paper_audit) ??
+                          contractsOfType[0];
+                        const paperAudit = contract?.paper_audit ?? null;
+                        const isSigned = Boolean(contract && paperAudit);
+                        const caseNumber =
+                          contract?.client_case_number ??
+                          client.case_number ??
+                          "—";
 
-                        {!isSigned || !audit ? (
-                          <div className="flex flex-col gap-[6px] text-[12px]">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[var(--text-secondary,#4a5568)]">
-                                Способ
-                              </span>
-                              <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                —
-                              </span>
+                        return (
+                          <div
+                            key={`paper-${contractType}`}
+                            className="flex flex-col gap-[12px] rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] p-[14px]"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-col gap-[2px]">
+                                <p className="text-[13px] font-semibold text-[var(--text-primary,#1a202c)]">
+                                  {CONTRACT_TYPE_LABELS[contractType]}
+                                </p>
+                                <p className="text-[11px] font-medium text-[var(--text-muted,#718096)]">
+                                  {isSigned && contract
+                                    ? contract.contract_number
+                                    : "—"}
+                                </p>
+                              </div>
+                              <StatusBadge
+                                status="no_background"
+                                showLeadingIcon={isSigned}
+                                label={isSigned ? "Действует" : "Не подписано"}
+                                className={
+                                  isSigned
+                                    ? "text-[var(--brand-primary,#2d5a4c)]"
+                                    : "text-[var(--text-muted,#718096)]"
+                                }
+                              />
                             </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[var(--text-secondary,#4a5568)]">
-                                Дата и время
-                              </span>
-                              <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                —
-                              </span>
+
+                            <div className="h-px w-full bg-[var(--border-subtle,#ebe8df)]" />
+
+                            <div className="flex flex-col gap-[6px] text-[12px]">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[var(--text-secondary,#4a5568)]">
+                                  Дата подписания
+                                </span>
+                                <span
+                                  className={
+                                    isSigned && paperAudit
+                                      ? "font-medium text-[var(--text-primary,#1a202c)]"
+                                      : "font-medium text-[var(--text-muted,#718096)]"
+                                  }
+                                >
+                                  {isSigned && paperAudit
+                                    ? formatDateOnly(paperAudit.performed_at)
+                                    : "—"}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[var(--text-secondary,#4a5568)]">
+                                  Номер дела
+                                </span>
+                                <span
+                                  className={
+                                    isSigned
+                                      ? "font-medium text-[var(--text-primary,#1a202c)]"
+                                      : "font-medium text-[var(--text-muted,#718096)]"
+                                  }
+                                >
+                                  {isSigned ? caseNumber : "—"}
+                                </span>
+                              </div>
                             </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[var(--text-secondary,#4a5568)]">
-                                Версия оферты
-                              </span>
-                              <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                —
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[var(--text-secondary,#4a5568)]">
-                                SMS-валидация
-                              </span>
-                              <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                —
-                              </span>
+
+                            <div className="flex justify-end pt-1">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                  setPaperModalError(null);
+                                  setPaperSignedDate(
+                                    paperAudit
+                                      ? formatDateOnly(paperAudit.performed_at)
+                                      : "",
+                                  );
+                                  setPaperModalType(contractType);
+                                }}
+                              >
+                                Заполнить реквизиты
+                              </Button>
                             </div>
                           </div>
-                        ) : (
-                          <div className="flex flex-col gap-[6px] text-[12px]">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[var(--text-secondary,#4a5568)]">
-                                Способ
-                              </span>
-                              <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                {signMethodLabel}
-                              </span>
-                            </div>
-
-                            {isPaper ? (
-                              <>
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[var(--text-secondary,#4a5568)]">
-                                    Дата подписания
-                                  </span>
-                                  <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                    {formatDateOnly(audit.performed_at)}
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[var(--text-secondary,#4a5568)]">
-                                    Номер дела
-                                  </span>
-                                  <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                    {caseNumber}
-                                  </span>
-                                </div>
-                              </>
-                            ) : (
-                              <>
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[var(--text-secondary,#4a5568)]">
-                                    Дата и время
-                                  </span>
-                                  <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                    {formatDateTimeShort(audit.performed_at)}
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[var(--text-secondary,#4a5568)]">
-                                    Версия оферты
-                                  </span>
-                                  <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                    {audit.document_version} от{" "}
-                                    {formatDateOnly(versionDate)}
-                                  </span>
-                                </div>
-                                {audit.sign_identifier && (
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[var(--text-secondary,#4a5568)]">
-                                      {audit.sign_method === "sms_code"
-                                        ? "SMS-валидация"
-                                        : "Идентификатор"}
-                                    </span>
-                                    <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                      {audit.sign_identifier}
-                                    </span>
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  },
-                )}
+                        );
+                      },
+                    )}
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -665,6 +743,94 @@ export function ClientDetailPage() {
           icon={<Award className="size-7" />}
         />
       )}
+
+      {/* Modal / Заполнение реквизитов бумажного документа (284:2647) */}
+      <Dialog
+        open={Boolean(paperModalType)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPaperModalType(null);
+            setPaperModalError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-[500px] rounded-[14px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6 shadow-[0px_12px_32px_0px_rgba(26,31,43,0.12)]">
+          <DialogHeader className="flex flex-row items-center justify-between space-y-0">
+            <DialogTitle className="text-[18px] font-semibold text-[var(--text-primary,#1a202c)]">
+              Реквизиты бумажного документа
+            </DialogTitle>
+            <IconButton
+              variant="ghost"
+              size="sm"
+              aria-label="Закрыть"
+              onClick={() => setPaperModalType(null)}
+              icon={<X className="size-4" />}
+            />
+          </DialogHeader>
+
+          {paperModalType && (
+            <div className="space-y-4">
+              <div className="rounded-[8px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-3 py-2 text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
+                {CONTRACT_TYPE_LABELS[paperModalType]} ·{" "}
+                {(contractsQuery.data ?? []).find(
+                  (c) => c.contract_type === paperModalType && c.status === "active",
+                )?.contract_number ?? "Новый документ"}
+              </div>
+
+              <Input
+                label="Дата подписания"
+                required
+                fieldType="date"
+                value={paperSignedDate}
+                onChange={(e) => {
+                  setPaperSignedDate(e.target.value);
+                  setPaperModalError(null);
+                }}
+                supportingText="Пример ввода: 31.12.1999"
+                error={paperModalError ?? undefined}
+              />
+
+              <Input
+                label="Номер дела"
+                value={client.case_number ?? "—"}
+                locked
+                readOnly
+              />
+            </div>
+          )}
+
+          <DialogFooter className="gap-2.5 pt-2">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => setPaperModalType(null)}
+            >
+              Отмена
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              loading={confirmConsentMutation.isPending}
+              onClick={() => {
+                if (!paperModalType) return;
+                const isoDateTime = toIsoDateTimeFromRu(paperSignedDate);
+                if (!isoDateTime) {
+                  setPaperModalError(
+                    "Укажите корректную дату подписания в формате ДД.ММ.ГГГГ.",
+                  );
+                  return;
+                }
+                confirmConsentMutation.mutate({
+                  contractType: paperModalType,
+                  performedAt: isoDateTime,
+                });
+              }}
+            >
+              Сохранить реквизиты
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

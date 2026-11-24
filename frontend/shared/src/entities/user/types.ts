@@ -82,6 +82,8 @@ export interface ClientContract {
   subject_client: number;
   client_case_number?: string | null;
   latest_audit: ContractConsentAudit | null;
+  pep_audit: ContractConsentAudit | null;
+  paper_audit: ContractConsentAudit | null;
 }
 
 export interface LegalDocumentVersion {
@@ -100,6 +102,7 @@ export interface ClientConsentActionPayload {
   sign_method?: "checkbox" | "sms_code" | "paper";
   document_version?: string;
   sign_identifier?: string;
+  performed_at?: string | null;
 }
 
 export interface ClientRevokeConsentPayload {

@@ -64,6 +64,8 @@ export const ClientContractSchema = z.object({
   subject_client: z.number(),
   client_case_number: z.string().nullable().optional(),
   latest_audit: ContractConsentAuditSchema.nullable(),
+  pep_audit: ContractConsentAuditSchema.nullable(),
+  paper_audit: ContractConsentAuditSchema.nullable(),
 });
 
 export const LegalDocumentVersionSchema = z.object({

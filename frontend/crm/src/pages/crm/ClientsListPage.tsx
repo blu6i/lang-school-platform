@@ -2,7 +2,6 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
-  CheckCircle2,
   Edit3,
   Eye,
   MoreHorizontal,
@@ -18,7 +17,6 @@ import {
   type ClientGroupMembership,
   type ClientLifecycleStatus,
   type ClientListItem,
-  confirmClientPdn,
   DataTable,
   type DataTableColumn,
   Dialog,
@@ -88,14 +86,6 @@ export function ClientsListPage() {
     queryKey: ["users", "client-groups", groupsClient?.id],
     queryFn: () => getClientGroups(groupsClient!.id),
     enabled: Boolean(groupsClient),
-  });
-
-  const confirmPdnMutation = useMutation({
-    mutationFn: (id: number) => confirmClientPdn(id, { sign_method: "paper" }),
-    onSuccess: () => {
-      setActionsMenu(null);
-      void queryClient.invalidateQueries({ queryKey: ["users", "clients"] });
-    },
   });
 
   const archiveMutation = useMutation({
@@ -476,13 +466,6 @@ export function ClientsListPage() {
                   setActionsMenu(null);
                   navigate(`/clients/${id}?edit=1`);
                 },
-              },
-              {
-                id: "pdn",
-                label: "Подтвердить ПДн",
-                icon: <CheckCircle2 className="size-4" />,
-                disabled: actionsMenu.client.pdn_confirmed,
-                onClick: () => confirmPdnMutation.mutate(actionsMenu.client.id),
               },
               {
                 id: "archive",
