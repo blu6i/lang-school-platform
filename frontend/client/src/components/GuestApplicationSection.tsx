@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 
 import {
@@ -8,6 +8,7 @@ import {
   createPublicApplication,
   Dialog,
   DialogContent,
+  getLegalDocuments,
   type GroupApplication,
   IconButton,
   Input,
@@ -20,10 +21,25 @@ export function GuestApplicationSection() {
   const [phone, setPhone] = React.useState("");
   const [comment, setComment] = React.useState("");
   const [consentAccepted, setConsentAccepted] = React.useState(false);
+  const [marketingConsentAccepted, setMarketingConsentAccepted] =
+    React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [submittedApp, setSubmittedApp] = React.useState<GroupApplication | null>(
     null,
   );
+
+  const legalDocsQuery = useQuery({
+    queryKey: ["users", "legal-documents"],
+    queryFn: () => getLegalDocuments(),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const activeGuestPdnVersion =
+    legalDocsQuery.data?.find((doc) => doc.doc_type === "guest_pdn")?.version ??
+    "1.0";
+  const activeGuestMarketingVersion =
+    legalDocsQuery.data?.find((doc) => doc.doc_type === "guest_marketing")
+      ?.version ?? "1.0";
 
   const mutation = useMutation({
     mutationFn: createPublicApplication,
@@ -34,6 +50,7 @@ export function GuestApplicationSection() {
       setPhone("");
       setComment("");
       setConsentAccepted(false);
+      setMarketingConsentAccepted(false);
     },
     onError: () => {
       setFormError(
@@ -70,7 +87,9 @@ export function GuestApplicationSection() {
       client_description: comment.trim(),
       consent_accepted: consentAccepted,
       sign_method: "checkbox",
-      document_version: "1.0",
+      document_version: activeGuestPdnVersion,
+      marketing_consent_accepted: marketingConsentAccepted,
+      marketing_document_version: activeGuestMarketingVersion,
     });
   };
 
@@ -167,11 +186,17 @@ export function GuestApplicationSection() {
             className="h-[120px] resize-none text-[13px] leading-[1.5]"
           />
 
-          <div className="pt-1">
+          <div className="space-y-2.5 pt-1">
             <Checkbox
               checked={consentAccepted}
               onCheckedChange={setConsentAccepted}
               label="Я даю согласие на обработку персональных данных в соответствии с политикой конфиденциальности *"
+              labelClassName="text-[13px] leading-[1.45] text-[var(--text-secondary,#4a5568)]"
+            />
+            <Checkbox
+              checked={marketingConsentAccepted}
+              onCheckedChange={setMarketingConsentAccepted}
+              label="Я согласен на получение рекламных и информационных рассылок"
               labelClassName="text-[13px] leading-[1.45] text-[var(--text-secondary,#4a5568)]"
             />
           </div>

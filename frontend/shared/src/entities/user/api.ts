@@ -1,22 +1,30 @@
+import { z } from "zod";
+
 import { apiClient } from "../../shared/api/axios";
 import { parseApiResponse } from "../../shared/api/validate";
 import {
+  ClientContractSchema,
   ClientProfileSchema,
   ContractConsentAuditSchema,
+  LegalDocumentVersionSchema,
   UserSchema,
 } from "./schemas";
 import type {
   AddChildToParentPayload,
+  ClientConsentActionPayload,
+  ClientContract,
   ClientDetail,
   ClientGroupMembership,
   ClientListItem,
   ClientListParams,
   ClientProfile,
+  ClientRevokeConsentPayload,
   ClientUpdatePayload,
   ConfirmPdnPayload,
   ContractConsentAudit,
   CreateClientPayload,
   CreateClientResponse,
+  LegalDocumentVersion,
   PaginatedResponse,
   User,
 } from "./types";
@@ -110,5 +118,61 @@ export async function createClientChild(
     ClientProfileSchema,
     data,
     `POST /users/clients/${parentId}/children/`,
+  );
+}
+
+export async function getLegalDocuments(
+  docType?: string,
+): Promise<LegalDocumentVersion[]> {
+  const { data } = await apiClient.get<unknown>("/users/legal-documents/", {
+    params: docType ? { doc_type: docType } : undefined,
+  });
+  return parseApiResponse(
+    z.array(LegalDocumentVersionSchema),
+    data,
+    "GET /users/legal-documents/",
+  );
+}
+
+export async function getClientContracts(
+  id: number,
+): Promise<ClientContract[]> {
+  const { data } = await apiClient.get<unknown>(
+    `/users/clients/${id}/contracts/`,
+  );
+  return parseApiResponse(
+    z.array(ClientContractSchema),
+    data,
+    `GET /users/clients/${id}/contracts/`,
+  );
+}
+
+export async function confirmClientConsent(
+  id: number,
+  payload: ClientConsentActionPayload,
+): Promise<ContractConsentAudit> {
+  const { data } = await apiClient.post<unknown>(
+    `/users/clients/${id}/confirm-consent/`,
+    payload,
+  );
+  return parseApiResponse(
+    ContractConsentAuditSchema,
+    data,
+    `POST /users/clients/${id}/confirm-consent/`,
+  );
+}
+
+export async function revokeClientConsent(
+  id: number,
+  payload: ClientRevokeConsentPayload,
+): Promise<ContractConsentAudit[]> {
+  const { data } = await apiClient.post<unknown>(
+    `/users/clients/${id}/revoke-consent/`,
+    payload,
+  );
+  return parseApiResponse(
+    z.array(ContractConsentAuditSchema),
+    data,
+    `POST /users/clients/${id}/revoke-consent/`,
   );
 }

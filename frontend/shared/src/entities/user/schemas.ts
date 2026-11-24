@@ -33,10 +33,44 @@ export const ClientProfileSchema = z.object({
 
 export const ContractConsentAuditSchema = z.object({
   id: z.number(),
+  contract_number: z.string().optional(),
+  contract_type: z.string().optional(),
   action_type: z.string(),
   performed_at: z.string(),
   revoked_at: z.string().nullable(),
   sign_method: z.string(),
   sign_identifier: z.string(),
   document_version: z.string(),
+  document_effective_from: z.string().nullable().optional(),
+});
+
+export const ContractTypeSchema = z.enum(["education", "pdn", "marketing"]);
+export const ContractStatusSchema = z.enum([
+  "draft",
+  "active",
+  "terminated",
+  "expired",
+]);
+
+export const ClientContractSchema = z.object({
+  id: z.number(),
+  contract_number: z.string(),
+  contract_type: ContractTypeSchema,
+  status: ContractStatusSchema,
+  valid_from: z.string(),
+  valid_to: z.string().nullable(),
+  client: z.number(),
+  subject_client: z.number(),
+  latest_audit: ContractConsentAuditSchema.nullable(),
+});
+
+export const LegalDocumentVersionSchema = z.object({
+  id: z.number(),
+  doc_type: z.string(),
+  version: z.string(),
+  title: z.string(),
+  content: z.string(),
+  content_hash: z.string(),
+  effective_from: z.string(),
+  is_active: z.boolean(),
 });

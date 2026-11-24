@@ -160,6 +160,8 @@ export interface PublicApplicationCreatePayload {
   consent_accepted: boolean;
   sign_method?: "checkbox" | "sms_code" | "paper" | "esia";
   document_version?: string;
+  marketing_consent_accepted?: boolean;
+  marketing_document_version?: string;
   child?: {
     first_name: string;
     last_name: string;

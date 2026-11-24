@@ -6,16 +6,61 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   archiveClient,
   Button,
+  type ClientContract,
   cn,
-  confirmClientPdn,
+  confirmClientConsent,
+  type ContractType,
   formatUserFullName,
   getClientById,
+  getClientContracts,
   InDevelopmentStub,
   Input,
   PropertyItem,
+  revokeClientConsent,
   StatusBadge,
   updateClient,
 } from "@lang-school/shared";
+
+const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
+  pdn: "Согласие на обработку ПДн",
+  education: "Договор об образовании",
+  marketing: "Согласие на рекламу",
+};
+
+const SIGN_METHOD_LABELS: Record<string, string> = {
+  sms_code: "смс (ПЭП)",
+  paper: "бумага",
+  checkbox: "чекбокс",
+};
+
+function formatUtc3Timestamp(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso;
+  const formatted = new Intl.DateTimeFormat("ru-RU", {
+    timeZone: "Europe/Moscow",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  })
+    .format(dt)
+    .replace(",", "");
+  return `${formatted} (UTC+3)`;
+}
+
+function formatDateOnly(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso;
+  return new Intl.DateTimeFormat("ru-RU", {
+    timeZone: "Europe/Moscow",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(dt);
+}
 
 type ClientTab = "general" | "education" | "certificates";
 
@@ -73,11 +118,40 @@ export function ClientDetailPage() {
     },
   });
 
-  const confirmPdnMutation = useMutation({
-    mutationFn: () => confirmClientPdn(clientId, { sign_method: "paper" }),
+  const contractsQuery = useQuery({
+    queryKey: ["users", "client-contracts", clientId],
+    queryFn: () => getClientContracts(clientId),
+    enabled: Number.isFinite(clientId) && clientId > 0,
+  });
+
+  const confirmConsentMutation = useMutation({
+    mutationFn: (contractType: ContractType) =>
+      confirmClientConsent(clientId, {
+        contract_type: contractType,
+        sign_method: "paper",
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ["users", "client", clientId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["users", "client-contracts", clientId],
+      });
+    },
+  });
+
+  const revokeConsentMutation = useMutation({
+    mutationFn: (contractType: ContractType) =>
+      revokeClientConsent(clientId, {
+        contract_type: contractType,
+        sign_method: "paper",
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["users", "client", clientId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["users", "client-contracts", clientId],
       });
     },
   });
@@ -341,17 +415,49 @@ export function ClientDetailPage() {
               <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
                 Юридический статус и аудит согласий (152-ФЗ, 63-ФЗ)
               </h2>
-              {!client.pdn_confirmed && (
-                <Button
-                  variant="success"
-                  size="sm"
-                  loading={confirmPdnMutation.isPending}
-                  onClick={() => confirmPdnMutation.mutate()}
-                  leadingIcon={<CheckCircle2 className="size-4" />}
-                >
-                  Подтвердить ПДн
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {!client.pdn_confirmed ? (
+                  <Button
+                    variant="success"
+                    size="sm"
+                    loading={confirmConsentMutation.isPending}
+                    onClick={() => confirmConsentMutation.mutate("pdn")}
+                    leadingIcon={<CheckCircle2 className="size-4" />}
+                  >
+                    Подтвердить ПДн
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={revokeConsentMutation.isPending}
+                    onClick={() => revokeConsentMutation.mutate("pdn")}
+                  >
+                    Отозвать ПДн
+                  </Button>
+                )}
+                {!(contractsQuery.data ?? []).some(
+                  (c) => c.contract_type === "marketing" && c.status === "active",
+                ) ? (
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    loading={confirmConsentMutation.isPending}
+                    onClick={() => confirmConsentMutation.mutate("marketing")}
+                  >
+                    Подтвердить рекламу
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    loading={revokeConsentMutation.isPending}
+                    onClick={() => revokeConsentMutation.mutate("marketing")}
+                  >
+                    Отозвать рекламу
+                  </Button>
+                )}
+              </div>
             </div>
 
             <PropertyItem label="Согласие на обработку ПДн">
@@ -365,22 +471,61 @@ export function ClientDetailPage() {
               />
             </PropertyItem>
 
-            {client.consent_audits.length > 0 && (
-              <div className="space-y-2">
-                {client.consent_audits.map((audit) => (
-                  <div
-                    key={audit.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-[var(--surface-card-subtle,#faf9f5)] px-3 py-2 text-[13px]"
-                  >
-                    <span>
-                      {audit.action_type} · способ: {audit.sign_method} · версия{" "}
-                      {audit.document_version}
-                    </span>
-                    <span className="text-[12px] text-[var(--text-muted,#718096)]">
-                      {new Date(audit.performed_at).toLocaleString("ru-RU")}
-                    </span>
-                  </div>
-                ))}
+            {(contractsQuery.data ?? []).length > 0 && (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {(contractsQuery.data ?? []).map((contract: ClientContract) => {
+                  const audit = contract.latest_audit;
+                  const versionDate =
+                    audit?.document_effective_from ??
+                    audit?.performed_at ??
+                    contract.valid_from;
+                  const signMethodLabel = audit
+                    ? SIGN_METHOD_LABELS[audit.sign_method] ?? audit.sign_method
+                    : "—";
+
+                  return (
+                    <div
+                      key={contract.id}
+                      className="space-y-2 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
+                            Цифровой аудит ПЭП (63-ФЗ)
+                          </p>
+                          <p className="text-[12px] text-[var(--text-secondary,#4a5568)]">
+                            {CONTRACT_TYPE_LABELS[contract.contract_type]} ·{" "}
+                            {contract.contract_number}
+                          </p>
+                        </div>
+                        <StatusBadge
+                          status={
+                            contract.status === "active" ? "active" : "archived"
+                          }
+                          label={
+                            contract.status === "active"
+                              ? "Действует"
+                              : "Расторгнут"
+                          }
+                        />
+                      </div>
+
+                      {audit && (
+                        <div className="space-y-1 text-[12px] text-[var(--text-secondary,#4a5568)]">
+                          <p>
+                            Метка времени:{" "}
+                            {formatUtc3Timestamp(audit.performed_at)}
+                          </p>
+                          <p>
+                            Версия оферты: {audit.document_version} от{" "}
+                            {formatDateOnly(versionDate)}
+                          </p>
+                          <p>Тип валидации: {signMethodLabel}</p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

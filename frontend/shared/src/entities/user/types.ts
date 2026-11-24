@@ -2,6 +2,8 @@ export type EmployeeRole = "admin" | "manager" | "teacher";
 export type UserRole = EmployeeRole | "student" | "user";
 export type ClientLifecycleStatus = "active" | "archived";
 export type ClientCategory = "adult" | "child";
+export type ContractType = "education" | "pdn" | "marketing";
+export type ContractStatus = "draft" | "active" | "terminated" | "expired";
 
 export interface PaginatedResponse<T> {
   count: number;
@@ -57,12 +59,51 @@ export interface ClientGroupMembership {
 
 export interface ContractConsentAudit {
   id: number;
+  contract_number?: string;
+  contract_type?: string;
   action_type: string;
   performed_at: string;
   revoked_at: string | null;
   sign_method: string;
   sign_identifier: string;
   document_version: string;
+  document_effective_from?: string | null;
+}
+
+export interface ClientContract {
+  id: number;
+  contract_number: string;
+  contract_type: ContractType;
+  status: ContractStatus;
+  valid_from: string;
+  valid_to: string | null;
+  client: number;
+  subject_client: number;
+  latest_audit: ContractConsentAudit | null;
+}
+
+export interface LegalDocumentVersion {
+  id: number;
+  doc_type: string;
+  version: string;
+  title: string;
+  content: string;
+  content_hash: string;
+  effective_from: string;
+  is_active: boolean;
+}
+
+export interface ClientConsentActionPayload {
+  contract_type: ContractType;
+  sign_method?: "checkbox" | "sms_code" | "paper";
+  document_version?: string;
+  sign_identifier?: string;
+}
+
+export interface ClientRevokeConsentPayload {
+  contract_type: ContractType;
+  sign_method?: "checkbox" | "sms_code" | "paper";
+  sign_identifier?: string;
 }
 
 export interface ClientListItem {
