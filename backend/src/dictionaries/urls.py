@@ -1,4 +1,5 @@
 """Маршруты справочников."""
+from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from src.dictionaries.views import (
@@ -11,6 +12,7 @@ from src.dictionaries.views import (
     LanguageViewSet,
     LevelViewSet,
     RelationTypeViewSet,
+    SchoolInfoView,
     StaffPositionViewSet,
     StudyFormatViewSet,
     TeacherEmploymentTypeViewSet,
@@ -38,4 +40,7 @@ router.register(
 )
 router.register("bell-schedules", BellScheduleViewSet, basename="dictionary-bell-schedule")
 
-urlpatterns = router.urls
+urlpatterns = [
+    path("school-info/", SchoolInfoView.as_view(), name="dictionary-school-info"),
+    *router.urls,
+]

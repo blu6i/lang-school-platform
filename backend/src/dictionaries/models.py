@@ -186,3 +186,44 @@ class BellSchedule(TimestampedModel):
     def __str__(self) -> str:
         """Возвращает номер урока и временной интервал."""
         return f"Урок {self.lesson_number}: {self.start_time:%H:%M}–{self.end_time:%H:%M}"
+
+
+class SchoolInfo(TimestampedModel):
+    """Профиль и реквизиты языковой школы."""
+
+    full_name = models.CharField(max_length=255, blank=True, default="")
+    short_name = models.CharField(max_length=150, blank=True, default="")
+    address = models.CharField(max_length=255, blank=True, default="")
+    postal_code = models.CharField(max_length=20, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Информация о школе"
+        verbose_name_plural = "Информация о школе"
+
+    def __str__(self) -> str:
+        """Возвращает краткое или полное название школы."""
+        return self.short_name or self.full_name or "Информация о школе"
+
+
+class SchoolContact(TimestampedModel):
+    """Контактная запись языковой школы."""
+
+    school = models.ForeignKey(
+        SchoolInfo,
+        on_delete=models.CASCADE,
+        related_name="contacts",
+    )
+    contact_type = models.ForeignKey(
+        ContactType,
+        on_delete=models.PROTECT,
+        related_name="school_contacts",
+    )
+    value = models.CharField(max_length=255)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ("order", "id")
+
+    def __str__(self) -> str:
+        """Возвращает тип и значение контакта школы."""
+        return f"{self.contact_type.name}: {self.value}"

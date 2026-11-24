@@ -1,4 +1,5 @@
 """Сериализаторы справочников."""
+from django.db import transaction
 from rest_framework import serializers
 
 from src.dictionaries.models import (
@@ -11,6 +12,8 @@ from src.dictionaries.models import (
     Language,
     Level,
     RelationType,
+    SchoolContact,
+    SchoolInfo,
     StaffPosition,
     StudyFormat,
     TeacherEmploymentType,
@@ -141,3 +144,57 @@ class BellScheduleSerializer(serializers.ModelSerializer):
                 {"end_time": "Время окончания должно быть позже времени начала."}
             )
         return attrs
+
+
+class SchoolContactSerializer(serializers.ModelSerializer):
+    """Сериализатор контакта школы."""
+
+    contact_type_name = serializers.CharField(
+        source="contact_type.name",
+        read_only=True,
+    )
+
+    class Meta:
+        model = SchoolContact
+        fields = ("id", "contact_type", "contact_type_name", "value", "order")
+
+
+class SchoolInfoSerializer(serializers.ModelSerializer):
+    """Сериализатор информации о школе с вложенными контактами."""
+
+    contacts = SchoolContactSerializer(many=True, required=False)
+
+    class Meta:
+        model = SchoolInfo
+        fields = (
+            "id",
+            "full_name",
+            "short_name",
+            "address",
+            "postal_code",
+            "contacts",
+        )
+
+    def update(self, instance: SchoolInfo, validated_data: dict) -> SchoolInfo:
+        """Обновляет основные поля школы и полностью синхронизирует список контактов."""
+        contacts_data = validated_data.pop("contacts", None)
+        with transaction.atomic():
+            for attr, val in validated_data.items():
+                setattr(instance, attr, val)
+            instance.save()
+
+            if contacts_data is not None:
+                instance.contacts.all().delete()
+                SchoolContact.objects.bulk_create(
+                    [
+                        SchoolContact(
+                            school=instance,
+                            contact_type=item["contact_type"],
+                            value=item["value"].strip(),
+                            order=item.get("order", idx),
+                        )
+                        for idx, item in enumerate(contacts_data)
+                        if item.get("value", "").strip()
+                    ]
+                )
+        return instance

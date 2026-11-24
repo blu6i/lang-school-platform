@@ -11,6 +11,7 @@ import {
   getLanguages,
   getLevels,
   getRelationTypes,
+  getSchoolInfo,
   getStaffPositions,
   getStudyFormats,
 } from "../../entities/dictionaries/api";
@@ -107,6 +108,14 @@ export function useBellSchedules() {
   return useQuery({
     queryKey: ["dictionaries", "bell-schedules"],
     queryFn: getBellSchedules,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useSchoolInfo() {
+  return useQuery({
+    queryKey: ["dictionaries", "school-info"],
+    queryFn: getSchoolInfo,
     staleTime: 5 * 60 * 1000,
   });
 }

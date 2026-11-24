@@ -15,6 +15,7 @@ export {
   useLanguages,
   useLevels,
   useRelationTypes,
+  useSchoolInfo,
   useStudyFormats,
 } from "./shared/hooks/useDictionaries";
 export { cn } from "./shared/lib/utils";

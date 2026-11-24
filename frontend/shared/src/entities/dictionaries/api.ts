@@ -9,6 +9,8 @@ import type {
   Language,
   Level,
   RelationType,
+  SchoolInfo,
+  SchoolInfoUpdatePayload,
   StaffPosition,
   StudyFormat,
   TeacherEmploymentType,
@@ -227,3 +229,20 @@ const bellScheduleMutations = createDictionaryMutations<
 export const createBellSchedule = bellScheduleMutations.create;
 export const updateBellSchedule = bellScheduleMutations.update;
 export const deleteBellSchedule = bellScheduleMutations.remove;
+
+export async function getSchoolInfo(): Promise<SchoolInfo> {
+  const { data } = await apiClient.get<SchoolInfo>(
+    "/dictionaries/school-info/",
+  );
+  return data;
+}
+
+export async function updateSchoolInfo(
+  payload: SchoolInfoUpdatePayload,
+): Promise<SchoolInfo> {
+  const { data } = await apiClient.patch<SchoolInfo>(
+    "/dictionaries/school-info/",
+    payload,
+  );
+  return data;
+}

@@ -50,6 +50,7 @@ import {
   DictionaryDeleteConfirmModal,
   EmploymentTypeModal,
 } from "../../components/DictionaryModals";
+import { SchoolInfoCard } from "../../components/SchoolInfoCard";
 
 interface CodeNameRow {
   id: number;
@@ -557,6 +558,8 @@ export function StaffAndDictionariesPage() {
           Управление учебными справочниками и параметрами языковой школы.
         </p>
       </div>
+
+      <SchoolInfoCard />
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <DictionaryTableCard

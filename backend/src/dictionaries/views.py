@@ -1,5 +1,8 @@
 """Представления справочников для селектов фронтенда."""
-from rest_framework import permissions, viewsets
+from rest_framework import permissions, status, viewsets
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from src.core.permissions import IsManager
 from src.dictionaries.models import (
@@ -12,6 +15,7 @@ from src.dictionaries.models import (
     Language,
     Level,
     RelationType,
+    SchoolInfo,
     StaffPosition,
     StudyFormat,
     TeacherEmploymentType,
@@ -26,6 +30,7 @@ from src.dictionaries.serializers import (
     LanguageSerializer,
     LevelSerializer,
     RelationTypeSerializer,
+    SchoolInfoSerializer,
     StaffPositionSerializer,
     StudyFormatSerializer,
     TeacherEmploymentTypeSerializer,
@@ -133,3 +138,40 @@ class BellScheduleViewSet(BaseDictionaryViewSet):
 
     queryset = BellSchedule.objects.filter(is_active=True)
     serializer_class = BellScheduleSerializer
+
+
+class SchoolInfoView(APIView):
+    """Просмотр и обновление информации о языковой школе."""
+
+    def get_permissions(self) -> list[permissions.BasePermission]:
+        """Чтение доступно всем, изменение — менеджерам и администраторам."""
+        if self.request.method == "GET":
+            return [permissions.AllowAny()]
+        return [IsManager()]
+
+    def _get_singleton(self) -> SchoolInfo:
+        """Возвращает единственную запись SchoolInfo (создаёт при первом обращении)."""
+        obj, _ = SchoolInfo.objects.prefetch_related("contacts__contact_type").get_or_create(
+            pk=1
+        )
+        return obj
+
+    def get(self, request: Request) -> Response:
+        """Возвращает информацию о школе и её контакты."""
+        school = self._get_singleton()
+        return Response(SchoolInfoSerializer(school).data, status=status.HTTP_200_OK)
+
+    def patch(self, request: Request) -> Response:
+        """Частично или полностью обновляет информацию о школе и её контакты."""
+        school = self._get_singleton()
+        serializer = SchoolInfoSerializer(school, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        updated = serializer.save()
+        refreshed = SchoolInfo.objects.prefetch_related("contacts__contact_type").get(
+            pk=updated.pk
+        )
+        return Response(SchoolInfoSerializer(refreshed).data, status=status.HTTP_200_OK)
+
+    def put(self, request: Request) -> Response:
+        """Обновляет информацию о школе и её контакты."""
+        return self.patch(request)

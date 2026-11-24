@@ -87,3 +87,32 @@ export interface BellSchedule {
   end_time: string;
   is_active: boolean;
 }
+
+export interface SchoolContact {
+  id?: number;
+  contact_type: number;
+  contact_type_name?: string;
+  value: string;
+  order?: number;
+}
+
+export interface SchoolInfo {
+  id: number;
+  full_name: string;
+  short_name: string;
+  address: string;
+  postal_code: string;
+  contacts: SchoolContact[];
+}
+
+export interface SchoolInfoUpdatePayload {
+  full_name: string;
+  short_name: string;
+  address: string;
+  postal_code: string;
+  contacts: Array<{
+    contact_type: number;
+    value: string;
+    order?: number;
+  }>;
+}
