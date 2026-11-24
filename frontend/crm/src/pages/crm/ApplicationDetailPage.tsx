@@ -23,6 +23,7 @@ import {
   createClientFromApplication,
   duplicateApplication,
   enrollApplication,
+  formatPhoneMask,
   getApplicationById,
   Input,
   normalizePhone,
@@ -525,10 +526,15 @@ export function ApplicationDetailPage() {
             showLeadingIcon={false}
             label="Запись на занятия"
           />
+          {isReadonly && (
+            <span className="inline-flex items-center rounded-full border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-secondary,#4a5568)]">
+              Только чтение
+            </span>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!isReadonly && (
+        {!isReadonly && (
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
               size="sm"
@@ -538,16 +544,16 @@ export function ApplicationDetailPage() {
             >
               Освободить
             </Button>
-          )}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setDuplicateModalOpen(true)}
-            leadingIcon={<Copy className="size-4" />}
-          >
-            Создать копию
-          </Button>
-        </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setDuplicateModalOpen(true)}
+              leadingIcon={<Copy className="size-4" />}
+            >
+              Создать копию
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Readonly / Lock banner */}
@@ -679,122 +685,229 @@ export function ApplicationDetailPage() {
             >
               Открыть профиль →
             </Link>
-          ) : (
+          ) : !isReadonly ? (
             <Button
               variant="primary"
               size="sm"
-              disabled={isReadonly || !canCreateClient}
+              disabled={!canCreateClient}
               onClick={() => setCreateClientModalOpen(true)}
               leadingIcon={<UserPlus className="size-4" />}
             >
               Создать профиль
             </Button>
+          ) : null}
+        </div>
+
+        {isReadonly ? (
+          <div className="flex flex-col gap-3.5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                  Фамилия
+                </span>
+                <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                  {lastName.trim() || "—"}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                  Имя
+                </span>
+                <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                  {firstName.trim() || "—"}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                  Отчество
+                </span>
+                <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                  {middleName.trim() || "—"}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                  Контактный телефон
+                </span>
+                <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                  {formatPhoneMask(phone)
+                    ? `+7 ${formatPhoneMask(phone)}`
+                    : "—"}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                  Электронная почта (Email)
+                </span>
+                <span
+                  className={`text-[14px] font-medium ${
+                    email.trim()
+                      ? "text-[var(--text-primary,#1a202c)]"
+                      : "text-[var(--text-muted,#718096)]"
+                  }`}
+                >
+                  {email.trim() || "—"}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                  Дата рождения и возраст
+                </span>
+                <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                  {birthDate.trim()
+                    ? computedAge !== null
+                      ? `${birthDate.trim()} (${computedAge} лет)`
+                      : birthDate.trim()
+                    : "—"}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Row 1: ФИО */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Input
+                label="Фамилия"
+                required={!matchedClient}
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                locked={Boolean(matchedClient)}
+                readOnly={Boolean(matchedClient)}
+                placeholder="Иванов"
+              />
+              <Input
+                label="Имя"
+                required={!matchedClient}
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                locked={Boolean(matchedClient)}
+                readOnly={Boolean(matchedClient)}
+                placeholder="Иван"
+              />
+              <Input
+                label="Отчество"
+                value={middleName}
+                onChange={(e) => setMiddleName(e.target.value)}
+                locked={Boolean(matchedClient)}
+                readOnly={Boolean(matchedClient)}
+                placeholder="Иванович"
+              />
+            </div>
+
+            {/* Row 2: Телефон и Email */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label="Контактный телефон"
+                fieldType="phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                locked={Boolean(matchedClient)}
+                readOnly={Boolean(matchedClient)}
+              />
+              <Input
+                label="Электронная почта (Email)"
+                fieldType="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                locked={Boolean(matchedClient)}
+                readOnly={Boolean(matchedClient)}
+              />
+            </div>
+
+            {/* Row 3: Дата рождения и Возраст */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label="Дата рождения"
+                fieldType="date"
+                value={birthDate}
+                onChange={(e) => {
+                  setBirthDate(e.target.value);
+                  const iso = toIsoDate(e.target.value);
+                  if (iso) setComputedAge(calculateAgeFromIso(iso));
+                }}
+                onBlur={handleBirthDateBlur}
+                locked={Boolean(matchedClient)}
+                readOnly={Boolean(matchedClient)}
+              />
+              <Input
+                label="Возраст"
+                value={computedAge !== null ? `${computedAge} лет` : "—"}
+                locked
+                readOnly
+              />
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Card 3: Дети клиента (135:7091 / 154:1133 / 305:6495) */}
+      <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
+              Дети клиента
+            </h2>
+            {isReadonly && (
+              <span className="inline-flex items-center rounded-full bg-[var(--surface-card-subtle,#faf9f5)] px-2 py-0.5 text-[12px] font-medium text-[var(--text-secondary,#4a5568)]">
+                {matchedClient?.children.length ?? 0}
+              </span>
+            )}
+          </div>
+          {!isReadonly && (
+            <Tooltip
+              placement="left"
+              content={
+                !matchedClient ? "Создайте профиль клиента" : undefined
+              }
+            >
+              <Button
+                variant="tertiary"
+                size="sm"
+                disabled={!matchedClient}
+                onClick={() => setAddChildModalOpen(true)}
+                leadingIcon={<Plus className="size-4" />}
+              >
+                Добавить ребёнка
+              </Button>
+            </Tooltip>
           )}
         </div>
 
-        {/* Row 1: ФИО */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Input
-            label="Фамилия"
-            required={!matchedClient}
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            locked={isReadonly || Boolean(matchedClient)}
-            readOnly={isReadonly || Boolean(matchedClient)}
-            placeholder="Иванов"
-          />
-          <Input
-            label="Имя"
-            required={!matchedClient}
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            locked={isReadonly || Boolean(matchedClient)}
-            readOnly={isReadonly || Boolean(matchedClient)}
-            placeholder="Иван"
-          />
-          <Input
-            label="Отчество"
-            value={middleName}
-            onChange={(e) => setMiddleName(e.target.value)}
-            locked={isReadonly || Boolean(matchedClient)}
-            readOnly={isReadonly || Boolean(matchedClient)}
-            placeholder="Иванович"
-          />
-        </div>
-
-        {/* Row 2: Телефон и Email */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Input
-            label="Контактный телефон"
-            fieldType="phone"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            locked={isReadonly || Boolean(matchedClient)}
-            readOnly={isReadonly || Boolean(matchedClient)}
-          />
-          <Input
-            label="Электронная почта (Email)"
-            fieldType="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            locked={isReadonly || Boolean(matchedClient)}
-            readOnly={isReadonly || Boolean(matchedClient)}
-          />
-        </div>
-
-        {/* Row 3: Дата рождения и Возраст */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Input
-            label="Дата рождения"
-            fieldType="date"
-            value={birthDate}
-            onChange={(e) => {
-              setBirthDate(e.target.value);
-              const iso = toIsoDate(e.target.value);
-              if (iso) setComputedAge(calculateAgeFromIso(iso));
-            }}
-            onBlur={handleBirthDateBlur}
-            locked={isReadonly || Boolean(matchedClient)}
-            readOnly={isReadonly || Boolean(matchedClient)}
-          />
-          <Input
-            label="Возраст"
-            value={computedAge !== null ? `${computedAge} лет` : "—"}
-            locked
-            readOnly
-          />
-        </div>
-      </div>
-
-      {/* Card 3: Дети клиента (135:7091 / 154:1133) */}
-      <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
-            Дети клиента
-          </h2>
-          <Tooltip
-            placement="left"
-            content={
-              isReadonly
-                ? "Возьмите заявку в работу для редактирования"
-                : !matchedClient
-                  ? "Создайте профиль клиента"
-                  : undefined
-            }
-          >
-            <Button
-              variant="tertiary"
-              size="sm"
-              disabled={isReadonly || !matchedClient}
-              onClick={() => setAddChildModalOpen(true)}
-              leadingIcon={<Plus className="size-4" />}
-            >
-              Добавить ребёнка
-            </Button>
-          </Tooltip>
-        </div>
-
-        {!matchedClient ? (
+        {isReadonly ? (
+          !matchedClient || matchedClient.children.length === 0 ? (
+            <div className="rounded-[8px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-3.5 py-3 text-[13px] text-[var(--text-muted,#718096)]">
+              Дети не добавлены.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {matchedClient.children.map((rel) => (
+                <div
+                  key={rel.id}
+                  className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-3"
+                >
+                  <div>
+                    <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
+                      {rel.child_name}
+                    </p>
+                    <p className="text-[12px] text-[var(--text-muted,#718096)]">
+                      {rel.relation_type_name}
+                    </p>
+                  </div>
+                  <Link
+                    to={`/clients/${rel.child_client}`}
+                    className="text-[12px] font-medium text-[var(--brand-primary,#2d5a4c)] hover:underline"
+                  >
+                    Профиль →
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )
+        ) : !matchedClient ? (
           <div className="rounded-[10px] border border-dashed border-[var(--border-input,#d9d5ca)] bg-[var(--surface-card-subtle,#faf9f5)] p-4 text-[13px] text-[var(--text-muted,#718096)]">
             Добавление детей доступно после создания профиля взрослого клиента.
           </div>
@@ -829,7 +942,37 @@ export function ApplicationDetailPage() {
         )}
       </div>
 
-      {/* Card 4: Подбор группы и распределение */}
+      {/* Card 4: Подбор группы и распределение / Учебная группа (305:6505) */}
+      {isReadonly ? (
+        <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
+          <h2 className="text-[18px] font-semibold text-[var(--text-primary,#1a202c)]">
+            Учебная группа
+          </h2>
+          {selectedGroup ? (
+            <div className="rounded-[8px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-3.5">
+              <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
+                {selectedGroup.name}
+                {selectedGroup.language_name
+                  ? ` · ${selectedGroup.language_name}`
+                  : ""}
+              </p>
+              <p className="mt-1 text-[12px] text-[var(--text-secondary,#4a5568)]">
+                {selectedGroup.teacher_name ?? "Преподаватель не назначен"} ·{" "}
+                {selectedGroup.schedule_summary || "Расписание не задано"} ·{" "}
+                {selectedGroup.enrolled_count} / {selectedGroup.capacity} мест
+              </p>
+            </div>
+          ) : activeGroupName ? (
+            <div className="rounded-[8px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-3.5">
+              <StatusBadge status="open_set" label={activeGroupName} />
+            </div>
+          ) : (
+            <div className="rounded-[8px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-3.5 text-[13px] text-[var(--text-secondary,#4a5568)]">
+              Группа ещё не выбрана.
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
@@ -961,85 +1104,96 @@ export function ApplicationDetailPage() {
           </Tooltip>
         </div>
       </div>
+      )}
 
       {/* Card 5: Обработка статуса и история изменений */}
       <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6">
-        <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
-          Обработка статуса и история изменений ({app.audits.length})
+        <h2 className="text-[18px] font-semibold text-[var(--text-primary,#1a202c)]">
+          {isReadonly
+            ? `История изменений (${app.audits.length})`
+            : `Обработка статуса и история изменений (${app.audits.length})`}
         </h2>
 
-        <div className="flex flex-col gap-[16px] sm:flex-row sm:items-end">
-          <div className="flex shrink-0 flex-col gap-[8px] pb-[6px]">
-            <span className="text-[12px] font-medium leading-[16px] text-[var(--text-secondary,#4a5568)]">
-              Текущий статус
-            </span>
-            <div className="flex items-center gap-[10px]">
-              <StatusBadge
-                status={STATUS_TO_BADGE[app.current_status] ?? "new"}
-                label={STATUS_LABELS[app.current_status] ?? app.current_status}
-              />
-              <span
-                className="text-[14px] font-medium leading-[20px] text-[var(--text-muted,#718096)]"
-                aria-hidden="true"
-              >
-                →
-              </span>
+        {!isReadonly && (
+          <>
+            <div className="flex flex-col gap-[16px] sm:flex-row sm:items-end">
+              <div className="flex shrink-0 flex-col gap-[8px] pb-[6px]">
+                <span className="text-[12px] font-medium leading-[16px] text-[var(--text-secondary,#4a5568)]">
+                  Текущий статус
+                </span>
+                <div className="flex items-center gap-[10px]">
+                  <StatusBadge
+                    status={STATUS_TO_BADGE[app.current_status] ?? "new"}
+                    label={STATUS_LABELS[app.current_status] ?? app.current_status}
+                  />
+                  <span
+                    className="text-[14px] font-medium leading-[20px] text-[var(--text-muted,#718096)]"
+                    aria-hidden="true"
+                  >
+                    →
+                  </span>
+                </div>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <Input
+                  label="Новый статус (или оставить текущим)"
+                  fieldType="select"
+                  disabled={isFinalStatus}
+                  value={newStatus}
+                  onChange={(e) =>
+                    setNewStatus(e.target.value as ApplicationStatus)
+                  }
+                  options={[
+                    { value: "new", label: "Новый" },
+                    { value: "in_review", label: "В работе" },
+                    { value: "on_hold", label: "Ожидание" },
+                    { value: "approved", label: "Одобрен" },
+                    { value: "rejected", label: "Отказ" },
+                    { value: "canceled", label: "Отменён" },
+                  ]}
+                />
+              </div>
             </div>
-          </div>
 
-          <div className="min-w-0 flex-1">
-            <Input
-              label="Новый статус (или оставить текущим)"
-              fieldType="select"
-              disabled={isReadonly || isFinalStatus}
-              value={newStatus}
-              onChange={(e) =>
-                setNewStatus(e.target.value as ApplicationStatus)
+            <Textarea
+              label={
+                isRejecting
+                  ? "Комментарий к отказу (обязательно)"
+                  : "Комментарий к изменению статуса или заметка"
               }
-              options={[
-                { value: "new", label: "Новый" },
-                { value: "in_review", label: "В работе" },
-                { value: "on_hold", label: "Ожидание" },
-                { value: "approved", label: "Одобрен" },
-                { value: "rejected", label: "Отказ" },
-                { value: "canceled", label: "Отменён" },
-              ]}
+              required={isRejecting}
+              rows={2}
+              value={statusComment}
+              onChange={(e) => setStatusComment(e.target.value)}
+              placeholder={
+                isRejecting
+                  ? "Укажите причину отказа в комментарии..."
+                  : "Заметка сохранится в истории вместе с выбранным статусом..."
+              }
             />
-          </div>
-        </div>
 
-        <Textarea
-          label={
-            isRejecting
-              ? "Комментарий к отказу (обязательно)"
-              : "Комментарий к изменению статуса или заметка"
-          }
-          required={isRejecting}
-          rows={2}
-          disabled={isReadonly}
-          readOnly={isReadonly}
-          value={statusComment}
-          onChange={(e) => setStatusComment(e.target.value)}
-          placeholder={
-            isRejecting
-              ? "Укажите причину отказа в комментарии..."
-              : "Заметка сохранится в истории вместе с выбранным статусом..."
-          }
-        />
-
-        <div className="flex justify-end">
-          <Button
-            variant="primary"
-            size="md"
-            disabled={isSaveDisabled}
-            onClick={() => setSaveStatusModalOpen(true)}
-          >
-            Сохранить статус и заметку
-          </Button>
-        </div>
+            <div className="flex justify-end">
+              <Button
+                variant="primary"
+                size="md"
+                disabled={isSaveDisabled}
+                onClick={() => setSaveStatusModalOpen(true)}
+              >
+                Сохранить статус и заметку
+              </Button>
+            </div>
+          </>
+        )}
 
         {app.audits.length > 0 && (
-          <div className="mt-4 space-y-3 border-t border-[var(--border-subtle,#ebe8df)] pt-4">
+          <div
+            className={
+              isReadonly
+                ? "space-y-3"
+                : "mt-4 space-y-3 border-t border-[var(--border-subtle,#ebe8df)] pt-4"
+            }
+          >
             {app.audits.map((audit) => {
               const prevStatus = audit.previous_status as ApplicationStatus;
               const nextStatus = audit.new_status as ApplicationStatus;
