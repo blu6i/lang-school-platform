@@ -9,6 +9,7 @@ from src.users.models import (
     ClientRelationship,
     ConsentSignMethod,
     ContractConsentAudit,
+    ContractType,
     PersonContact,
     User,
 )
@@ -166,6 +167,7 @@ class ClientGroupMembershipSerializer(serializers.ModelSerializer):
         """
         return ContractConsentAudit.objects.filter(
             contract__subject_client=obj.client,
+            contract__contract_type=ContractType.PDN,
             action_type="granted",
             revoked_at__isnull=True,
         ).exists()
@@ -255,6 +257,7 @@ class ClientListItemSerializer(serializers.ModelSerializer):
         """
         return ContractConsentAudit.objects.filter(
             contract__subject_client=obj,
+            contract__contract_type=ContractType.PDN,
             action_type="granted",
             revoked_at__isnull=True,
         ).exists()

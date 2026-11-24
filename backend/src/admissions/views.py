@@ -74,6 +74,8 @@ class PublicApplicationCreateView(APIView):
             child=child_input,
             sign_method=data["sign_method"],
             document_version=data["document_version"],
+            marketing_consent_accepted=data.get("marketing_consent_accepted", False),
+            marketing_document_version=data.get("marketing_document_version", "1.0"),
             request=request,
         )
         return Response(

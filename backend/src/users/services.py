@@ -19,6 +19,7 @@ from src.users.models import (
     ContractConsentAudit,
     ContractStatus,
     ContractType,
+    LegalDocumentVersion,
     PersonContact,
     User,
 )
@@ -360,6 +361,139 @@ def _hash_request_ip(request: Request | None) -> str:
     return hashlib.sha256(raw_ip.encode("utf-8")).hexdigest()
 
 
+CONTRACT_TYPE_PREFIXES: dict[str, str] = {
+    ContractType.PDN: "ПДн",
+    ContractType.EDUCATION: "ОБр",
+    ContractType.MARKETING: "Рекл",
+}
+
+
+def generate_contract_number(contract_type: str, year: int | None = None) -> str:
+    """
+    Генерирует следующий порядковый номер договора по маске `<ПРЕФИКС>-<ГОД>/<НОМЕР>`.
+
+    Args:
+        contract_type (str): Тип договора из `ContractType`.
+        year (int | None): Календарный год (по умолчанию текущий).
+
+    Returns:
+        str: Уникальный номер договора вида `ПДн-2026/1`.
+    """
+    prefix = CONTRACT_TYPE_PREFIXES.get(contract_type, "ДОГ")
+    target_year = year or timezone.now().year
+    pattern = f"{prefix}-{target_year}/"
+
+    existing_numbers = (
+        ClientContract.objects.select_for_update()
+        .filter(contract_number__startswith=pattern)
+        .values_list("contract_number", flat=True)
+    )
+    max_seq = 0
+    for number in existing_numbers:
+        tail = number[len(pattern) :]
+        if tail.isdigit():
+            max_seq = max(max_seq, int(tail))
+    return f"{pattern}{max_seq + 1}"
+
+
+def resolve_legal_document(
+    doc_type: str,
+    version: str | None = None,
+) -> LegalDocumentVersion | None:
+    """
+    Возвращает версию юридического документа по типу и опциональной версии.
+
+    Args:
+        doc_type (str): Тип документа из `LegalDocumentType`.
+        version (str | None): Конкретная строка версии или None для активной.
+
+    Returns:
+        LegalDocumentVersion | None: Найденная запись версии документа или None.
+    """
+    if version:
+        doc = LegalDocumentVersion.objects.filter(
+            doc_type=doc_type,
+            version=version,
+        ).first()
+        if doc is not None:
+            return doc
+    return (
+        LegalDocumentVersion.objects.filter(doc_type=doc_type, is_active=True)
+        .order_by("-effective_from", "-id")
+        .first()
+    )
+
+
+def confirm_client_consent(
+    client_profile: ClientProfile,
+    *,
+    contract_type: str = ContractType.PDN,
+    subject_client: ClientProfile | None = None,
+    sign_method: str = ConsentSignMethod.PAPER,
+    document_version: str = "1.0",
+    sign_identifier: str = "",
+    request: Request | None = None,
+) -> ContractConsentAudit:
+    """
+    Фиксирует подтверждение согласия или подписание договора (152-ФЗ / 63-ФЗ).
+
+    Args:
+        client_profile (ClientProfile): Клиент-подписант (взрослый или представитель).
+        contract_type (str): Тип документа (`pdn`, `education`, `marketing`).
+        subject_client (ClientProfile | None): Субъект договора (по умолчанию `client_profile`).
+        sign_method (str): Способ подписания (`checkbox`, `sms_code`, `paper`).
+        document_version (str): Версия документа согласия.
+        sign_identifier (str): Идентификатор подписанта (по умолчанию телефон или email).
+        request (Request | None): HTTP-запрос для фиксации хэша IP и User-Agent.
+
+    Returns:
+        ContractConsentAudit: Созданная запись аудита согласия.
+    """
+    now = timezone.now()
+    target_subject = subject_client or client_profile
+    with transaction.atomic():
+        contract = (
+            ClientContract.objects.filter(
+                client=client_profile,
+                subject_client=target_subject,
+                contract_type=contract_type,
+                status=ContractStatus.ACTIVE,
+            )
+            .order_by("-id")
+            .first()
+        )
+        if contract is None:
+            contract = ClientContract.objects.create(
+                client=client_profile,
+                subject_client=target_subject,
+                contract_number=generate_contract_number(contract_type, year=now.year),
+                contract_type=contract_type,
+                status=ContractStatus.ACTIVE,
+                valid_from=now,
+            )
+
+        document = resolve_legal_document(contract_type, document_version)
+        resolved_version = document.version if document is not None else document_version
+        resolved_identifier = (
+            sign_identifier.strip()
+            or client_profile.user.primary_phone
+            or client_profile.user.email
+            or f"client#{client_profile.pk}"
+        )
+        user_agent = str(request.META.get("HTTP_USER_AGENT", "")) if request else ""
+        return ContractConsentAudit.objects.create(
+            contract=contract,
+            document=document,
+            action_type=ConsentActionType.GRANTED,
+            performed_at=now,
+            sign_method=sign_method,
+            sign_identifier=resolved_identifier,
+            hash_ip=_hash_request_ip(request),
+            user_agent=user_agent,
+            document_version=resolved_version,
+        )
+
+
 def confirm_client_pdn(
     client_profile: ClientProfile,
     *,
@@ -381,30 +515,56 @@ def confirm_client_pdn(
     Returns:
         ContractConsentAudit: Созданная запись аудита согласия.
     """
+    return confirm_client_consent(
+        client_profile,
+        contract_type=ContractType.PDN,
+        sign_method=sign_method,
+        document_version=document_version,
+        sign_identifier=sign_identifier,
+        request=request,
+    )
+
+
+def revoke_client_consent(
+    client_profile: ClientProfile,
+    *,
+    contract_type: str = ContractType.PDN,
+    subject_client: ClientProfile | None = None,
+    sign_method: str = ConsentSignMethod.PAPER,
+    sign_identifier: str = "",
+    request: Request | None = None,
+) -> list[ContractConsentAudit]:
+    """
+    Отзывает активные согласия клиента по указанному типу договора (152-ФЗ).
+
+    Args:
+        client_profile (ClientProfile): Клиент-инициатор отзыва.
+        contract_type (str): Тип документа (`pdn`, `marketing`, `education`).
+        subject_client (ClientProfile | None): Субъект согласия (по умолчанию `client_profile`).
+        sign_method (str): Способ фиксации отзыва.
+        sign_identifier (str): Идентификатор подписанта.
+        request (Request | None): HTTP-запрос для фиксации хэша IP и User-Agent.
+
+    Returns:
+        list[ContractConsentAudit]: Созданные записи аудита об отзыве.
+    """
     now = timezone.now()
+    target_subject = subject_client or client_profile
+    revoked_records: list[ContractConsentAudit] = []
+
     with transaction.atomic():
-        contract = (
-            ClientContract.objects.filter(subject_client=client_profile)
-            .order_by("-id")
-            .first()
+        active_audits = list(
+            ContractConsentAudit.objects.select_related("contract", "document")
+            .filter(
+                contract__subject_client=target_subject,
+                contract__contract_type=contract_type,
+                action_type=ConsentActionType.GRANTED,
+                revoked_at__isnull=True,
+            )
+            .order_by("-performed_at", "-id")
         )
-        if contract is None:
-            last_number = (
-                ClientContract.objects.order_by("-contract_number")
-                .values_list("contract_number", flat=True)
-                .first()
-                or 0
-            )
-            contract = ClientContract.objects.create(
-                client=client_profile,
-                subject_client=client_profile,
-                contract_number=str(int(last_number) + 1)
-                if str(last_number).isdigit()
-                else f"ПДн-{timezone.now().year}/1",
-                contract_type=ContractType.PDN,
-                status=ContractStatus.ACTIVE,
-                valid_from=now,
-            )
+        if not active_audits:
+            return []
 
         resolved_identifier = (
             sign_identifier.strip()
@@ -413,16 +573,34 @@ def confirm_client_pdn(
             or f"client#{client_profile.pk}"
         )
         user_agent = str(request.META.get("HTTP_USER_AGENT", "")) if request else ""
-        return ContractConsentAudit.objects.create(
-            contract=contract,
-            action_type=ConsentActionType.GRANTED,
-            performed_at=now,
-            sign_method=sign_method,
-            sign_identifier=resolved_identifier,
-            hash_ip=_hash_request_ip(request),
-            user_agent=user_agent,
-            document_version=document_version,
+        hashed_ip = _hash_request_ip(request)
+
+        touched_contract_ids: set[int] = set()
+        for audit in active_audits:
+            audit.revoked_at = now
+            audit.save(update_fields=["revoked_at"])
+            touched_contract_ids.add(audit.contract_id)
+            revoked_records.append(
+                ContractConsentAudit.objects.create(
+                    contract=audit.contract,
+                    document=audit.document,
+                    action_type=ConsentActionType.REVOKED,
+                    performed_at=now,
+                    revoked_at=now,
+                    sign_method=sign_method,
+                    sign_identifier=resolved_identifier,
+                    hash_ip=hashed_ip,
+                    user_agent=user_agent,
+                    document_version=audit.document_version,
+                )
+            )
+
+        ClientContract.objects.filter(pk__in=touched_contract_ids).update(
+            status=ContractStatus.TERMINATED,
+            valid_to=now,
         )
+
+    return revoked_records
 
 
 def archive_client_profile(client_profile: ClientProfile) -> ClientProfile:

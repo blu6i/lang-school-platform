@@ -65,6 +65,12 @@ class PublicApplicationCreateSerializer(serializers.Serializer):
         default=ConsentSignMethod.CHECKBOX,
     )
     document_version = serializers.CharField(max_length=20, default="1.0")
+    marketing_consent_accepted = serializers.BooleanField(required=False, default=False)
+    marketing_document_version = serializers.CharField(
+        max_length=20,
+        required=False,
+        default="1.0",
+    )
     child = GuestChildInputSerializer(required=False, allow_null=True, default=None)
 
     def validate_consent_accepted(self, value: bool) -> bool:

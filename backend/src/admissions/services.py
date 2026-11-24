@@ -11,6 +11,7 @@ from rest_framework.request import Request
 from src.admissions.models import (
     ApplicationConsentAudit,
     ApplicationStatus,
+    ConsentType,
     GroupApplication,
     GroupApplicationAudit,
     GuestApplicant,
@@ -25,9 +26,16 @@ from src.users.models import (
     ConsentActionType,
     ConsentSignMethod,
     ContractConsentAudit,
+    ContractType,
     EmployeeProfile,
+    LegalDocumentType,
 )
-from src.users.services import PersonInput, create_client_without_password, normalize_phone
+from src.users.services import (
+    PersonInput,
+    create_client_without_password,
+    normalize_phone,
+    resolve_legal_document,
+)
 
 
 class ApplicationServiceError(Exception):
@@ -97,6 +105,8 @@ def submit_guest_application(
     child: GuestChildInput | None = None,
     sign_method: str = ConsentSignMethod.CHECKBOX,
     document_version: str = "1.0",
+    marketing_consent_accepted: bool = False,
+    marketing_document_version: str = "1.0",
     request: Request | None = None,
 ) -> GroupApplication:
     """
@@ -141,16 +151,45 @@ def submit_guest_application(
                 relation_type=child.relation_type,
             )
 
+        client_ip_hash = _hash_client_ip(request)
+        user_agent = _extract_user_agent(request)
+        sign_id = normalized_phone or normalized_email
+
+        pdn_doc = resolve_legal_document(LegalDocumentType.GUEST_PDN, document_version)
         ApplicationConsentAudit.objects.create(
             guest_applicant=guest,
+            consent_type=ConsentType.PDN,
+            document=pdn_doc,
             action_type=ConsentActionType.GRANTED,
             performed_at=now,
             sign_method=sign_method,
-            sign_identifier=normalized_phone or normalized_email,
-            hash_ip=_hash_client_ip(request),
-            user_agent=_extract_user_agent(request),
-            document_version=document_version,
+            sign_identifier=sign_id,
+            hash_ip=client_ip_hash,
+            user_agent=user_agent,
+            document_version=pdn_doc.version if pdn_doc is not None else document_version,
         )
+
+        if marketing_consent_accepted:
+            marketing_doc = resolve_legal_document(
+                LegalDocumentType.GUEST_MARKETING,
+                marketing_document_version,
+            )
+            ApplicationConsentAudit.objects.create(
+                guest_applicant=guest,
+                consent_type=ConsentType.MARKETING,
+                document=marketing_doc,
+                action_type=ConsentActionType.GRANTED,
+                performed_at=now,
+                sign_method=sign_method,
+                sign_identifier=sign_id,
+                hash_ip=client_ip_hash,
+                user_agent=user_agent,
+                document_version=(
+                    marketing_doc.version
+                    if marketing_doc is not None
+                    else marketing_document_version
+                ),
+            )
 
         application = GroupApplication.objects.create(
             guest_applicant=guest,
@@ -623,6 +662,7 @@ def enroll_application_client(
 
         has_pdn_consent = ContractConsentAudit.objects.filter(
             contract__subject_client=target_client,
+            contract__contract_type=ContractType.PDN,
             action_type=ConsentActionType.GRANTED,
             revoked_at__isnull=True,
         ).exists()
