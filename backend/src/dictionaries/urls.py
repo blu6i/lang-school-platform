@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from src.dictionaries.views import (
     AgeCategoryViewSet,
+    BellScheduleViewSet,
     CheckpointTypeViewSet,
     ClassroomEquipmentViewSet,
     ClassroomViewSet,
@@ -12,6 +13,7 @@ from src.dictionaries.views import (
     RelationTypeViewSet,
     StaffPositionViewSet,
     StudyFormatViewSet,
+    TeacherEmploymentTypeViewSet,
 )
 
 router = DefaultRouter()
@@ -29,5 +31,11 @@ router.register(
 )
 router.register("checkpoint-types", CheckpointTypeViewSet, basename="dictionary-checkpoint-type")
 router.register("staff-positions", StaffPositionViewSet, basename="dictionary-staff-position")
+router.register(
+    "employment-types",
+    TeacherEmploymentTypeViewSet,
+    basename="dictionary-employment-type",
+)
+router.register("bell-schedules", BellScheduleViewSet, basename="dictionary-bell-schedule")
 
 urlpatterns = router.urls

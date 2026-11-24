@@ -2,10 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 
 import {
   getAgeCategories,
+  getBellSchedules,
   getCheckpointTypes,
   getClassroomEquipment,
   getClassrooms,
   getContactTypes,
+  getEmploymentTypes,
   getLanguages,
   getLevels,
   getRelationTypes,
@@ -93,6 +95,22 @@ export function useStaffPositions() {
   });
 }
 
+export function useEmploymentTypes() {
+  return useQuery({
+    queryKey: ["dictionaries", "employment-types"],
+    queryFn: getEmploymentTypes,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useBellSchedules() {
+  return useQuery({
+    queryKey: ["dictionaries", "bell-schedules"],
+    queryFn: getBellSchedules,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 export function useDictionaries() {
   const languages = useLanguages();
   const levels = useLevels();
@@ -104,6 +122,8 @@ export function useDictionaries() {
   const classroomEquipment = useClassroomEquipment();
   const checkpointTypes = useCheckpointTypes();
   const staffPositions = useStaffPositions();
+  const employmentTypes = useEmploymentTypes();
+  const bellSchedules = useBellSchedules();
 
   return {
     languages,
@@ -116,6 +136,8 @@ export function useDictionaries() {
     classroomEquipment,
     checkpointTypes,
     staffPositions,
+    employmentTypes,
+    bellSchedules,
     isLoading:
       languages.isLoading ||
       levels.isLoading ||
@@ -126,6 +148,8 @@ export function useDictionaries() {
       ageCategories.isLoading ||
       classroomEquipment.isLoading ||
       checkpointTypes.isLoading ||
-      staffPositions.isLoading,
+      staffPositions.isLoading ||
+      employmentTypes.isLoading ||
+      bellSchedules.isLoading,
   };
 }

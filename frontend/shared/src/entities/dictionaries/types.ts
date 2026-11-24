@@ -71,3 +71,19 @@ export interface StaffPosition {
   name: string;
   is_active: boolean;
 }
+
+export interface TeacherEmploymentType {
+  id: number;
+  code: string;
+  name: string;
+  hours_per_week: number;
+  is_active: boolean;
+}
+
+export interface BellSchedule {
+  id: number;
+  lesson_number: number;
+  start_time: string;
+  end_time: string;
+  is_active: boolean;
+}

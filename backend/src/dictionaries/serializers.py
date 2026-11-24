@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from src.dictionaries.models import (
     AgeCategory,
+    BellSchedule,
     CheckpointType,
     Classroom,
     ClassroomEquipment,
@@ -12,6 +13,7 @@ from src.dictionaries.models import (
     RelationType,
     StaffPosition,
     StudyFormat,
+    TeacherEmploymentType,
 )
 
 
@@ -103,3 +105,39 @@ class StaffPositionSerializer(serializers.ModelSerializer):
     class Meta:
         model = StaffPosition
         fields = ("id", "code", "name", "is_active")
+
+
+class TeacherEmploymentTypeSerializer(serializers.ModelSerializer):
+    """Сериализатор модели TeacherEmploymentType."""
+
+    class Meta:
+        model = TeacherEmploymentType
+        fields = ("id", "code", "name", "hours_per_week", "is_active")
+
+
+class BellScheduleSerializer(serializers.ModelSerializer):
+    """Сериализатор модели BellSchedule."""
+
+    start_time = serializers.TimeField(format="%H:%M", input_formats=["%H:%M", "%H:%M:%S"])
+    end_time = serializers.TimeField(format="%H:%M", input_formats=["%H:%M", "%H:%M:%S"])
+
+    class Meta:
+        model = BellSchedule
+        fields = ("id", "lesson_number", "start_time", "end_time", "is_active")
+
+    def validate(self, attrs: dict) -> dict:
+        """Проверяет корректность номера урока и временного интервала."""
+        lesson_number = attrs.get(
+            "lesson_number", getattr(self.instance, "lesson_number", None)
+        )
+        if lesson_number is not None and lesson_number < 1:
+            raise serializers.ValidationError(
+                {"lesson_number": "Номер урока должен быть положительным числом."}
+            )
+        start_time = attrs.get("start_time", getattr(self.instance, "start_time", None))
+        end_time = attrs.get("end_time", getattr(self.instance, "end_time", None))
+        if start_time is not None and end_time is not None and start_time >= end_time:
+            raise serializers.ValidationError(
+                {"end_time": "Время окончания должно быть позже времени начала."}
+            )
+        return attrs

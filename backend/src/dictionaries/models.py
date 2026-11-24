@@ -154,3 +154,35 @@ class StaffPosition(TimestampedModel):
     def __str__(self) -> str:
         """Возвращает название административной должности."""
         return self.name
+
+
+class TeacherEmploymentType(TimestampedModel):
+    """График занятости преподавателя."""
+
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=150)
+    hours_per_week = models.PositiveSmallIntegerField()
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("-hours_per_week", "name")
+
+    def __str__(self) -> str:
+        """Возвращает название и нагрузку графика занятости."""
+        return f"{self.name} ({self.hours_per_week} ч/нед.)"
+
+
+class BellSchedule(TimestampedModel):
+    """Слот расписания звонков."""
+
+    lesson_number = models.PositiveSmallIntegerField(unique=True)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("lesson_number",)
+
+    def __str__(self) -> str:
+        """Возвращает номер урока и временной интервал."""
+        return f"Урок {self.lesson_number}: {self.start_time:%H:%M}–{self.end_time:%H:%M}"

@@ -11,23 +11,31 @@ import {
 import {
   type AgeCategory,
   AnchoredDropdown,
+  type BellSchedule,
   Button,
   createAgeCategory,
+  createBellSchedule,
   createCheckpointType,
   createClassroomEquipment,
+  createEmploymentType,
   createLanguage,
   createLevel,
   createStaffPosition,
   deleteAgeCategory,
+  deleteBellSchedule,
   deleteCheckpointType,
   deleteClassroomEquipment,
+  deleteEmploymentType,
   deleteLanguage,
   deleteLevel,
   deleteStaffPosition,
   RowActionsMenu,
+  type TeacherEmploymentType,
   updateAgeCategory,
+  updateBellSchedule,
   updateCheckpointType,
   updateClassroomEquipment,
+  updateEmploymentType,
   updateLanguage,
   updateLevel,
   updateStaffPosition,
@@ -37,8 +45,10 @@ import {
 
 import {
   AgeCategoryModal,
+  BellScheduleModal,
   DictionaryCodeNameModal,
   DictionaryDeleteConfirmModal,
+  EmploymentTypeModal,
 } from "../../components/DictionaryModals";
 
 interface CodeNameRow {
@@ -54,7 +64,11 @@ type CodeNameDictionaryKind =
   | "checkpointTypes"
   | "staffPositions";
 
-type AnyDictionaryKind = CodeNameDictionaryKind | "ageCategories";
+type AnyDictionaryKind =
+  | CodeNameDictionaryKind
+  | "ageCategories"
+  | "employmentTypes"
+  | "bellSchedules";
 
 interface DictionaryConfig {
   kind: CodeNameDictionaryKind;
@@ -131,28 +145,54 @@ function extractApiError(err: unknown, fallback: string): string {
   return fallback;
 }
 
-interface DictionaryTableCardProps {
-  title: string;
-  items: CodeNameRow[];
-  isLoading: boolean;
-  onAddClick: () => void;
-  onEditClick: (item: CodeNameRow) => void;
-  onDeleteClick: (item: CodeNameRow) => void;
+interface DictionaryColumn<TRow> {
+  key: string;
+  header: string;
+  widthClass?: string;
+  render: (row: TRow) => React.ReactNode;
 }
 
-function DictionaryTableCard({
+interface DictionaryTableCardProps<TRow extends { id: number }> {
+  title: string;
+  items: TRow[];
+  isLoading: boolean;
+  columns?: DictionaryColumn<TRow>[];
+  onAddClick: () => void;
+  onEditClick: (item: TRow) => void;
+  onDeleteClick: (item: TRow) => void;
+}
+
+function DictionaryTableCard<TRow extends { id: number }>({
   title,
   items,
   isLoading,
+  columns,
   onAddClick,
   onEditClick,
   onDeleteClick,
-}: DictionaryTableCardProps) {
+}: DictionaryTableCardProps<TRow>) {
   const [collapsed, setCollapsed] = React.useState(false);
   const [menuState, setMenuState] = React.useState<{
-    item: CodeNameRow;
+    item: TRow;
     anchorEl: HTMLElement;
   } | null>(null);
+
+  const resolvedColumns: DictionaryColumn<TRow>[] =
+    columns ??
+    ([
+      {
+        key: "code",
+        header: "Код",
+        widthClass: "w-[96px] shrink-0 font-medium",
+        render: (row) => (row as unknown as CodeNameRow).code,
+      },
+      {
+        key: "name",
+        header: "Название",
+        widthClass: "min-w-0 flex-1",
+        render: (row) => (row as unknown as CodeNameRow).name,
+      },
+    ] satisfies DictionaryColumn<TRow>[]);
 
   return (
     <div className="flex flex-col gap-3 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-5 py-[18px]">
@@ -188,8 +228,14 @@ function DictionaryTableCard({
       {!collapsed && (
         <div className="flex flex-col">
           <div className="flex items-center gap-3 rounded-[6px] bg-[var(--surface-card-subtle,#faf9f5)] px-2.5 py-2 text-[11px] font-medium text-[var(--text-muted,#718096)]">
-            <span className="w-[96px] shrink-0">Код</span>
-            <span className="min-w-0 flex-1">Название</span>
+            {resolvedColumns.map((col) => (
+              <span
+                key={col.key}
+                className={col.widthClass ?? "min-w-0 flex-1"}
+              >
+                {col.header}
+              </span>
+            ))}
             <span className="w-[56px] shrink-0 text-right">Действие</span>
           </div>
 
@@ -211,16 +257,20 @@ function DictionaryTableCard({
                     : ""
                 }`}
               >
-                <span className="w-[96px] shrink-0 truncate text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
-                  {item.code}
-                </span>
-                <span className="min-w-0 flex-1 text-[13px] text-[var(--text-primary,#1a202c)]">
-                  {item.name}
-                </span>
+                {resolvedColumns.map((col) => (
+                  <span
+                    key={col.key}
+                    className={`truncate text-[13px] text-[var(--text-primary,#1a202c)] ${
+                      col.widthClass ?? "min-w-0 flex-1"
+                    }`}
+                  >
+                    {col.render(item)}
+                  </span>
+                ))}
                 <div className="flex w-[56px] shrink-0 items-center justify-end">
                   <button
                     type="button"
-                    aria-label={`Действия для ${item.name}`}
+                    aria-label="Действия с записью"
                     onClick={(e) =>
                       setMenuState({ item, anchorEl: e.currentTarget })
                     }
@@ -285,6 +335,8 @@ export function StaffAndDictionariesPage() {
     classroomEquipment,
     checkpointTypes,
     staffPositions,
+    employmentTypes,
+    bellSchedules,
   } = useDictionaries();
 
   const [formModal, setFormModal] = React.useState<{
@@ -298,9 +350,20 @@ export function StaffAndDictionariesPage() {
     item?: AgeCategory;
   } | null>(null);
 
+  const [employmentModal, setEmploymentModal] = React.useState<{
+    mode: "create" | "edit";
+    item?: TeacherEmploymentType;
+  } | null>(null);
+
+  const [bellModal, setBellModal] = React.useState<{
+    mode: "create" | "edit";
+    item?: BellSchedule;
+  } | null>(null);
+
   const [deleteModal, setDeleteModal] = React.useState<{
     kind: AnyDictionaryKind;
-    item: CodeNameRow;
+    id: number;
+    label: string;
   } | null>(null);
 
   const invalidateDictionaries = () => {
@@ -380,6 +443,58 @@ export function StaffAndDictionariesPage() {
     },
   });
 
+  const saveEmploymentMutation = useMutation({
+    mutationFn: async ({
+      mode,
+      id,
+      values,
+    }: {
+      mode: "create" | "edit";
+      id?: number;
+      values: { code: string; name: string; hours_per_week: number };
+    }) => {
+      return mode === "create"
+        ? createEmploymentType(values)
+        : updateEmploymentType(id!, values);
+    },
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.mode === "create" ? "График добавлен." : "График обновлен.",
+      );
+      setEmploymentModal(null);
+      invalidateDictionaries();
+    },
+    onError: (err: unknown) => {
+      toast.error(extractApiError(err, "Не удалось сохранить график."));
+    },
+  });
+
+  const saveBellMutation = useMutation({
+    mutationFn: async ({
+      mode,
+      id,
+      values,
+    }: {
+      mode: "create" | "edit";
+      id?: number;
+      values: { lesson_number: number; start_time: string; end_time: string };
+    }) => {
+      return mode === "create"
+        ? createBellSchedule(values)
+        : updateBellSchedule(id!, values);
+    },
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.mode === "create" ? "Звонок добавлен." : "Звонок обновлен.",
+      );
+      setBellModal(null);
+      invalidateDictionaries();
+    },
+    onError: (err: unknown) => {
+      toast.error(extractApiError(err, "Не удалось сохранить звонок."));
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async ({
       kind,
@@ -406,6 +521,12 @@ export function StaffAndDictionariesPage() {
           break;
         case "staffPositions":
           await deleteStaffPosition(id);
+          break;
+        case "employmentTypes":
+          await deleteEmploymentType(id);
+          break;
+        case "bellSchedules":
+          await deleteBellSchedule(id);
           break;
       }
     },
@@ -449,7 +570,11 @@ export function StaffAndDictionariesPage() {
             setFormModal({ kind: "languages", mode: "edit", item })
           }
           onDeleteClick={(item) =>
-            setDeleteModal({ kind: "languages", item })
+            setDeleteModal({
+              kind: "languages",
+              id: item.id,
+              label: `${item.code} · ${item.name}`,
+            })
           }
         />
 
@@ -461,7 +586,13 @@ export function StaffAndDictionariesPage() {
           onEditClick={(item) =>
             setFormModal({ kind: "levels", mode: "edit", item })
           }
-          onDeleteClick={(item) => setDeleteModal({ kind: "levels", item })}
+          onDeleteClick={(item) =>
+            setDeleteModal({
+              kind: "levels",
+              id: item.id,
+              label: `${item.code} · ${item.name}`,
+            })
+          }
         />
 
         <DictionaryTableCard
@@ -469,16 +600,13 @@ export function StaffAndDictionariesPage() {
           items={ageCategories.data ?? []}
           isLoading={ageCategories.isLoading}
           onAddClick={() => setAgeModal({ mode: "create" })}
-          onEditClick={(item) => {
-            const full = (ageCategories.data ?? []).find(
-              (c) => c.id === item.id,
-            );
-            if (full) {
-              setAgeModal({ mode: "edit", item: full });
-            }
-          }}
+          onEditClick={(item) => setAgeModal({ mode: "edit", item })}
           onDeleteClick={(item) =>
-            setDeleteModal({ kind: "ageCategories", item })
+            setDeleteModal({
+              kind: "ageCategories",
+              id: item.id,
+              label: `${item.code} · ${item.name}`,
+            })
           }
         />
 
@@ -493,7 +621,11 @@ export function StaffAndDictionariesPage() {
             setFormModal({ kind: "classroomEquipment", mode: "edit", item })
           }
           onDeleteClick={(item) =>
-            setDeleteModal({ kind: "classroomEquipment", item })
+            setDeleteModal({
+              kind: "classroomEquipment",
+              id: item.id,
+              label: `${item.code} · ${item.name}`,
+            })
           }
         />
 
@@ -508,7 +640,11 @@ export function StaffAndDictionariesPage() {
             setFormModal({ kind: "checkpointTypes", mode: "edit", item })
           }
           onDeleteClick={(item) =>
-            setDeleteModal({ kind: "checkpointTypes", item })
+            setDeleteModal({
+              kind: "checkpointTypes",
+              id: item.id,
+              label: `${item.code} · ${item.name}`,
+            })
           }
         />
 
@@ -523,7 +659,81 @@ export function StaffAndDictionariesPage() {
             setFormModal({ kind: "staffPositions", mode: "edit", item })
           }
           onDeleteClick={(item) =>
-            setDeleteModal({ kind: "staffPositions", item })
+            setDeleteModal({
+              kind: "staffPositions",
+              id: item.id,
+              label: `${item.code} · ${item.name}`,
+            })
+          }
+        />
+
+        <DictionaryTableCard
+          title="Занятость преподавателей"
+          items={employmentTypes.data ?? []}
+          isLoading={employmentTypes.isLoading}
+          columns={[
+            {
+              key: "code",
+              header: "Код",
+              widthClass: "w-[90px] shrink-0 font-medium",
+              render: (row) => row.code,
+            },
+            {
+              key: "name",
+              header: "Название",
+              widthClass: "min-w-0 flex-1",
+              render: (row) => row.name,
+            },
+            {
+              key: "hours_per_week",
+              header: "Часов/нед.",
+              widthClass: "w-[72px] shrink-0",
+              render: (row) => row.hours_per_week,
+            },
+          ]}
+          onAddClick={() => setEmploymentModal({ mode: "create" })}
+          onEditClick={(item) => setEmploymentModal({ mode: "edit", item })}
+          onDeleteClick={(item) =>
+            setDeleteModal({
+              kind: "employmentTypes",
+              id: item.id,
+              label: `${item.code} · ${item.name}`,
+            })
+          }
+        />
+
+        <DictionaryTableCard
+          title="Расписание звонков"
+          items={bellSchedules.data ?? []}
+          isLoading={bellSchedules.isLoading}
+          columns={[
+            {
+              key: "lesson_number",
+              header: "Урок",
+              widthClass: "w-[56px] shrink-0 font-medium",
+              render: (row) => row.lesson_number,
+            },
+            {
+              key: "start_time",
+              header: "Начало",
+              widthClass: "min-w-0 flex-1",
+              render: (row) => row.start_time,
+            },
+            {
+              key: "end_time",
+              header: "Конец",
+              widthClass: "min-w-0 flex-1",
+              render: (row) => row.end_time,
+            },
+          ]}
+          onAddClick={() => setBellModal({ mode: "create" })}
+          onEditClick={(item) => setBellModal({ mode: "edit", item })}
+          onDeleteClick={(item) =>
+            setDeleteModal({
+              kind: "bellSchedules",
+              id: item.id,
+              label: `Урок ${item.lesson_number} (${item.start_time}–${item.end_time})`,
+            })
           }
         />
       </div>
@@ -591,18 +801,84 @@ export function StaffAndDictionariesPage() {
         />
       )}
 
+      {employmentModal && (
+        <EmploymentTypeModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setEmploymentModal(null);
+          }}
+          title={
+            employmentModal.mode === "create"
+              ? "Добавить график занятости"
+              : "Редактировать график занятости"
+          }
+          initialValues={
+            employmentModal.item
+              ? {
+                  code: employmentModal.item.code,
+                  name: employmentModal.item.name,
+                  hours_per_week: employmentModal.item.hours_per_week,
+                }
+              : undefined
+          }
+          submitLabel={
+            employmentModal.mode === "create" ? "Добавить" : "Сохранить"
+          }
+          loading={saveEmploymentMutation.isPending}
+          onSubmit={(values) =>
+            saveEmploymentMutation.mutate({
+              mode: employmentModal.mode,
+              id: employmentModal.item?.id,
+              values,
+            })
+          }
+        />
+      )}
+
+      {bellModal && (
+        <BellScheduleModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setBellModal(null);
+          }}
+          title={
+            bellModal.mode === "create"
+              ? "Добавить звонок в расписание"
+              : "Редактировать звонок в расписании"
+          }
+          initialValues={
+            bellModal.item
+              ? {
+                  lesson_number: bellModal.item.lesson_number,
+                  start_time: bellModal.item.start_time,
+                  end_time: bellModal.item.end_time,
+                }
+              : undefined
+          }
+          submitLabel={bellModal.mode === "create" ? "Добавить" : "Сохранить"}
+          loading={saveBellMutation.isPending}
+          onSubmit={(values) =>
+            saveBellMutation.mutate({
+              mode: bellModal.mode,
+              id: bellModal.item?.id,
+              values,
+            })
+          }
+        />
+      )}
+
       {deleteModal && (
         <DictionaryDeleteConfirmModal
           open
           onOpenChange={(open) => {
             if (!open) setDeleteModal(null);
           }}
-          itemLabel={`${deleteModal.item.code} · ${deleteModal.item.name}`}
+          itemLabel={deleteModal.label}
           loading={deleteMutation.isPending}
           onConfirm={() =>
             deleteMutation.mutate({
               kind: deleteModal.kind,
-              id: deleteModal.item.id,
+              id: deleteModal.id,
             })
           }
         />

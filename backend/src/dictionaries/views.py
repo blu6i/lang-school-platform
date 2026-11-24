@@ -4,6 +4,7 @@ from rest_framework import permissions, viewsets
 from src.core.permissions import IsManager
 from src.dictionaries.models import (
     AgeCategory,
+    BellSchedule,
     CheckpointType,
     Classroom,
     ClassroomEquipment,
@@ -13,9 +14,11 @@ from src.dictionaries.models import (
     RelationType,
     StaffPosition,
     StudyFormat,
+    TeacherEmploymentType,
 )
 from src.dictionaries.serializers import (
     AgeCategorySerializer,
+    BellScheduleSerializer,
     CheckpointTypeSerializer,
     ClassroomEquipmentSerializer,
     ClassroomSerializer,
@@ -25,6 +28,7 @@ from src.dictionaries.serializers import (
     RelationTypeSerializer,
     StaffPositionSerializer,
     StudyFormatSerializer,
+    TeacherEmploymentTypeSerializer,
 )
 
 
@@ -115,3 +119,17 @@ class StaffPositionViewSet(BaseDictionaryViewSet):
 
     queryset = StaffPosition.objects.filter(is_active=True)
     serializer_class = StaffPositionSerializer
+
+
+class TeacherEmploymentTypeViewSet(BaseDictionaryViewSet):
+    """Справочник занятости преподавателей."""
+
+    queryset = TeacherEmploymentType.objects.filter(is_active=True)
+    serializer_class = TeacherEmploymentTypeSerializer
+
+
+class BellScheduleViewSet(BaseDictionaryViewSet):
+    """Справочник расписания звонков."""
+
+    queryset = BellSchedule.objects.filter(is_active=True)
+    serializer_class = BellScheduleSerializer

@@ -2,6 +2,7 @@ from django.contrib import admin
 
 from src.dictionaries.models import (
     AgeCategory,
+    BellSchedule,
     CheckpointType,
     Classroom,
     ClassroomEquipment,
@@ -9,6 +10,7 @@ from src.dictionaries.models import (
     Level,
     StaffPosition,
     StudyFormat,
+    TeacherEmploymentType,
 )
 
 admin.site.register(Language)
@@ -19,3 +21,5 @@ admin.site.register(AgeCategory)
 admin.site.register(ClassroomEquipment)
 admin.site.register(CheckpointType)
 admin.site.register(StaffPosition)
+admin.site.register(TeacherEmploymentType)
+admin.site.register(BellSchedule)

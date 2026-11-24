@@ -359,3 +359,290 @@ export function AgeCategoryModal({
     </Dialog>
   );
 }
+
+export interface EmploymentTypeModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title?: string;
+  initialValues?: {
+    code: string;
+    name: string;
+    hours_per_week: number;
+  };
+  submitLabel?: string;
+  loading?: boolean;
+  onSubmit: (values: {
+    code: string;
+    name: string;
+    hours_per_week: number;
+  }) => void;
+}
+
+export function EmploymentTypeModal({
+  open,
+  onOpenChange,
+  title = "Добавить график занятости",
+  initialValues,
+  submitLabel = "Сохранить",
+  loading = false,
+  onSubmit,
+}: EmploymentTypeModalProps) {
+  const [code, setCode] = React.useState(initialValues?.code ?? "");
+  const [name, setName] = React.useState(initialValues?.name ?? "");
+  const [hours, setHours] = React.useState(
+    initialValues ? String(initialValues.hours_per_week) : "",
+  );
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      setCode(initialValues?.code ?? "");
+      setName(initialValues?.name ?? "");
+      setHours(initialValues ? String(initialValues.hours_per_week) : "");
+      setErrorMsg(null);
+    }
+  }, [open, initialValues]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedCode = code.trim();
+    const trimmedName = name.trim();
+    const hoursNum = Number(hours);
+    if (!trimmedCode || !trimmedName) {
+      setErrorMsg("Заполните код и название графика.");
+      return;
+    }
+    if (!hours.trim() || !Number.isInteger(hoursNum) || hoursNum <= 0) {
+      setErrorMsg("Укажите корректное количество часов в неделю (> 0).");
+      return;
+    }
+    onSubmit({
+      code: trimmedCode,
+      name: trimmedName,
+      hours_per_week: hoursNum,
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex w-[min(460px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
+        <div className="flex items-center justify-between gap-3">
+          <DialogTitle className="text-[18px] font-semibold leading-6 text-[var(--text-primary,#1a202c)]">
+            {title}
+          </DialogTitle>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Закрыть"
+            onClick={() => onOpenChange(false)}
+          >
+            <X className="size-4" />
+          </IconButton>
+        </div>
+
+        <p className="text-[13px] leading-[19px] text-[var(--text-secondary,#4a5568)]">
+          Используется при оформлении и расчёте нагрузки преподавателей.
+        </p>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <Input
+            label="Код"
+            required
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Например, STANDART"
+          />
+          <Input
+            label="Название"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Например, Стандарт (5/2)"
+          />
+          <Input
+            label="Количество часов в неделю"
+            required
+            type="number"
+            min={1}
+            max={168}
+            value={hours}
+            onChange={(e) => setHours(e.target.value)}
+            placeholder="40"
+          />
+
+          {errorMsg && (
+            <p className="text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
+              {errorMsg}
+            </p>
+          )}
+
+          <DialogFooter className="mt-0 flex items-center justify-end gap-2.5 pt-1 sm:space-x-0">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => onOpenChange(false)}
+            >
+              Отмена
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              loading={loading}
+            >
+              {submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export interface BellScheduleModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title?: string;
+  initialValues?: {
+    lesson_number: number;
+    start_time: string;
+    end_time: string;
+  };
+  submitLabel?: string;
+  loading?: boolean;
+  onSubmit: (values: {
+    lesson_number: number;
+    start_time: string;
+    end_time: string;
+  }) => void;
+}
+
+export function BellScheduleModal({
+  open,
+  onOpenChange,
+  title = "Добавить звонок в расписание",
+  initialValues,
+  submitLabel = "Сохранить",
+  loading = false,
+  onSubmit,
+}: BellScheduleModalProps) {
+  const [lessonNumber, setLessonNumber] = React.useState(
+    initialValues ? String(initialValues.lesson_number) : "",
+  );
+  const [startTime, setStartTime] = React.useState(
+    initialValues?.start_time ?? "",
+  );
+  const [endTime, setEndTime] = React.useState(initialValues?.end_time ?? "");
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      setLessonNumber(
+        initialValues ? String(initialValues.lesson_number) : "",
+      );
+      setStartTime(initialValues?.start_time ?? "");
+      setEndTime(initialValues?.end_time ?? "");
+      setErrorMsg(null);
+    }
+  }, [open, initialValues]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const num = Number(lessonNumber);
+    if (!lessonNumber.trim() || !Number.isInteger(num) || num < 1) {
+      setErrorMsg("Укажите корректный номер урока (>= 1).");
+      return;
+    }
+    const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!timeRe.test(startTime.trim()) || !timeRe.test(endTime.trim())) {
+      setErrorMsg("Укажите время начала и окончания в формате ЧЧ:ММ.");
+      return;
+    }
+    if (startTime.trim() >= endTime.trim()) {
+      setErrorMsg("Время окончания должно быть позже времени начала.");
+      return;
+    }
+    onSubmit({
+      lesson_number: num,
+      start_time: startTime.trim(),
+      end_time: endTime.trim(),
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex w-[min(460px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
+        <div className="flex items-center justify-between gap-3">
+          <DialogTitle className="text-[18px] font-semibold leading-6 text-[var(--text-primary,#1a202c)]">
+            {title}
+          </DialogTitle>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Закрыть"
+            onClick={() => onOpenChange(false)}
+          >
+            <X className="size-4" />
+          </IconButton>
+        </div>
+
+        <p className="text-[13px] leading-[19px] text-[var(--text-secondary,#4a5568)]">
+          Задайте номер урока и временной интервал занятия.
+        </p>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <Input
+            label="Номер урока"
+            required
+            type="number"
+            min={1}
+            max={50}
+            value={lessonNumber}
+            onChange={(e) => setLessonNumber(e.target.value)}
+            placeholder="1"
+          />
+          <Input
+            label="Начало занятия"
+            required
+            fieldType="time"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+          />
+          <Input
+            label="Конец занятия"
+            required
+            fieldType="time"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+          />
+
+          {errorMsg && (
+            <p className="text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
+              {errorMsg}
+            </p>
+          )}
+
+          <DialogFooter className="mt-0 flex items-center justify-end gap-2.5 pt-1 sm:space-x-0">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => onOpenChange(false)}
+            >
+              Отмена
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              loading={loading}
+            >
+              {submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

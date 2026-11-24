@@ -1,6 +1,7 @@
 import { apiClient } from "../../shared/api/axios";
 import type {
   AgeCategory,
+  BellSchedule,
   CheckpointType,
   Classroom,
   ClassroomEquipment,
@@ -10,6 +11,7 @@ import type {
   RelationType,
   StaffPosition,
   StudyFormat,
+  TeacherEmploymentType,
 } from "./types";
 
 function createDictionaryMutations<TItem, TCreate, TUpdate>(resource: string) {
@@ -171,3 +173,57 @@ const staffPositionMutations = createDictionaryMutations<
 export const createStaffPosition = staffPositionMutations.create;
 export const updateStaffPosition = staffPositionMutations.update;
 export const deleteStaffPosition = staffPositionMutations.remove;
+
+export async function getEmploymentTypes(): Promise<TeacherEmploymentType[]> {
+  const { data } = await apiClient.get<TeacherEmploymentType[]>(
+    "/dictionaries/employment-types/",
+  );
+  return data;
+}
+
+const employmentTypeMutations = createDictionaryMutations<
+  TeacherEmploymentType,
+  {
+    code: string;
+    name: string;
+    hours_per_week: number;
+    is_active?: boolean;
+  },
+  Partial<{
+    code: string;
+    name: string;
+    hours_per_week: number;
+    is_active: boolean;
+  }>
+>("employment-types");
+
+export const createEmploymentType = employmentTypeMutations.create;
+export const updateEmploymentType = employmentTypeMutations.update;
+export const deleteEmploymentType = employmentTypeMutations.remove;
+
+export async function getBellSchedules(): Promise<BellSchedule[]> {
+  const { data } = await apiClient.get<BellSchedule[]>(
+    "/dictionaries/bell-schedules/",
+  );
+  return data;
+}
+
+const bellScheduleMutations = createDictionaryMutations<
+  BellSchedule,
+  {
+    lesson_number: number;
+    start_time: string;
+    end_time: string;
+    is_active?: boolean;
+  },
+  Partial<{
+    lesson_number: number;
+    start_time: string;
+    end_time: string;
+    is_active: boolean;
+  }>
+>("bell-schedules");
+
+export const createBellSchedule = bellScheduleMutations.create;
+export const updateBellSchedule = bellScheduleMutations.update;
+export const deleteBellSchedule = bellScheduleMutations.remove;
