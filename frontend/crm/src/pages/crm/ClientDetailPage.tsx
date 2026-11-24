@@ -459,17 +459,6 @@ export function ClientDetailPage() {
               </div>
             </div>
 
-            <PropertyItem label="Согласие на обработку ПДн">
-              <StatusBadge
-                status={client.pdn_confirmed ? "active" : "in_progress"}
-                label={
-                  client.pdn_confirmed
-                    ? "Согласие действует"
-                    : "Требуется подтверждение"
-                }
-              />
-            </PropertyItem>
-
             {contractsQuery.isLoading ? (
               <p className="text-[13px] text-[var(--text-muted,#718096)]">
                 Загрузка договоров и согласий...
@@ -478,128 +467,179 @@ export function ClientDetailPage() {
               <p className="text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
                 Не удалось загрузить список договоров и согласий.
               </p>
-            ) : (contractsQuery.data ?? []).length === 0 ? (
-              <p className="text-[13px] text-[var(--text-muted,#718096)]">
-                Оформленных договоров и согласий пока нет.
-              </p>
             ) : (
               <div className="grid grid-cols-1 gap-[14px] md:grid-cols-3">
-                {(contractsQuery.data ?? []).map((contract: ClientContract) => {
-                  const audit = contract.latest_audit;
-                  const versionDate =
-                    audit?.document_effective_from ??
-                    audit?.performed_at ??
-                    contract.valid_from;
-                  const signMethodLabel = audit
-                    ? SIGN_METHOD_LABELS[audit.sign_method] ?? audit.sign_method
-                    : "—";
-                  const isPaper = audit?.sign_method === "paper";
-                  const caseNumber =
-                    contract.client_case_number ?? client.case_number ?? "—";
+                {(["education", "pdn", "marketing"] as const).map(
+                  (contractType) => {
+                    const contractsOfType = (contractsQuery.data ?? []).filter(
+                      (c) => c.contract_type === contractType,
+                    );
+                    const contract: ClientContract | undefined =
+                      contractsOfType.find((c) => c.status === "active") ??
+                      contractsOfType[0];
+                    const audit = contract?.latest_audit ?? null;
+                    const isSigned = Boolean(contract && audit);
+                    const isActive = contract?.status === "active";
 
-                  return (
-                    <div
-                      key={contract.id}
-                      className="flex flex-col gap-[12px] rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-[16px] py-[14px]"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex flex-col gap-[2px]">
-                          <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
-                            {CONTRACT_TYPE_LABELS[contract.contract_type]}
-                          </p>
-                          <p className="text-[12px] font-medium text-[var(--text-muted,#718096)]">
-                            {contract.contract_number}
-                          </p>
-                        </div>
-                        <StatusBadge
-                          status={
-                            contract.status === "active"
-                              ? "no_background"
-                              : "archived"
-                          }
-                          label={
-                            contract.status === "active"
-                              ? "Действует"
-                              : "Расторгнут"
-                          }
-                          className={
-                            contract.status === "active"
-                              ? "text-[var(--brand-primary,#2d5a4c)]"
-                              : undefined
-                          }
-                        />
-                      </div>
+                    const versionDate =
+                      audit?.document_effective_from ??
+                      audit?.performed_at ??
+                      contract?.valid_from ??
+                      "";
+                    const signMethodLabel = audit
+                      ? SIGN_METHOD_LABELS[audit.sign_method] ??
+                        audit.sign_method
+                      : "—";
+                    const isPaper = audit?.sign_method === "paper";
+                    const caseNumber =
+                      contract?.client_case_number ?? client.case_number ?? "—";
 
-                      <div className="h-px w-full bg-[var(--border-subtle,#ebe8df)]" />
-
-                      {audit && (
-                        <div className="flex flex-col gap-[6px] text-[12px]">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[var(--text-secondary,#4a5568)]">
-                              Способ
-                            </span>
-                            <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                              {signMethodLabel}
-                            </span>
+                    return (
+                      <div
+                        key={contractType}
+                        className="flex flex-col gap-[12px] rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-[16px] py-[14px]"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-col gap-[2px]">
+                            <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
+                              {CONTRACT_TYPE_LABELS[contractType]}
+                            </p>
+                            <p className="text-[12px] font-medium text-[var(--text-muted,#718096)]">
+                              {contract?.contract_number ?? "—"}
+                            </p>
                           </div>
+                          <StatusBadge
+                            status={
+                              !isSigned
+                                ? "no_background"
+                                : isActive
+                                  ? "no_background"
+                                  : "archived"
+                            }
+                            showLeadingIcon={isSigned}
+                            label={
+                              !isSigned
+                                ? "Не подписано"
+                                : isActive
+                                  ? "Действует"
+                                  : "Расторгнут"
+                            }
+                            className={
+                              !isSigned
+                                ? "text-[var(--text-muted,#718096)]"
+                                : isActive
+                                  ? "text-[var(--brand-primary,#2d5a4c)]"
+                                  : undefined
+                            }
+                          />
+                        </div>
 
-                          {isPaper ? (
-                            <>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[var(--text-secondary,#4a5568)]">
-                                  Дата подписания
-                                </span>
-                                <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                  {formatDateOnly(audit.performed_at)}
-                                </span>
-                              </div>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[var(--text-secondary,#4a5568)]">
-                                  Номер дела
-                                </span>
-                                <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                  {caseNumber}
-                                </span>
-                              </div>
-                            </>
-                          ) : (
-                            <>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[var(--text-secondary,#4a5568)]">
-                                  Дата и время
-                                </span>
-                                <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                  {formatDateTimeShort(audit.performed_at)}
-                                </span>
-                              </div>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[var(--text-secondary,#4a5568)]">
-                                  Версия оферты
-                                </span>
-                                <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                  {audit.document_version} от{" "}
-                                  {formatDateOnly(versionDate)}
-                                </span>
-                              </div>
-                              {audit.sign_identifier && (
+                        <div className="h-px w-full bg-[var(--border-subtle,#ebe8df)]" />
+
+                        {!isSigned || !audit ? (
+                          <div className="flex flex-col gap-[6px] text-[12px]">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[var(--text-secondary,#4a5568)]">
+                                Способ
+                              </span>
+                              <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                —
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[var(--text-secondary,#4a5568)]">
+                                Дата и время
+                              </span>
+                              <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                —
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[var(--text-secondary,#4a5568)]">
+                                Версия оферты
+                              </span>
+                              <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                —
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[var(--text-secondary,#4a5568)]">
+                                SMS-валидация
+                              </span>
+                              <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                —
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col gap-[6px] text-[12px]">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[var(--text-secondary,#4a5568)]">
+                                Способ
+                              </span>
+                              <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                {signMethodLabel}
+                              </span>
+                            </div>
+
+                            {isPaper ? (
+                              <>
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[var(--text-secondary,#4a5568)]">
-                                    {audit.sign_method === "sms_code"
-                                      ? "SMS-валидация"
-                                      : "Идентификатор"}
+                                    Дата подписания
                                   </span>
                                   <span className="font-medium text-[var(--text-primary,#1a202c)]">
-                                    {audit.sign_identifier}
+                                    {formatDateOnly(audit.performed_at)}
                                   </span>
                                 </div>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[var(--text-secondary,#4a5568)]">
+                                    Номер дела
+                                  </span>
+                                  <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                    {caseNumber}
+                                  </span>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[var(--text-secondary,#4a5568)]">
+                                    Дата и время
+                                  </span>
+                                  <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                    {formatDateTimeShort(audit.performed_at)}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[var(--text-secondary,#4a5568)]">
+                                    Версия оферты
+                                  </span>
+                                  <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                    {audit.document_version} от{" "}
+                                    {formatDateOnly(versionDate)}
+                                  </span>
+                                </div>
+                                {audit.sign_identifier && (
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[var(--text-secondary,#4a5568)]">
+                                      {audit.sign_method === "sms_code"
+                                        ? "SMS-валидация"
+                                        : "Идентификатор"}
+                                    </span>
+                                    <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                                      {audit.sign_identifier}
+                                    </span>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  },
+                )}
               </div>
             )}
           </div>
