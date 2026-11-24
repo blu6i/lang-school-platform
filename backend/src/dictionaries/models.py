@@ -92,3 +92,65 @@ class RelationType(TimestampedModel):
     def __str__(self) -> str:
         """Возвращает название типа связи."""
         return self.name
+
+
+class AgeCategory(TimestampedModel):
+    """Возрастная категория учащихся."""
+
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=100)
+    age_from = models.PositiveSmallIntegerField()
+    age_to = models.PositiveSmallIntegerField()
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("age_from", "age_to", "name")
+
+    def __str__(self) -> str:
+        """Возвращает код и название возрастной категории."""
+        return f"{self.code} — {self.name}"
+
+
+class ClassroomEquipment(TimestampedModel):
+    """Оснащение учебных кабинетов."""
+
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=150)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self) -> str:
+        """Возвращает название предмета оснащения."""
+        return self.name
+
+
+class CheckpointType(TimestampedModel):
+    """Тип контрольной точки."""
+
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=150)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self) -> str:
+        """Возвращает название типа контрольной точки."""
+        return self.name
+
+
+class StaffPosition(TimestampedModel):
+    """Административная должность сотрудника."""
+
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=150)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self) -> str:
+        """Возвращает название административной должности."""
+        return self.name

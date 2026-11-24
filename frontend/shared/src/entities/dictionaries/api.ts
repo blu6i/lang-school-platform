@@ -1,10 +1,14 @@
 import { apiClient } from "../../shared/api/axios";
 import type {
+  AgeCategory,
+  CheckpointType,
   Classroom,
+  ClassroomEquipment,
   ContactType,
   Language,
   Level,
   RelationType,
+  StaffPosition,
   StudyFormat,
 } from "./types";
 
@@ -87,3 +91,83 @@ export async function getRelationTypes(): Promise<RelationType[]> {
   );
   return data;
 }
+
+export async function getAgeCategories(): Promise<AgeCategory[]> {
+  const { data } = await apiClient.get<AgeCategory[]>(
+    "/dictionaries/age-categories/",
+  );
+  return data;
+}
+
+const ageCategoryMutations = createDictionaryMutations<
+  AgeCategory,
+  {
+    code: string;
+    name: string;
+    age_from: number;
+    age_to: number;
+    is_active?: boolean;
+  },
+  Partial<{
+    code: string;
+    name: string;
+    age_from: number;
+    age_to: number;
+    is_active: boolean;
+  }>
+>("age-categories");
+
+export const createAgeCategory = ageCategoryMutations.create;
+export const updateAgeCategory = ageCategoryMutations.update;
+export const deleteAgeCategory = ageCategoryMutations.remove;
+
+export async function getClassroomEquipment(): Promise<ClassroomEquipment[]> {
+  const { data } = await apiClient.get<ClassroomEquipment[]>(
+    "/dictionaries/classroom-equipment/",
+  );
+  return data;
+}
+
+const classroomEquipmentMutations = createDictionaryMutations<
+  ClassroomEquipment,
+  { code: string; name: string; is_active?: boolean },
+  Partial<{ code: string; name: string; is_active: boolean }>
+>("classroom-equipment");
+
+export const createClassroomEquipment = classroomEquipmentMutations.create;
+export const updateClassroomEquipment = classroomEquipmentMutations.update;
+export const deleteClassroomEquipment = classroomEquipmentMutations.remove;
+
+export async function getCheckpointTypes(): Promise<CheckpointType[]> {
+  const { data } = await apiClient.get<CheckpointType[]>(
+    "/dictionaries/checkpoint-types/",
+  );
+  return data;
+}
+
+const checkpointTypeMutations = createDictionaryMutations<
+  CheckpointType,
+  { code: string; name: string; is_active?: boolean },
+  Partial<{ code: string; name: string; is_active: boolean }>
+>("checkpoint-types");
+
+export const createCheckpointType = checkpointTypeMutations.create;
+export const updateCheckpointType = checkpointTypeMutations.update;
+export const deleteCheckpointType = checkpointTypeMutations.remove;
+
+export async function getStaffPositions(): Promise<StaffPosition[]> {
+  const { data } = await apiClient.get<StaffPosition[]>(
+    "/dictionaries/staff-positions/",
+  );
+  return data;
+}
+
+const staffPositionMutations = createDictionaryMutations<
+  StaffPosition,
+  { code: string; name: string; is_active?: boolean },
+  Partial<{ code: string; name: string; is_active: boolean }>
+>("staff-positions");
+
+export const createStaffPosition = staffPositionMutations.create;
+export const updateStaffPosition = staffPositionMutations.update;
+export const deleteStaffPosition = staffPositionMutations.remove;

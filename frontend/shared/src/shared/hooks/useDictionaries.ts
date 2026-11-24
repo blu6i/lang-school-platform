@@ -1,11 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 
 import {
+  getAgeCategories,
+  getCheckpointTypes,
+  getClassroomEquipment,
   getClassrooms,
   getContactTypes,
   getLanguages,
   getLevels,
   getRelationTypes,
+  getStaffPositions,
   getStudyFormats,
 } from "../../entities/dictionaries/api";
 
@@ -57,6 +61,38 @@ export function useRelationTypes() {
   });
 }
 
+export function useAgeCategories() {
+  return useQuery({
+    queryKey: ["dictionaries", "age-categories"],
+    queryFn: getAgeCategories,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useClassroomEquipment() {
+  return useQuery({
+    queryKey: ["dictionaries", "classroom-equipment"],
+    queryFn: getClassroomEquipment,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useCheckpointTypes() {
+  return useQuery({
+    queryKey: ["dictionaries", "checkpoint-types"],
+    queryFn: getCheckpointTypes,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useStaffPositions() {
+  return useQuery({
+    queryKey: ["dictionaries", "staff-positions"],
+    queryFn: getStaffPositions,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 export function useDictionaries() {
   const languages = useLanguages();
   const levels = useLevels();
@@ -64,6 +100,10 @@ export function useDictionaries() {
   const studyFormats = useStudyFormats();
   const contactTypes = useContactTypes();
   const relationTypes = useRelationTypes();
+  const ageCategories = useAgeCategories();
+  const classroomEquipment = useClassroomEquipment();
+  const checkpointTypes = useCheckpointTypes();
+  const staffPositions = useStaffPositions();
 
   return {
     languages,
@@ -72,12 +112,20 @@ export function useDictionaries() {
     studyFormats,
     contactTypes,
     relationTypes,
+    ageCategories,
+    classroomEquipment,
+    checkpointTypes,
+    staffPositions,
     isLoading:
       languages.isLoading ||
       levels.isLoading ||
       classrooms.isLoading ||
       studyFormats.isLoading ||
       contactTypes.isLoading ||
-      relationTypes.isLoading,
+      relationTypes.isLoading ||
+      ageCategories.isLoading ||
+      classroomEquipment.isLoading ||
+      checkpointTypes.isLoading ||
+      staffPositions.isLoading,
   };
 }

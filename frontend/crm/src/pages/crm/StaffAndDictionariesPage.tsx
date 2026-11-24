@@ -9,20 +9,34 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  type AgeCategory,
   AnchoredDropdown,
   Button,
+  createAgeCategory,
+  createCheckpointType,
+  createClassroomEquipment,
   createLanguage,
   createLevel,
+  createStaffPosition,
+  deleteAgeCategory,
+  deleteCheckpointType,
+  deleteClassroomEquipment,
   deleteLanguage,
   deleteLevel,
+  deleteStaffPosition,
   RowActionsMenu,
+  updateAgeCategory,
+  updateCheckpointType,
+  updateClassroomEquipment,
   updateLanguage,
   updateLevel,
+  updateStaffPosition,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
 
 import {
+  AgeCategoryModal,
   DictionaryCodeNameModal,
   DictionaryDeleteConfirmModal,
 } from "../../components/DictionaryModals";
@@ -33,19 +47,27 @@ interface CodeNameRow {
   name: string;
 }
 
-type DictionaryKind = "languages" | "levels";
+type CodeNameDictionaryKind =
+  | "languages"
+  | "levels"
+  | "classroomEquipment"
+  | "checkpointTypes"
+  | "staffPositions";
+
+type AnyDictionaryKind = CodeNameDictionaryKind | "ageCategories";
 
 interface DictionaryConfig {
-  kind: DictionaryKind;
+  kind: CodeNameDictionaryKind;
   title: string;
   createTitle: string;
   editTitle: string;
   description: string;
+  nameLabel?: string;
   codePlaceholder: string;
   namePlaceholder: string;
 }
 
-const DICTIONARY_CONFIGS: Record<DictionaryKind, DictionaryConfig> = {
+const DICTIONARY_CONFIGS: Record<CodeNameDictionaryKind, DictionaryConfig> = {
   languages: {
     kind: "languages",
     title: "Изучаемые языки",
@@ -64,6 +86,34 @@ const DICTIONARY_CONFIGS: Record<DictionaryKind, DictionaryConfig> = {
     description: "Укажите код уровня и его отображаемое название.",
     codePlaceholder: "Например, 1-LVL",
     namePlaceholder: "Например, Начальный (A1)",
+  },
+  classroomEquipment: {
+    kind: "classroomEquipment",
+    title: "Оснащение кабинетов",
+    createTitle: "Оснащение кабинетов",
+    editTitle: "Редактировать оснащение кабинета",
+    description: "Укажите код и название предмета оснащения.",
+    nameLabel: "Название предмета",
+    codePlaceholder: "Например, PC",
+    namePlaceholder: "Например, Персональный компьютер",
+  },
+  checkpointTypes: {
+    kind: "checkpointTypes",
+    title: "Типы контрольных точек",
+    createTitle: "Тип контрольной точки",
+    editTitle: "Редактировать тип контрольной точки",
+    description: "Укажите код и название типа контрольной точки.",
+    codePlaceholder: "Например, CS",
+    namePlaceholder: "Например, Контрольная работа",
+  },
+  staffPositions: {
+    kind: "staffPositions",
+    title: "Административные должности",
+    createTitle: "Административная должность",
+    editTitle: "Редактировать административную должность",
+    description: "Укажите код и название должности сотрудника.",
+    codePlaceholder: "Например, TEACHER",
+    namePlaceholder: "Например, Преподаватель",
   },
 };
 
@@ -228,16 +278,28 @@ function DictionaryTableCard({
 export function StaffAndDictionariesPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { languages, levels } = useDictionaries();
+  const {
+    languages,
+    levels,
+    ageCategories,
+    classroomEquipment,
+    checkpointTypes,
+    staffPositions,
+  } = useDictionaries();
 
   const [formModal, setFormModal] = React.useState<{
-    kind: DictionaryKind;
+    kind: CodeNameDictionaryKind;
     mode: "create" | "edit";
     item?: CodeNameRow;
   } | null>(null);
 
+  const [ageModal, setAgeModal] = React.useState<{
+    mode: "create" | "edit";
+    item?: AgeCategory;
+  } | null>(null);
+
   const [deleteModal, setDeleteModal] = React.useState<{
-    kind: DictionaryKind;
+    kind: AnyDictionaryKind;
     item: CodeNameRow;
   } | null>(null);
 
@@ -252,19 +314,33 @@ export function StaffAndDictionariesPage() {
       id,
       values,
     }: {
-      kind: DictionaryKind;
+      kind: CodeNameDictionaryKind;
       mode: "create" | "edit";
       id?: number;
       values: { code: string; name: string };
     }) => {
-      if (kind === "languages") {
-        return mode === "create"
-          ? createLanguage(values)
-          : updateLanguage(id!, values);
+      switch (kind) {
+        case "languages":
+          return mode === "create"
+            ? createLanguage(values)
+            : updateLanguage(id!, values);
+        case "levels":
+          return mode === "create"
+            ? createLevel(values)
+            : updateLevel(id!, values);
+        case "classroomEquipment":
+          return mode === "create"
+            ? createClassroomEquipment(values)
+            : updateClassroomEquipment(id!, values);
+        case "checkpointTypes":
+          return mode === "create"
+            ? createCheckpointType(values)
+            : updateCheckpointType(id!, values);
+        case "staffPositions":
+          return mode === "create"
+            ? createStaffPosition(values)
+            : updateStaffPosition(id!, values);
       }
-      return mode === "create"
-        ? createLevel(values)
-        : updateLevel(id!, values);
     },
     onSuccess: (_data, vars) => {
       toast.success(
@@ -278,18 +354,59 @@ export function StaffAndDictionariesPage() {
     },
   });
 
+  const saveAgeMutation = useMutation({
+    mutationFn: async ({
+      mode,
+      id,
+      values,
+    }: {
+      mode: "create" | "edit";
+      id?: number;
+      values: { code: string; name: string; age_from: number; age_to: number };
+    }) => {
+      return mode === "create"
+        ? createAgeCategory(values)
+        : updateAgeCategory(id!, values);
+    },
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.mode === "create" ? "Категория добавлена." : "Категория обновлена.",
+      );
+      setAgeModal(null);
+      invalidateDictionaries();
+    },
+    onError: (err: unknown) => {
+      toast.error(extractApiError(err, "Не удалось сохранить категорию."));
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async ({
       kind,
       id,
     }: {
-      kind: DictionaryKind;
+      kind: AnyDictionaryKind;
       id: number;
     }) => {
-      if (kind === "languages") {
-        await deleteLanguage(id);
-      } else {
-        await deleteLevel(id);
+      switch (kind) {
+        case "languages":
+          await deleteLanguage(id);
+          break;
+        case "levels":
+          await deleteLevel(id);
+          break;
+        case "ageCategories":
+          await deleteAgeCategory(id);
+          break;
+        case "classroomEquipment":
+          await deleteClassroomEquipment(id);
+          break;
+        case "checkpointTypes":
+          await deleteCheckpointType(id);
+          break;
+        case "staffPositions":
+          await deleteStaffPosition(id);
+          break;
       }
     },
     onSuccess: () => {
@@ -301,7 +418,7 @@ export function StaffAndDictionariesPage() {
       toast.error(
         extractApiError(
           err,
-          "Не удалось удалить запись (возможно, она используется в группах или заявках).",
+          "Не удалось удалить запись (возможно, она используется в других разделах).",
         ),
       );
     },
@@ -346,6 +463,69 @@ export function StaffAndDictionariesPage() {
           }
           onDeleteClick={(item) => setDeleteModal({ kind: "levels", item })}
         />
+
+        <DictionaryTableCard
+          title="Возрастные категории"
+          items={ageCategories.data ?? []}
+          isLoading={ageCategories.isLoading}
+          onAddClick={() => setAgeModal({ mode: "create" })}
+          onEditClick={(item) => {
+            const full = (ageCategories.data ?? []).find(
+              (c) => c.id === item.id,
+            );
+            if (full) {
+              setAgeModal({ mode: "edit", item: full });
+            }
+          }}
+          onDeleteClick={(item) =>
+            setDeleteModal({ kind: "ageCategories", item })
+          }
+        />
+
+        <DictionaryTableCard
+          title={DICTIONARY_CONFIGS.classroomEquipment.title}
+          items={classroomEquipment.data ?? []}
+          isLoading={classroomEquipment.isLoading}
+          onAddClick={() =>
+            setFormModal({ kind: "classroomEquipment", mode: "create" })
+          }
+          onEditClick={(item) =>
+            setFormModal({ kind: "classroomEquipment", mode: "edit", item })
+          }
+          onDeleteClick={(item) =>
+            setDeleteModal({ kind: "classroomEquipment", item })
+          }
+        />
+
+        <DictionaryTableCard
+          title={DICTIONARY_CONFIGS.checkpointTypes.title}
+          items={checkpointTypes.data ?? []}
+          isLoading={checkpointTypes.isLoading}
+          onAddClick={() =>
+            setFormModal({ kind: "checkpointTypes", mode: "create" })
+          }
+          onEditClick={(item) =>
+            setFormModal({ kind: "checkpointTypes", mode: "edit", item })
+          }
+          onDeleteClick={(item) =>
+            setDeleteModal({ kind: "checkpointTypes", item })
+          }
+        />
+
+        <DictionaryTableCard
+          title={DICTIONARY_CONFIGS.staffPositions.title}
+          items={staffPositions.data ?? []}
+          isLoading={staffPositions.isLoading}
+          onAddClick={() =>
+            setFormModal({ kind: "staffPositions", mode: "create" })
+          }
+          onEditClick={(item) =>
+            setFormModal({ kind: "staffPositions", mode: "edit", item })
+          }
+          onDeleteClick={(item) =>
+            setDeleteModal({ kind: "staffPositions", item })
+          }
+        />
       </div>
 
       {activeConfig && formModal && (
@@ -360,6 +540,7 @@ export function StaffAndDictionariesPage() {
               : activeConfig.editTitle
           }
           description={activeConfig.description}
+          nameLabel={activeConfig.nameLabel}
           codePlaceholder={activeConfig.codePlaceholder}
           namePlaceholder={activeConfig.namePlaceholder}
           initialCode={formModal.item?.code ?? ""}
@@ -371,6 +552,39 @@ export function StaffAndDictionariesPage() {
               kind: formModal.kind,
               mode: formModal.mode,
               id: formModal.item?.id,
+              values,
+            })
+          }
+        />
+      )}
+
+      {ageModal && (
+        <AgeCategoryModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setAgeModal(null);
+          }}
+          title={
+            ageModal.mode === "create"
+              ? "Возрастная категория"
+              : "Редактировать возрастную категорию"
+          }
+          initialValues={
+            ageModal.item
+              ? {
+                  code: ageModal.item.code,
+                  name: ageModal.item.name,
+                  age_from: ageModal.item.age_from,
+                  age_to: ageModal.item.age_to,
+                }
+              : undefined
+          }
+          submitLabel={ageModal.mode === "create" ? "Добавить" : "Сохранить"}
+          loading={saveAgeMutation.isPending}
+          onSubmit={(values) =>
+            saveAgeMutation.mutate({
+              mode: ageModal.mode,
+              id: ageModal.item?.id,
               values,
             })
           }

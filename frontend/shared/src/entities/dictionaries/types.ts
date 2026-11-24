@@ -41,3 +41,33 @@ export interface RelationType {
   name: string;
   is_active: boolean;
 }
+
+export interface AgeCategory {
+  id: number;
+  code: string;
+  name: string;
+  age_from: number;
+  age_to: number;
+  is_active: boolean;
+}
+
+export interface ClassroomEquipment {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
+}
+
+export interface CheckpointType {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
+}
+
+export interface StaffPosition {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
+}

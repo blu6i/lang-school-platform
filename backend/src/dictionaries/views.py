@@ -3,19 +3,27 @@ from rest_framework import permissions, viewsets
 
 from src.core.permissions import IsManager
 from src.dictionaries.models import (
+    AgeCategory,
+    CheckpointType,
     Classroom,
+    ClassroomEquipment,
     ContactType,
     Language,
     Level,
     RelationType,
+    StaffPosition,
     StudyFormat,
 )
 from src.dictionaries.serializers import (
+    AgeCategorySerializer,
+    CheckpointTypeSerializer,
+    ClassroomEquipmentSerializer,
     ClassroomSerializer,
     ContactTypeSerializer,
     LanguageSerializer,
     LevelSerializer,
     RelationTypeSerializer,
+    StaffPositionSerializer,
     StudyFormatSerializer,
 )
 
@@ -79,3 +87,31 @@ class RelationTypeViewSet(BaseDictionaryViewSet):
 
     queryset = RelationType.objects.filter(is_active=True)
     serializer_class = RelationTypeSerializer
+
+
+class AgeCategoryViewSet(BaseDictionaryViewSet):
+    """Справочник возрастных категорий."""
+
+    queryset = AgeCategory.objects.filter(is_active=True)
+    serializer_class = AgeCategorySerializer
+
+
+class ClassroomEquipmentViewSet(BaseDictionaryViewSet):
+    """Справочник оснащения кабинетов."""
+
+    queryset = ClassroomEquipment.objects.filter(is_active=True)
+    serializer_class = ClassroomEquipmentSerializer
+
+
+class CheckpointTypeViewSet(BaseDictionaryViewSet):
+    """Справочник типов контрольных точек."""
+
+    queryset = CheckpointType.objects.filter(is_active=True)
+    serializer_class = CheckpointTypeSerializer
+
+
+class StaffPositionViewSet(BaseDictionaryViewSet):
+    """Справочник административных должностей."""
+
+    queryset = StaffPosition.objects.filter(is_active=True)
+    serializer_class = StaffPositionSerializer
