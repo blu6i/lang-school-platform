@@ -1,14 +1,27 @@
+import { z } from "zod";
+
 import { apiClient } from "../../shared/api/axios";
-import type { ClientProfile } from "../user/types";
+import { parseApiResponse } from "../../shared/api/validate";
+import {
+  ApplicationCreateClientResponseSchema,
+  ApplicationEnrollResponseSchema,
+  GroupApplicationAuditSchema,
+  GroupApplicationDetailSchema,
+  GroupApplicationSchema,
+  RelatedApplicationBriefSchema,
+} from "./schemas";
 import type {
   Application,
   ApplicationCreateClientPayload,
+  ApplicationCreateClientResponse,
   ApplicationCreatePayload,
   ApplicationEnrollPayload,
+  ApplicationEnrollResponse,
   ApplicationNotePayload,
   ApplicationStatusTransitionPayload,
   ApplicationUpdatePayload,
   GroupApplication,
+  GroupApplicationAudit,
   GroupApplicationDetail,
   PublicApplicationCreatePayload,
   RelatedApplicationBrief,
@@ -32,11 +45,15 @@ export async function createApplication(
 export async function createPublicApplication(
   payload: PublicApplicationCreatePayload,
 ): Promise<GroupApplication> {
-  const { data } = await apiClient.post<GroupApplication>(
+  const { data } = await apiClient.post<unknown>(
     "/admissions/applications/public/",
     payload,
   );
-  return data;
+  return parseApiResponse(
+    GroupApplicationSchema,
+    data,
+    "POST /admissions/applications/public/",
+  );
 }
 
 export async function getApplicationsList(params?: {
@@ -46,112 +63,156 @@ export async function getApplicationsList(params?: {
   status?: string;
   submission_channel?: string;
 }): Promise<GroupApplication[]> {
-  const { data } = await apiClient.get<GroupApplication[]>(
+  const { data } = await apiClient.get<unknown>(
     "/admissions/applications/",
     { params },
   );
-  return data;
+  return parseApiResponse(
+    z.array(GroupApplicationSchema),
+    data,
+    "GET /admissions/applications/",
+  );
 }
 
 export async function getApplicationById(
   id: number,
 ): Promise<GroupApplicationDetail> {
-  const { data } = await apiClient.get<GroupApplicationDetail>(
+  const { data } = await apiClient.get<unknown>(
     `/admissions/applications/${id}/`,
   );
-  return data;
+  return parseApiResponse(
+    GroupApplicationDetailSchema,
+    data,
+    `GET /admissions/applications/${id}/`,
+  );
 }
 
 export async function updateApplication(
   id: number,
   payload: ApplicationUpdatePayload,
 ): Promise<GroupApplicationDetail> {
-  const { data } = await apiClient.patch<GroupApplicationDetail>(
+  const { data } = await apiClient.patch<unknown>(
     `/admissions/applications/${id}/`,
     payload,
   );
-  return data;
+  return parseApiResponse(
+    GroupApplicationDetailSchema,
+    data,
+    `PATCH /admissions/applications/${id}/`,
+  );
 }
 
 export async function getRelatedApplications(
   id: number,
 ): Promise<RelatedApplicationBrief[]> {
-  const { data } = await apiClient.get<RelatedApplicationBrief[]>(
+  const { data } = await apiClient.get<unknown>(
     `/admissions/applications/${id}/related/`,
   );
-  return data;
+  return parseApiResponse(
+    z.array(RelatedApplicationBriefSchema),
+    data,
+    `GET /admissions/applications/${id}/related/`,
+  );
 }
 
 export async function transitionApplicationStatus(
   id: number,
   payload: ApplicationStatusTransitionPayload,
-): Promise<GroupApplicationDetail> {
-  const { data } = await apiClient.post<GroupApplicationDetail>(
+): Promise<GroupApplication> {
+  const { data } = await apiClient.post<unknown>(
     `/admissions/applications/${id}/status/`,
     payload,
   );
-  return data;
+  return parseApiResponse(
+    GroupApplicationSchema,
+    data,
+    `POST /admissions/applications/${id}/status/`,
+  );
 }
 
 export async function createClientFromApplication(
   id: number,
   payload: ApplicationCreateClientPayload,
-): Promise<{ application: GroupApplicationDetail; client: ClientProfile }> {
-  const { data } = await apiClient.post<{
-    application: GroupApplicationDetail;
-    client: ClientProfile;
-  }>(`/admissions/applications/${id}/create-client/`, payload);
-  return data;
+): Promise<ApplicationCreateClientResponse> {
+  const { data } = await apiClient.post<unknown>(
+    `/admissions/applications/${id}/create-client/`,
+    payload,
+  );
+  return parseApiResponse(
+    ApplicationCreateClientResponseSchema,
+    data,
+    `POST /admissions/applications/${id}/create-client/`,
+  );
 }
 
 export async function enrollApplication(
   id: number,
   payload: ApplicationEnrollPayload,
-): Promise<GroupApplicationDetail> {
-  const { data } = await apiClient.post<GroupApplicationDetail>(
+): Promise<ApplicationEnrollResponse> {
+  const { data } = await apiClient.post<unknown>(
     `/admissions/applications/${id}/enroll/`,
     payload,
   );
-  return data;
+  return parseApiResponse(
+    ApplicationEnrollResponseSchema,
+    data,
+    `POST /admissions/applications/${id}/enroll/`,
+  );
 }
 
 export async function duplicateApplication(
   id: number,
 ): Promise<GroupApplicationDetail> {
-  const { data } = await apiClient.post<GroupApplicationDetail>(
+  const { data } = await apiClient.post<unknown>(
     `/admissions/applications/${id}/duplicate/`,
     {},
   );
-  return data;
+  return parseApiResponse(
+    GroupApplicationDetailSchema,
+    data,
+    `POST /admissions/applications/${id}/duplicate/`,
+  );
 }
 
 export async function addApplicationNote(
   id: number,
   payload: ApplicationNotePayload,
-): Promise<GroupApplicationDetail> {
-  const { data } = await apiClient.post<GroupApplicationDetail>(
+): Promise<GroupApplicationAudit> {
+  const { data } = await apiClient.post<unknown>(
     `/admissions/applications/${id}/notes/`,
     payload,
   );
-  return data;
+  return parseApiResponse(
+    GroupApplicationAuditSchema,
+    data,
+    `POST /admissions/applications/${id}/notes/`,
+  );
 }
 
 export async function takeApplicationInWork(
   id: number,
 ): Promise<GroupApplicationDetail> {
-  const { data } = await apiClient.post<GroupApplicationDetail>(
+  const { data } = await apiClient.post<unknown>(
     `/admissions/applications/${id}/take/`,
     {},
   );
-  return data;
+  return parseApiResponse(
+    GroupApplicationDetailSchema,
+    data,
+    `POST /admissions/applications/${id}/take/`,
+  );
 }
 
 export async function releaseApplicationLock(
   id: number,
 ): Promise<GroupApplicationDetail> {
-  const { data } = await apiClient.post<GroupApplicationDetail>(
+  const { data } = await apiClient.post<unknown>(
     `/admissions/applications/${id}/release/`,
     {},
   );
-  return data;
+  return parseApiResponse(
+    GroupApplicationDetailSchema,
+    data,
+    `POST /admissions/applications/${id}/release/`,
+  );
 }

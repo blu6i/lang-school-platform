@@ -277,7 +277,7 @@ export function ApplicationDetailPage() {
     mutationFn: () => {
       const trimmedBirth = birthDate.trim();
       const isoBirth = toIsoDate(trimmedBirth);
-      if (trimmedBirth && !isoBirth) {
+      if (!isoBirth) {
         throw new Error("INVALID_BIRTH_DATE");
       }
       const normalizedPhone = normalizePhone(phone);

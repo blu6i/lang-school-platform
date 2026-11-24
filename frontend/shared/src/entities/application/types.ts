@@ -1,4 +1,4 @@
-import type { ClientDetail } from "../user/types";
+import type { ClientDetail, ClientProfile } from "../user/types";
 
 export type ApplicationStatus =
   | "new"
@@ -53,7 +53,7 @@ export interface GuestChild {
 
 export interface GroupApplicationAudit {
   id: number;
-  previous_status: string;
+  previous_status: string | null;
   new_status: string;
   description: string;
   changed_employee: number | null;
@@ -68,9 +68,9 @@ export interface GroupApplication {
   target_guest_child: GuestChild | null;
   target_client_child: number | null;
   converted_client: number | null;
-  submission_channel: "public" | "cabinet" | "crm";
+  submission_channel: "website" | "cabinet" | "crm";
   created_employee: number | null;
-  target_language: number;
+  target_language: number | null;
   target_level: number | null;
   client_description: string;
   target_group: number | null;
@@ -89,7 +89,7 @@ export interface RelatedApplicationBrief {
   id: number;
   current_status: ApplicationStatus;
   submission_channel: string;
-  target_language: number;
+  target_language: number | null;
   target_level: number | null;
   target_group: number | null;
   target_group_name: string | null;
@@ -109,14 +109,37 @@ export interface ApplicationCreateClientPayload {
   first_name: string;
   last_name: string;
   middle_name?: string;
-  birth_date?: string | null;
+  birth_date: string;
   phone?: string | null;
   email?: string | null;
+  relation_type_id?: number | null;
+  parent?: {
+    first_name: string;
+    last_name: string;
+    middle_name?: string;
+    birth_date?: string | null;
+    phone: string;
+    email?: string | null;
+  } | null;
+}
+
+export interface ApplicationCreateClientResponse {
+  application: GroupApplicationDetail;
+  client: ClientProfile;
+  parent?: ClientProfile;
 }
 
 export interface ApplicationEnrollPayload {
   group_id?: number | null;
   client_id?: number | null;
+}
+
+export interface ApplicationEnrollResponse {
+  group_member_id: number;
+  client_id: number;
+  group_id: number;
+  is_active: boolean;
+  has_pdn_consent: boolean;
 }
 
 export interface ApplicationNotePayload {
@@ -148,9 +171,12 @@ export interface PublicApplicationCreatePayload {
 
 export interface ApplicationUpdatePayload {
   target_group_id?: number | null;
-  target_language_id?: number;
+  target_language_id?: number | null;
   target_level_id?: number | null;
   client_description?: string;
+  client_applicant_id?: number | null;
+  target_client_child_id?: number | null;
+  converted_client_id?: number | null;
 }
 
 export interface ApplicationStatusTransitionPayload {
