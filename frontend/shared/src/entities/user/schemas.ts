@@ -13,7 +13,7 @@ export const ClientLifecycleStatusSchema = z.enum(["active", "archived"]);
 export const UserSchema = z.object({
   id: z.number(),
   username: z.string().nullable(),
-  email: z.string(),
+  email: z.string().nullable(),
   first_name: z.string(),
   last_name: z.string(),
   middle_name: z.string(),

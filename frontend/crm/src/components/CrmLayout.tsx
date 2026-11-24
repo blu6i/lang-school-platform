@@ -62,7 +62,7 @@ function formatShortName(user: User | null): string {
     const middleInitial = user.middle_name ? ` ${user.middle_name.charAt(0)}.` : "";
     return `${user.last_name} ${firstInitial}${middleInitial}`;
   }
-  return user.email;
+  return user.email ?? user.primary_phone ?? "Пользователь";
 }
 
 const ROLE_LABELS: Record<string, string> = {

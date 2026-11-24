@@ -237,6 +237,9 @@ export function ClientDetailPage() {
       void queryClient.invalidateQueries({
         queryKey: ["users", "client", clientId],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ["users", "clients"],
+      });
     },
   });
 

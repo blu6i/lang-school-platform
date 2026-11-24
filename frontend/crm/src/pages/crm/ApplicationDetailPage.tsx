@@ -222,7 +222,10 @@ export function ApplicationDetailPage() {
         matchedClient.user.middle_name,
       ]
         .filter(Boolean)
-        .join(" ") || matchedClient.user.email;
+        .join(" ") ||
+      matchedClient.user.email ||
+      matchedClient.user.primary_phone ||
+      "Клиент";
 
     const list: SubjectOption[] = [
       {
