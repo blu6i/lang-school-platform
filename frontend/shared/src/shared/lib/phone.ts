@@ -34,28 +34,32 @@ export function normalizePhone(raw: string): string | null {
 }
 
 /**
- * Formats a phone input value as `(XXX) XXX-XX-XX` without silently
- * truncating invalid-length numbers or stripping non-`+7` country codes.
+ * Formats a phone input value as `(XXX) XXX-XX-XX`, strictly limiting it to
+ * 10 national digits while stripping `+7`, `7`, or `8` on full-number paste.
  */
 export function formatPhoneMask(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
 
-  const hasExplicitPlus = trimmed.startsWith("+");
-  if (hasExplicitPlus && !trimmed.startsWith("+7")) {
+  const isAlreadyMasked = trimmed.startsWith("(");
+  const hasExplicitPlus7 = trimmed.startsWith("+7");
+  if (trimmed.startsWith("+") && !hasExplicitPlus7) {
     return raw;
   }
 
-  const source = hasExplicitPlus ? trimmed.slice(2) : trimmed;
+  const source = hasExplicitPlus7 ? trimmed.slice(2) : trimmed;
   let digits = source.replace(/\D/g, "");
 
-  if (!hasExplicitPlus && digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
+  if (
+    !isAlreadyMasked &&
+    !hasExplicitPlus7 &&
+    digits.length >= 11 &&
+    (digits.startsWith("7") || digits.startsWith("8"))
+  ) {
     digits = digits.slice(1);
   }
 
-  if (digits.length > 10) {
-    return raw;
-  }
+  digits = digits.slice(0, 10);
 
   if (!digits) return "";
   const p1 = digits.slice(0, 3);
