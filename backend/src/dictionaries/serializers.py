@@ -1,8 +1,9 @@
 """Сериализаторы справочников."""
 from datetime import date, datetime, timedelta
 
-from django.db import transaction
+from django.db import models, transaction
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from src.dictionaries.models import (
     AgeCategory,
@@ -23,12 +24,37 @@ from src.dictionaries.models import (
 )
 
 
+def _unique_extra_kwargs(
+    model: type[models.Model],
+    messages: dict[str, str],
+) -> dict[str, dict]:
+    """Формирует extra_kwargs с человекочитаемыми сообщениями уникальности."""
+    return {
+        field_name: {
+            "validators": [
+                UniqueValidator(
+                    queryset=model.objects.all(),
+                    message=message,
+                )
+            ]
+        }
+        for field_name, message in messages.items()
+    }
+
+
 class LanguageSerializer(serializers.ModelSerializer):
     """Сериализатор модели Language."""
 
     class Meta:
         model = Language
         fields = ("id", "code", "name", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            Language,
+            {
+                "code": "Язык с таким кодом уже существует.",
+                "name": "Язык с таким названием уже существует.",
+            },
+        )
 
 
 class LevelSerializer(serializers.ModelSerializer):
@@ -37,6 +63,13 @@ class LevelSerializer(serializers.ModelSerializer):
     class Meta:
         model = Level
         fields = ("id", "code", "name", "order", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            Level,
+            {
+                "code": "Уровень с таким кодом уже существует.",
+                "name": "Уровень с таким названием уже существует.",
+            },
+        )
 
     def validate_order(self, value: int) -> int:
         """Запрещает пропуски в порядке уровней (order > 0 требует наличия order - 1)."""
@@ -57,6 +90,10 @@ class ClassroomSerializer(serializers.ModelSerializer):
     class Meta:
         model = Classroom
         fields = ("id", "name", "capacity", "is_online", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            Classroom,
+            {"name": "Кабинет с таким названием уже существует."},
+        )
 
 
 class StudyFormatSerializer(serializers.ModelSerializer):
@@ -65,6 +102,13 @@ class StudyFormatSerializer(serializers.ModelSerializer):
     class Meta:
         model = StudyFormat
         fields = ("id", "code", "name", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            StudyFormat,
+            {
+                "code": "Формат обучения с таким кодом уже существует.",
+                "name": "Формат обучения с таким названием уже существует.",
+            },
+        )
 
 
 class ContactTypeSerializer(serializers.ModelSerializer):
@@ -78,6 +122,13 @@ class ContactTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = ContactType
         fields = ("id", "code", "name", "validation_type", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            ContactType,
+            {
+                "code": "Тип контакта с таким кодом уже существует.",
+                "name": "Тип контакта с таким названием уже существует.",
+            },
+        )
 
 
 class RelationTypeSerializer(serializers.ModelSerializer):
@@ -86,6 +137,10 @@ class RelationTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = RelationType
         fields = ("id", "name", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            RelationType,
+            {"name": "Тип связи с таким названием уже существует."},
+        )
 
 
 class AgeCategorySerializer(serializers.ModelSerializer):
@@ -94,6 +149,13 @@ class AgeCategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = AgeCategory
         fields = ("id", "code", "name", "age_from", "age_to", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            AgeCategory,
+            {
+                "code": "Возрастная категория с таким кодом уже существует.",
+                "name": "Возрастная категория с таким названием уже существует.",
+            },
+        )
 
     def validate(self, attrs: dict) -> dict:
         """Проверяет границы возраста и отсутствие пересечений с существующими категориями."""
@@ -120,6 +182,13 @@ class ClassroomEquipmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = ClassroomEquipment
         fields = ("id", "code", "name", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            ClassroomEquipment,
+            {
+                "code": "Оснащение с таким кодом уже существует.",
+                "name": "Оснащение с таким названием уже существует.",
+            },
+        )
 
 
 class CheckpointTypeSerializer(serializers.ModelSerializer):
@@ -128,6 +197,13 @@ class CheckpointTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = CheckpointType
         fields = ("id", "code", "name", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            CheckpointType,
+            {
+                "code": "Тип контрольной точки с таким кодом уже существует.",
+                "name": "Тип контрольной точки с таким названием уже существует.",
+            },
+        )
 
 
 class StaffPositionSerializer(serializers.ModelSerializer):
@@ -136,6 +212,13 @@ class StaffPositionSerializer(serializers.ModelSerializer):
     class Meta:
         model = StaffPosition
         fields = ("id", "code", "name", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            StaffPosition,
+            {
+                "code": "Должность с таким кодом уже существует.",
+                "name": "Должность с таким названием уже существует.",
+            },
+        )
 
 
 class TeacherEmploymentTypeSerializer(serializers.ModelSerializer):
@@ -144,6 +227,13 @@ class TeacherEmploymentTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = TeacherEmploymentType
         fields = ("id", "code", "name", "hours_per_week", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            TeacherEmploymentType,
+            {
+                "code": "График занятости с таким кодом уже существует.",
+                "name": "График занятости с таким названием уже существует.",
+            },
+        )
 
 
 class BellScheduleSerializer(serializers.ModelSerializer):
@@ -155,6 +245,10 @@ class BellScheduleSerializer(serializers.ModelSerializer):
     class Meta:
         model = BellSchedule
         fields = ("id", "lesson_number", "start_time", "end_time", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            BellSchedule,
+            {"lesson_number": "Урок с таким номером уже существует в расписании звонков."},
+        )
 
     def validate(self, attrs: dict) -> dict:
         """Проверяет корректность номера урока и временного интервала."""
@@ -264,3 +358,10 @@ class JournalSpecialSymbolSerializer(serializers.ModelSerializer):
     class Meta:
         model = JournalSpecialSymbol
         fields = ("id", "symbol", "name", "comment", "is_active")
+        extra_kwargs = _unique_extra_kwargs(
+            JournalSpecialSymbol,
+            {
+                "symbol": "Запись с таким символом уже существует.",
+                "name": "Специальный символ с таким названием уже существует.",
+            },
+        )

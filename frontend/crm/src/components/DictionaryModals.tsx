@@ -557,19 +557,28 @@ export function BellScheduleModal({
       setErrorMsg("Укажите корректный номер урока (>= 1).");
       return;
     }
-    const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/;
-    if (!timeRe.test(startTime.trim()) || !timeRe.test(endTime.trim())) {
+    const rawStart = startTime.trim();
+    const rawEnd = endTime.trim();
+    const formatRe = /^\d{2}:\d{2}$/;
+    if (!formatRe.test(rawStart) || !formatRe.test(rawEnd)) {
       setErrorMsg("Укажите время начала и окончания в формате ЧЧ:ММ.");
       return;
     }
-    if (startTime.trim() >= endTime.trim()) {
+    const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!timeRe.test(rawStart) || !timeRe.test(rawEnd)) {
+      setErrorMsg(
+        "Укажите корректное время (часы от 00 до 23, минуты от 00 до 59).",
+      );
+      return;
+    }
+    if (rawStart >= rawEnd) {
       setErrorMsg("Время окончания должно быть позже времени начала.");
       return;
     }
     onSubmit({
       lesson_number: num,
-      start_time: startTime.trim(),
-      end_time: endTime.trim(),
+      start_time: rawStart,
+      end_time: rawEnd,
     });
   };
 
