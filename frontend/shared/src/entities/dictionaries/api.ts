@@ -102,15 +102,15 @@ const classroomMutations = createDictionaryMutations<
   {
     name: string;
     floor?: number | null;
-    area_sqm?: string | number | null;
-    capacity: number;
+    area_sqm: string | number;
+    capacity?: number | null;
     is_active?: boolean;
   },
   Partial<{
     name: string;
     floor: number | null;
-    area_sqm: string | number | null;
-    capacity: number;
+    area_sqm: string | number;
+    capacity: number | null;
     is_active: boolean;
   }>
 >("classrooms");

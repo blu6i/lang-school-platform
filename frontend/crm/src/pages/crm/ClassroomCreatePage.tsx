@@ -73,7 +73,7 @@ export function ClassroomCreatePage() {
       const created = await createClassroom({
         name: trimmedName,
         floor: trimmedFloor ? Number(trimmedFloor) : null,
-        area_sqm: trimmedArea || null,
+        area_sqm: trimmedArea,
         capacity: parsedCapacity,
       });
 
@@ -118,12 +118,10 @@ export function ClassroomCreatePage() {
       return;
     }
     const trimmedArea = areaSqm.trim().replace(",", ".");
-    if (trimmedArea) {
-      const parsedArea = Number(trimmedArea);
-      if (!Number.isFinite(parsedArea) || parsedArea <= 0) {
-        setErrorMsg("Площадь должна быть положительным числом.");
-        return;
-      }
+    const parsedArea = Number(trimmedArea);
+    if (!trimmedArea || !Number.isFinite(parsedArea) || parsedArea <= 0) {
+      setErrorMsg("Укажите корректную общую площадь (положительное число).");
+      return;
     }
     const parsedCapacity = Number(capacity);
     if (!Number.isInteger(parsedCapacity) || parsedCapacity < 1) {
@@ -168,12 +166,14 @@ export function ClassroomCreatePage() {
             <Input
               label="Этаж"
               type="number"
+              min={0}
               value={floor}
               onChange={(e) => setFloor(e.target.value)}
               placeholder="Например, 2"
             />
             <Input
               label="Общая площадь (м²)"
+              required
               value={areaSqm}
               onChange={(e) => setAreaSqm(e.target.value)}
               placeholder="Например, 28.5"

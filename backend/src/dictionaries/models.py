@@ -41,14 +41,14 @@ class Classroom(TimestampedModel):
     """Учебный кабинет."""
 
     name = models.CharField(max_length=100, unique=True)
-    floor = models.SmallIntegerField(null=True, blank=True)
+    floor = models.PositiveSmallIntegerField(null=True, blank=True)
     area_sqm = models.DecimalField(
-        max_digits=6,
+        max_digits=8,
         decimal_places=2,
         null=True,
         blank=True,
     )
-    capacity = models.PositiveSmallIntegerField(default=12)
+    capacity = models.PositiveSmallIntegerField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:

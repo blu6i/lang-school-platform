@@ -119,13 +119,13 @@ export function ClassroomsListPage() {
           ? await createClassroom({
               name: values.name,
               floor: values.floor,
-              area_sqm: values.area_sqm,
+              area_sqm: values.area_sqm ?? "",
               capacity: values.capacity,
             })
           : await updateClassroom(classroom!.id, {
               name: values.name,
               floor: values.floor,
-              area_sqm: values.area_sqm,
+              area_sqm: values.area_sqm ?? undefined,
               capacity: values.capacity,
             });
 
@@ -244,7 +244,7 @@ export function ClassroomsListPage() {
       if (floorFilter && String(c.floor ?? "") !== floorFilter) {
         return false;
       }
-      if (minCapNum > 0 && c.capacity < minCapNum) {
+      if (minCapNum > 0 && (c.capacity ?? 0) < minCapNum) {
         return false;
       }
       if (
@@ -315,7 +315,11 @@ export function ClassroomsListPage() {
       header: "Вместимость",
       width: "110px",
       render: (row) => (
-        <span className="font-medium">{row.capacity} мест</span>
+        <span className="font-medium">
+          {row.capacity !== null && row.capacity !== undefined
+            ? `${row.capacity} мест`
+            : "—"}
+        </span>
       ),
     },
     {

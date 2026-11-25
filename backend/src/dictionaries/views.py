@@ -122,6 +122,36 @@ class ClassroomViewSet(BaseDictionaryViewSet):
                 qs = qs.exclude(repair_q).distinct()
         return qs
 
+    def create(self, request: Request, *args, **kwargs) -> Response:
+        """Создаёт кабинет, возвращая 409 при дубликате названия."""
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        name = serializer.validated_data["name"]
+        if Classroom.objects.filter(name=name).exists():
+            return Response(
+                {"name": ["Кабинет с таким названием уже существует."]},
+                status=status.HTTP_409_CONFLICT,
+            )
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+
+    def update(self, request: Request, *args, **kwargs) -> Response:
+        """Обновляет кабинет, возвращая 409 при конфликте названия с другим кабинетом."""
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        if "name" in serializer.validated_data:
+            new_name = serializer.validated_data["name"]
+            if Classroom.objects.filter(name=new_name).exclude(pk=instance.pk).exists():
+                return Response(
+                    {"name": ["Кабинет с таким названием уже существует."]},
+                    status=status.HTTP_409_CONFLICT,
+                )
+        self.perform_update(serializer)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
     @action(detail=True, methods=["get", "post"], url_path="equipment")
     def equipment(self, request: Request, pk: str | None = None) -> Response:
         """Список или привязка оборудования к кабинету."""

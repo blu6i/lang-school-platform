@@ -71,7 +71,7 @@ export interface Classroom {
   name: string;
   floor: number | null;
   area_sqm: string | null;
-  capacity: number;
+  capacity: number | null;
   is_active: boolean;
   is_under_repair?: boolean;
   active_repair?: ClassroomUnavailabilityAudit | null;

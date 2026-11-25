@@ -298,8 +298,8 @@ export function ClassroomDetailPage() {
       return updateClassroom(classroom.id, {
         name: editName.trim(),
         floor: trimmedFloor ? Number(trimmedFloor) : null,
-        area_sqm: trimmedArea || null,
-        capacity: Number(editCapacity),
+        area_sqm: trimmedArea,
+        capacity: editCapacity.trim() ? Number(editCapacity) : null,
       });
     },
     onSuccess: () => {
@@ -322,7 +322,9 @@ export function ClassroomDetailPage() {
       c.floor !== null && c.floor !== undefined ? String(c.floor) : "",
     );
     setEditAreaSqm(c.area_sqm ?? "");
-    setEditCapacity(String(c.capacity));
+    setEditCapacity(
+      c.capacity !== null && c.capacity !== undefined ? String(c.capacity) : "",
+    );
     setEditErrorMsg(null);
     setIsEditingParams(true);
   };
@@ -608,12 +610,14 @@ export function ClassroomDetailPage() {
                   <Input
                     label="Этаж"
                     type="number"
+                    min={0}
                     value={editFloor}
                     onChange={(e) => setEditFloor(e.target.value)}
                     placeholder="Например, 2"
                   />
                   <Input
                     label="Общая площадь (м²)"
+                    required
                     value={editAreaSqm}
                     onChange={(e) => setEditAreaSqm(e.target.value)}
                     placeholder="Например, 28.5"
@@ -722,7 +726,10 @@ export function ClassroomDetailPage() {
                     Посадочных мест
                   </span>
                   <span className="text-[14px] font-semibold text-[var(--brand-primary,#2d5a4c)]">
-                    {classroom.capacity} мест
+                    {classroom.capacity !== null &&
+                    classroom.capacity !== undefined
+                      ? `${classroom.capacity} мест`
+                      : "—"}
                   </span>
                 </div>
               </div>

@@ -140,6 +140,7 @@ class ClassroomEquipmentLinkSerializer(serializers.ModelSerializer):
 
     equipment_code = serializers.CharField(source="equipment_type.code", read_only=True)
     equipment_name = serializers.CharField(source="equipment_type.name", read_only=True)
+    quantity = serializers.IntegerField(min_value=1, max_value=32767, required=True)
 
     class Meta:
         model = ClassroomEquipmentLink
@@ -154,16 +155,34 @@ class ClassroomEquipmentLinkSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("classroom", "created_at")
 
-    def validate_quantity(self, value: int) -> int:
-        """Проверяет, что количество оборудования положительно."""
-        if value < 1:
-            raise serializers.ValidationError("Количество должно быть не меньше 1.")
-        return value
-
 
 class ClassroomSerializer(serializers.ModelSerializer):
     """Сериализатор модели Classroom."""
 
+    name = serializers.CharField(
+        max_length=100,
+        required=True,
+        allow_blank=False,
+        validators=[],
+    )
+    floor = serializers.IntegerField(
+        min_value=0,
+        max_value=32767,
+        required=False,
+        allow_null=True,
+    )
+    area_sqm = serializers.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        required=True,
+        allow_null=False,
+    )
+    capacity = serializers.IntegerField(
+        min_value=1,
+        max_value=32767,
+        required=False,
+        allow_null=True,
+    )
     is_under_repair = serializers.SerializerMethodField()
     active_repair = serializers.SerializerMethodField()
     equipment_count = serializers.SerializerMethodField()
@@ -189,22 +208,28 @@ class ClassroomSerializer(serializers.ModelSerializer):
             "equipment_items",
             "groups_count",
         )
-        extra_kwargs = _unique_extra_kwargs(
-            Classroom,
-            {"name": "Кабинет с таким названием уже существует."},
-        )
 
-    def validate_capacity(self, value: int) -> int:
-        """Проверяет, что вместимость положительна."""
-        if value < 1:
-            raise serializers.ValidationError("Вместимость должна быть не меньше 1.")
-        return value
-
-    def validate_area_sqm(self, value: Decimal | None) -> Decimal | None:
+    def validate_area_sqm(self, value: Decimal) -> Decimal:
         """Проверяет, что площадь положительна."""
-        if value is not None and value <= 0:
+        if value <= 0:
             raise serializers.ValidationError("Площадь должна быть больше 0.")
         return value
+
+    def validate(self, attrs: dict) -> dict:
+        """Проверяет соответствие вместимости нормативу СанПиН (не менее S / 3.5)."""
+        area_sqm = attrs.get("area_sqm", getattr(self.instance, "area_sqm", None))
+        capacity = attrs.get("capacity")
+        if "capacity" in attrs and capacity is not None and area_sqm is not None:
+            min_capacity = area_sqm / Decimal("3.5")
+            if Decimal(capacity) < min_capacity:
+                raise serializers.ValidationError(
+                    {
+                        "capacity": (
+                            "Вместимость не может быть меньше норматива S / 3.5."
+                        )
+                    }
+                )
+        return attrs
 
     def _find_active_repair(self, obj: Classroom) -> ClassroomUnavailabilityAudit | None:
         now = timezone.now()
