@@ -6,13 +6,15 @@ import {
   addClassroomEquipmentLink,
   Button,
   type Classroom,
+  createClassroomUnavailability,
+  getClassroomAvailability,
   getClassroomById,
   IconButton,
   InDevelopmentStub,
+  Input,
   removeClassroomEquipmentLink,
   StatusBadge,
   updateClassroom,
-  createClassroomUnavailability,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
@@ -52,6 +54,36 @@ function formatDateRu(iso: string): string {
   return d.toLocaleDateString("ru-RU");
 }
 
+function toIsoDateLocal(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getCurrentWeekRange(): { from: string; to: string } {
+  const today = new Date();
+  const diffToMonday = (today.getDay() + 6) % 7;
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - diffToMonday);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  return {
+    from: toIsoDateLocal(monday),
+    to: toIsoDateLocal(sunday),
+  };
+}
+
+function formatDayHeaderRu(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString("ru-RU", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
+
 export function ClassroomDetailPage() {
   const { id } = useParams<{ id: string }>();
   const classroomId = Number(id);
@@ -60,6 +92,9 @@ export function ClassroomDetailPage() {
   const { classroomEquipment } = useDictionaries();
 
   const [activeTab, setActiveTab] = React.useState<DetailTabId>("passport");
+  const defaultWeek = React.useMemo(() => getCurrentWeekRange(), []);
+  const [dateFrom, setDateFrom] = React.useState(defaultWeek.from);
+  const [dateTo, setDateTo] = React.useState(defaultWeek.to);
   const [editModalOpen, setEditModalOpen] = React.useState(false);
   const [equipmentModalOpen, setEquipmentModalOpen] = React.useState(false);
   const [repairModalOpen, setRepairModalOpen] = React.useState(false);
@@ -71,6 +106,27 @@ export function ClassroomDetailPage() {
     queryKey: ["dictionaries", "classroom", classroomId],
     queryFn: () => getClassroomById(classroomId),
     enabled: Number.isFinite(classroomId) && classroomId > 0,
+  });
+
+  const isDateRangeValid = Boolean(dateFrom && dateTo && dateFrom <= dateTo);
+  const availabilityQuery = useQuery({
+    queryKey: [
+      "dictionaries",
+      "classroom-availability",
+      classroomId,
+      dateFrom,
+      dateTo,
+    ],
+    queryFn: () =>
+      getClassroomAvailability(classroomId, {
+        date_from: dateFrom,
+        date_to: dateTo,
+      }),
+    enabled:
+      activeTab === "availability" &&
+      Number.isFinite(classroomId) &&
+      classroomId > 0 &&
+      isDateRangeValid,
   });
 
   const invalidateClassroom = () => {
@@ -464,10 +520,127 @@ export function ClassroomDetailPage() {
       )}
 
       {activeTab === "availability" && (
-        <InDevelopmentStub
-          title="Матрица доступности и занятости"
-          description="Раздел будет реализован в следующей подзадаче."
-        />
+        <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-white p-5 shadow-[0px_1px_1.5px_rgba(26,32,44,0.02)]">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-4 text-[13px] text-[var(--text-secondary,#4a5568)]">
+              <div className="flex items-center gap-2">
+                <span className="size-3 rounded-[3px] bg-[#2d5a4c]" />
+                <span>Занятие</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="size-3 rounded-[3px] border border-[#63b88c] bg-[#eaf7f0]" />
+                <span>Свободное окно</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="size-3 rounded-[3px] border border-[#c7c2b8] bg-[#efece6]" />
+                <span>Недоступно / Ремонт</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-end gap-2.5">
+              <Input
+                label="С"
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                containerClassName="w-[155px]"
+              />
+              <Input
+                label="По"
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                containerClassName="w-[155px]"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  const week = getCurrentWeekRange();
+                  setDateFrom(week.from);
+                  setDateTo(week.to);
+                }}
+              >
+                Текущая неделя
+              </Button>
+            </div>
+          </div>
+
+          {!isDateRangeValid ? (
+            <p className="rounded-[10px] border border-[var(--status-canceled-fg,#c0392b)]/30 bg-[var(--status-canceled-bg,#fdf2f2)] px-4 py-3 text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
+              Дата начала диапазона не может быть позже даты окончания.
+            </p>
+          ) : availabilityQuery.isLoading ? (
+            <p className="py-6 text-center text-[13px] text-[var(--text-muted,#718096)]">
+              Загрузка матрицы доступности...
+            </p>
+          ) : availabilityQuery.isError || !availabilityQuery.data ? (
+            <p className="py-6 text-center text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
+              Не удалось загрузить матрицу доступности (проверьте диапазон дат, максимум 31 день).
+            </p>
+          ) : availabilityQuery.data.rows.length === 0 ? (
+            <p className="rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-6 text-center text-[13px] text-[var(--text-muted,#718096)]">
+              В справочнике «Расписание звонков» пока не настроены слоты уроков.
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-[12px] border border-[var(--border-subtle,#ebe8df)]">
+              <table className="w-full min-w-[780px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)]">
+                    <th className="w-[120px] border-r border-[var(--border-subtle,#ebe8df)] px-3 py-2.5 text-center text-[12px] font-medium text-[var(--text-muted,#718096)]">
+                      Время
+                    </th>
+                    {availabilityQuery.data.dates.map((iso) => {
+                      const isToday = iso === toIsoDateLocal(new Date());
+                      return (
+                        <th
+                          key={iso}
+                          className={
+                            isToday
+                              ? "border-b-2 border-r border-[var(--border-subtle,#ebe8df)] border-b-[#2d5a4c] bg-[#eaf7f0] px-2 py-2.5 text-center text-[12px] font-semibold text-[#1e6b47] last:border-r-0"
+                              : "border-r border-[var(--border-subtle,#ebe8df)] px-2 py-2.5 text-center text-[12px] font-medium text-[var(--text-secondary,#4a5568)] last:border-r-0"
+                          }
+                        >
+                          {formatDayHeaderRu(iso)}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {availabilityQuery.data.rows.map((row) => (
+                    <tr
+                      key={row.slot_id}
+                      className="border-b border-[var(--border-subtle,#ebe8df)] last:border-b-0"
+                    >
+                      <td className="border-r border-[var(--border-subtle,#ebe8df)] bg-[#fdfcfb] px-2 py-3 text-center">
+                        <div className="text-[12px] font-medium text-[var(--text-secondary,#4a5568)]">
+                          {row.start_time} – {row.end_time}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted,#718096)]">
+                          Урок {row.lesson_number}
+                        </div>
+                      </td>
+                      {row.cells.map((cell) => (
+                        <td
+                          key={cell.date}
+                          className="border-r border-[var(--border-subtle,#ebe8df)] p-1.5 last:border-r-0"
+                        >
+                          <div className="flex h-[72px] items-center justify-center rounded-[8px] border border-[#d1cdc3] bg-[#efece6] px-2 text-center text-[12px] font-medium text-[var(--text-secondary,#4a5568)]">
+                            {cell.status === "repair"
+                              ? "Ремонт / ТО"
+                              : "Недоступно"}
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       )}
 
       {activeTab === "groups" && (
