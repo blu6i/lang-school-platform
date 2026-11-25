@@ -4,7 +4,11 @@ import type {
   BellSchedule,
   CheckpointType,
   Classroom,
+  ClassroomAvailabilityMatrix,
   ClassroomEquipment,
+  ClassroomEquipmentLink,
+  ClassroomGroupItem,
+  ClassroomUnavailabilityAudit,
   ContactType,
   ContactValidationType,
   JournalSpecialSymbol,
@@ -70,9 +74,145 @@ export const createLevel = levelMutations.create;
 export const updateLevel = levelMutations.update;
 export const deleteLevel = levelMutations.remove;
 
-export async function getClassrooms(): Promise<Classroom[]> {
+export interface ClassroomListParams {
+  search?: string;
+  is_active?: "true" | "false" | "all";
+  under_repair?: "true" | "false";
+}
+
+export async function getClassrooms(
+  params?: ClassroomListParams,
+): Promise<Classroom[]> {
   const { data } = await apiClient.get<Classroom[]>(
     "/dictionaries/classrooms/",
+    { params },
+  );
+  return data;
+}
+
+export async function getClassroomById(id: number): Promise<Classroom> {
+  const { data } = await apiClient.get<Classroom>(
+    `/dictionaries/classrooms/${id}/`,
+  );
+  return data;
+}
+
+const classroomMutations = createDictionaryMutations<
+  Classroom,
+  {
+    name: string;
+    area_sqm?: string | number | null;
+    capacity: number;
+    is_active?: boolean;
+  },
+  Partial<{
+    name: string;
+    area_sqm: string | number | null;
+    capacity: number;
+    is_active: boolean;
+  }>
+>("classrooms");
+
+export const createClassroom = classroomMutations.create;
+export const updateClassroom = classroomMutations.update;
+export const deleteClassroom = classroomMutations.remove;
+
+export async function getClassroomEquipmentLinks(
+  classroomId: number,
+): Promise<ClassroomEquipmentLink[]> {
+  const { data } = await apiClient.get<ClassroomEquipmentLink[]>(
+    `/dictionaries/classrooms/${classroomId}/equipment/`,
+  );
+  return data;
+}
+
+export async function addClassroomEquipmentLink(
+  classroomId: number,
+  equipmentTypeId: number,
+): Promise<ClassroomEquipmentLink> {
+  const { data } = await apiClient.post<ClassroomEquipmentLink>(
+    `/dictionaries/classrooms/${classroomId}/equipment/`,
+    { equipment_type: equipmentTypeId },
+  );
+  return data;
+}
+
+export async function removeClassroomEquipmentLink(
+  classroomId: number,
+  linkId: number,
+): Promise<void> {
+  await apiClient.delete(
+    `/dictionaries/classrooms/${classroomId}/equipment/${linkId}/`,
+  );
+}
+
+export async function getClassroomUnavailability(
+  classroomId: number,
+): Promise<ClassroomUnavailabilityAudit[]> {
+  const { data } = await apiClient.get<ClassroomUnavailabilityAudit[]>(
+    `/dictionaries/classrooms/${classroomId}/unavailability/`,
+  );
+  return data;
+}
+
+export async function createClassroomUnavailability(
+  classroomId: number,
+  payload: {
+    unavailable_from: string;
+    unavailable_to: string;
+    description: string;
+  },
+): Promise<ClassroomUnavailabilityAudit> {
+  const { data } = await apiClient.post<ClassroomUnavailabilityAudit>(
+    `/dictionaries/classrooms/${classroomId}/unavailability/`,
+    payload,
+  );
+  return data;
+}
+
+export async function updateClassroomUnavailability(
+  classroomId: number,
+  auditId: number,
+  payload: Partial<{
+    unavailable_from: string;
+    unavailable_to: string;
+    description: string;
+  }>,
+): Promise<ClassroomUnavailabilityAudit> {
+  const { data } = await apiClient.patch<ClassroomUnavailabilityAudit>(
+    `/dictionaries/classrooms/${classroomId}/unavailability/${auditId}/`,
+    payload,
+  );
+  return data;
+}
+
+export async function deleteClassroomUnavailability(
+  classroomId: number,
+  auditId: number,
+): Promise<void> {
+  await apiClient.delete(
+    `/dictionaries/classrooms/${classroomId}/unavailability/${auditId}/`,
+  );
+}
+
+export async function getClassroomGroups(
+  classroomId: number,
+  params?: { search?: string; lifecycle_status?: string },
+): Promise<ClassroomGroupItem[]> {
+  const { data } = await apiClient.get<ClassroomGroupItem[]>(
+    `/dictionaries/classrooms/${classroomId}/groups/`,
+    { params },
+  );
+  return data;
+}
+
+export async function getClassroomAvailability(
+  classroomId: number,
+  params?: { date_from?: string; date_to?: string },
+): Promise<ClassroomAvailabilityMatrix> {
+  const { data } = await apiClient.get<ClassroomAvailabilityMatrix>(
+    `/dictionaries/classrooms/${classroomId}/availability/`,
+    { params },
   );
   return data;
 }

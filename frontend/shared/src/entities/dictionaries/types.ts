@@ -13,12 +13,68 @@ export interface Level {
   is_active: boolean;
 }
 
+export interface ClassroomUnavailabilityAudit {
+  id: number;
+  classroom: number;
+  unavailable_from: string;
+  unavailable_to: string;
+  description: string;
+  employee: number | null;
+  employee_name: string | null;
+  created_at: string;
+}
+
+export interface ClassroomEquipmentLink {
+  id: number;
+  classroom: number;
+  equipment_type: number;
+  equipment_code: string;
+  equipment_name: string;
+  created_at: string;
+}
+
+export interface ClassroomGroupItem {
+  id: number;
+  name: string;
+  language_name: string | null;
+  level_name: string | null;
+  teacher_name: string | null;
+  schedule_summary: string;
+  capacity: number;
+  members_count: number;
+  lifecycle_status: "open_set" | "active" | "archived";
+}
+
+export interface ClassroomAvailabilityCell {
+  date: string;
+  status: "unavailable" | "repair";
+}
+
+export interface ClassroomAvailabilityRow {
+  slot_id: number;
+  lesson_number: number;
+  start_time: string;
+  end_time: string;
+  cells: ClassroomAvailabilityCell[];
+}
+
+export interface ClassroomAvailabilityMatrix {
+  date_from: string;
+  date_to: string;
+  dates: string[];
+  rows: ClassroomAvailabilityRow[];
+}
+
 export interface Classroom {
   id: number;
   name: string;
+  area_sqm: string | null;
   capacity: number;
-  is_online: boolean;
   is_active: boolean;
+  is_under_repair?: boolean;
+  active_repair?: ClassroomUnavailabilityAudit | null;
+  equipment_count?: number;
+  groups_count?: number;
 }
 
 export interface StudyFormat {

@@ -36,7 +36,7 @@ export function useLevels() {
 export function useClassrooms() {
   return useQuery({
     queryKey: ["dictionaries", "classrooms"],
-    queryFn: getClassrooms,
+    queryFn: () => getClassrooms(),
     staleTime: 5 * 60 * 1000,
   });
 }
