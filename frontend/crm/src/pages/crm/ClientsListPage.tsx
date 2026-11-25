@@ -49,6 +49,9 @@ export function ClientsListPage() {
   const [categoryFilter, setCategoryFilter] = React.useState<
     "" | "adult" | "child"
   >("");
+  const [groupFilter, setGroupFilter] = React.useState<"" | "true" | "false">(
+    "",
+  );
   const [pdnFilter, setPdnFilter] = React.useState<"" | "true" | "false">("");
 
   // Modals (202:3582)
@@ -70,6 +73,7 @@ export function ClientsListPage() {
       search,
       statusTab,
       categoryFilter,
+      groupFilter,
       pdnFilter,
     ],
     queryFn: () =>
@@ -78,6 +82,7 @@ export function ClientsListPage() {
         search: search.trim() || undefined,
         lifecycle_status: statusTab === "all" ? undefined : statusTab,
         category: categoryFilter || undefined,
+        has_groups: groupFilter || undefined,
         pdn_confirmed: pdnFilter || undefined,
       }),
   });
@@ -211,20 +216,60 @@ export function ClientsListPage() {
 
   const filterChips = (
     <>
-      {categoryFilter && (
-        <FilterChip
-          label="Категория"
-          value={categoryFilter === "child" ? "Несовершеннолетние" : "Взрослые"}
-          onRemove={() => setCategoryFilter("")}
-        />
-      )}
-      {pdnFilter && (
-        <FilterChip
-          label="ПДн"
-          value={pdnFilter === "true" ? "Подтверждено" : "Не подтверждено"}
-          onRemove={() => setPdnFilter("")}
-        />
-      )}
+      <FilterChip
+        label="Возраст"
+        value={
+          categoryFilter === "child"
+            ? "Несовершеннолетние"
+            : categoryFilter === "adult"
+              ? "Взрослые (18+)"
+              : "Все"
+        }
+        onRemove={
+          categoryFilter
+            ? () => {
+                setCategoryFilter("");
+                setPage(1);
+              }
+            : undefined
+        }
+      />
+      <FilterChip
+        label="Группа"
+        value={
+          groupFilter === "true"
+            ? "Назначена"
+            : groupFilter === "false"
+              ? "Не назначена"
+              : "Все"
+        }
+        onRemove={
+          groupFilter
+            ? () => {
+                setGroupFilter("");
+                setPage(1);
+              }
+            : undefined
+        }
+      />
+      <FilterChip
+        label="Согласие ПДн"
+        value={
+          pdnFilter === "true"
+            ? "Подписано"
+            : pdnFilter === "false"
+              ? "Не подписано"
+              : "Все"
+        }
+        onRemove={
+          pdnFilter
+            ? () => {
+                setPdnFilter("");
+                setPage(1);
+              }
+            : undefined
+        }
+      />
     </>
   );
 
@@ -278,41 +323,57 @@ export function ClientsListPage() {
             onClose={() => setFilterOpen(false)}
             onReset={() => {
               setCategoryFilter("");
+              setGroupFilter("");
               setPdnFilter("");
+              setPage(1);
             }}
             onApply={() => setFilterOpen(false)}
           >
             <Input
-              label="Категория"
+              label="Возраст"
               fieldType="select"
               value={categoryFilter}
-              onChange={(e) =>
-                setCategoryFilter(e.target.value as "" | "adult" | "child")
-              }
+              onChange={(e) => {
+                setCategoryFilter(e.target.value as "" | "adult" | "child");
+                setPage(1);
+              }}
               options={[
-                { value: "", label: "Все категории" },
+                { value: "", label: "Все" },
                 { value: "adult", label: "Взрослые (18+)" },
                 { value: "child", label: "Несовершеннолетние" },
+              ]}
+            />
+            <Input
+              label="Группа"
+              fieldType="select"
+              value={groupFilter}
+              onChange={(e) => {
+                setGroupFilter(e.target.value as "" | "true" | "false");
+                setPage(1);
+              }}
+              options={[
+                { value: "", label: "Все" },
+                { value: "true", label: "Назначена" },
+                { value: "false", label: "Не назначена" },
               ]}
             />
             <Input
               label="Согласие ПДн"
               fieldType="select"
               value={pdnFilter}
-              onChange={(e) =>
-                setPdnFilter(e.target.value as "" | "true" | "false")
-              }
+              onChange={(e) => {
+                setPdnFilter(e.target.value as "" | "true" | "false");
+                setPage(1);
+              }}
               options={[
-                { value: "", label: "Любой статус" },
+                { value: "", label: "Все" },
                 { value: "true", label: "Подписано" },
                 { value: "false", label: "Не подписано" },
               ]}
             />
           </TableFilterMenu>
         }
-        filterChips={
-          categoryFilter || pdnFilter ? filterChips : undefined
-        }
+        filterChips={filterChips}
         page={page}
         totalPages={totalPages}
         totalItems={totalCount}
