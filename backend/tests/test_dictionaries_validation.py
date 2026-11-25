@@ -411,8 +411,8 @@ def test_age_categories_overlapping_ranges_return_400(
         ("A" * 33, "Название", 400),
         ("code_ok", "   ", 400),
         ("code_ok", None, 400),
-        ("code_ok", "Б" * 100, 201),
-        ("code_ok", "Б" * 101, 400),
+        ("code_ok", "Б" * 150, 201),
+        ("code_ok", "Б" * 151, 400),
     ],
 )
 def test_standard_code_name_dictionaries_validation(
@@ -423,7 +423,7 @@ def test_standard_code_name_dictionaries_validation(
     name: str | None,
     expected_status: int,
 ) -> None:
-    """Validate code (max 32) and name (max 100) for standard dictionaries."""
+    """Validate code (max 32) and name (max 150) for standard dictionaries."""
     client = _auth_admin_client(api_client, user_factory)
     payload: dict = {}
     if code is not None:
@@ -468,8 +468,8 @@ def test_standard_code_name_dictionaries_duplicates_return_400(
         ("A" * 33, "Ставка", 400),
         ("full", "   ", 400),
         ("full", None, 400),
-        ("full", "Б" * 100, 201),
-        ("full", "Б" * 101, 400),
+        ("full", "Б" * 150, 201),
+        ("full", "Б" * 151, 400),
     ],
 )
 def test_employment_types_code_name_validation(
@@ -481,7 +481,7 @@ def test_employment_types_code_name_validation(
 ) -> None:
     """Validate code and name for employment types."""
     client = _auth_admin_client(api_client, user_factory)
-    payload: dict = {"weekly_hours": 40}
+    payload: dict = {"hours_per_week": 40}
     if code is not None:
         payload["code"] = code
     if name is not None:
@@ -503,7 +503,7 @@ def test_employment_types_invalid_weekly_hours_return_400(
     client = _auth_admin_client(api_client, user_factory)
     payload: dict = {"code": "emp", "name": "Занятость"}
     if weekly_hours is not None:
-        payload["weekly_hours"] = weekly_hours
+        payload["hours_per_week"] = weekly_hours
     resp = client.post("/api/dictionaries/employment-types/", payload, format="json")
     assert resp.status_code == 400
 

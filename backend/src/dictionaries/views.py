@@ -163,10 +163,10 @@ class SchoolInfoView(APIView):
         school = self._get_singleton()
         return Response(SchoolInfoSerializer(school).data, status=status.HTTP_200_OK)
 
-    def patch(self, request: Request) -> Response:
-        """Частично или полностью обновляет информацию о школе и её контакты."""
+    def _save_school_info(self, request: Request, *, partial: bool) -> Response:
+        """Проверяет и сохраняет информацию о школе и её контакты."""
         school = self._get_singleton()
-        serializer = SchoolInfoSerializer(school, data=request.data, partial=True)
+        serializer = SchoolInfoSerializer(school, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
         updated = serializer.save()
         refreshed = SchoolInfo.objects.prefetch_related("contacts__contact_type").get(
@@ -174,9 +174,13 @@ class SchoolInfoView(APIView):
         )
         return Response(SchoolInfoSerializer(refreshed).data, status=status.HTTP_200_OK)
 
+    def patch(self, request: Request) -> Response:
+        """Частично обновляет информацию о школе и её контакты."""
+        return self._save_school_info(request, partial=True)
+
     def put(self, request: Request) -> Response:
-        """Обновляет информацию о школе и её контакты."""
-        return self.patch(request)
+        """Полностью обновляет информацию о школе и её контакты."""
+        return self._save_school_info(request, partial=False)
 
 
 class JournalSpecialSymbolViewSet(BaseDictionaryViewSet):

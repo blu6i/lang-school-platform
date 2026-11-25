@@ -1,4 +1,6 @@
 """Сериализаторы справочников."""
+from datetime import date, datetime, timedelta
+
 from django.db import transaction
 from rest_framework import serializers
 
@@ -36,6 +38,18 @@ class LevelSerializer(serializers.ModelSerializer):
         model = Level
         fields = ("id", "code", "name", "order", "is_active")
 
+    def validate_order(self, value: int) -> int:
+        """Запрещает пропуски в порядке уровней (order > 0 требует наличия order - 1)."""
+        if value > 0:
+            qs = Level.objects.filter(order=value - 1)
+            if self.instance is not None:
+                qs = qs.exclude(pk=self.instance.pk)
+            if not qs.exists():
+                raise serializers.ValidationError(
+                    f"Нельзя указать порядок {value} при отсутствии уровня с порядком {value - 1}."
+                )
+        return value
+
 
 class ClassroomSerializer(serializers.ModelSerializer):
     """Сериализатор модели Classroom."""
@@ -55,6 +69,11 @@ class StudyFormatSerializer(serializers.ModelSerializer):
 
 class ContactTypeSerializer(serializers.ModelSerializer):
     """Сериализатор модели ContactType."""
+
+    validation_type = serializers.ChoiceField(
+        choices=ContactType.ValidationType.choices,
+        required=True,
+    )
 
     class Meta:
         model = ContactType
@@ -77,13 +96,21 @@ class AgeCategorySerializer(serializers.ModelSerializer):
         fields = ("id", "code", "name", "age_from", "age_to", "is_active")
 
     def validate(self, attrs: dict) -> dict:
-        """Проверяет, что нижняя граница возраста не превышает верхнюю."""
+        """Проверяет границы возраста и отсутствие пересечений с существующими категориями."""
         age_from = attrs.get("age_from", getattr(self.instance, "age_from", None))
         age_to = attrs.get("age_to", getattr(self.instance, "age_to", None))
-        if age_from is not None and age_to is not None and age_from > age_to:
-            raise serializers.ValidationError(
-                {"age_to": "Значение «Возраст до» должно быть не меньше «Возраст от»."}
-            )
+        if age_from is not None and age_to is not None:
+            if age_from > age_to:
+                raise serializers.ValidationError(
+                    {"age_to": "Значение «Возраст до» должно быть не меньше «Возраст от»."}
+                )
+            qs = AgeCategory.objects.filter(age_from__lte=age_to, age_to__gte=age_from)
+            if self.instance is not None:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {"age_from": "Возрастной диапазон пересекается с существующей категорией."}
+                )
         return attrs
 
 
@@ -140,10 +167,28 @@ class BellScheduleSerializer(serializers.ModelSerializer):
             )
         start_time = attrs.get("start_time", getattr(self.instance, "start_time", None))
         end_time = attrs.get("end_time", getattr(self.instance, "end_time", None))
-        if start_time is not None and end_time is not None and start_time >= end_time:
-            raise serializers.ValidationError(
-                {"end_time": "Время окончания должно быть позже времени начала."}
+        if start_time is not None and end_time is not None:
+            if start_time >= end_time:
+                raise serializers.ValidationError(
+                    {"end_time": "Время окончания должно быть позже времени начала."}
+                )
+            duration = datetime.combine(date.min, end_time) - datetime.combine(
+                date.min, start_time
             )
+            if duration != timedelta(minutes=45):
+                raise serializers.ValidationError(
+                    {"end_time": "Длительность урока должна составлять ровно 45 минут."}
+                )
+            qs = BellSchedule.objects.filter(
+                start_time__lt=end_time,
+                end_time__gt=start_time,
+            )
+            if self.instance is not None:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {"start_time": "Временной интервал пересекается с существующим уроком."}
+                )
         return attrs
 
 
@@ -154,6 +199,7 @@ class SchoolContactSerializer(serializers.ModelSerializer):
         source="contact_type.name",
         read_only=True,
     )
+    value = serializers.CharField(max_length=255, required=True, allow_blank=False)
 
     class Meta:
         model = SchoolContact
@@ -163,6 +209,17 @@ class SchoolContactSerializer(serializers.ModelSerializer):
 class SchoolInfoSerializer(serializers.ModelSerializer):
     """Сериализатор информации о школе с вложенными контактами."""
 
+    full_name = serializers.CharField(max_length=255, required=True, allow_blank=False)
+    short_name = serializers.CharField(max_length=150, required=True, allow_blank=False)
+    address = serializers.CharField(max_length=255, required=True, allow_blank=False)
+    postal_code = serializers.RegexField(
+        regex=r"^\d{6}$",
+        max_length=20,
+        required=True,
+        allow_blank=False,
+        trim_whitespace=False,
+        error_messages={"invalid": "Почтовый индекс должен состоять ровно из 6 цифр."},
+    )
     contacts = SchoolContactSerializer(many=True, required=False)
 
     class Meta:
