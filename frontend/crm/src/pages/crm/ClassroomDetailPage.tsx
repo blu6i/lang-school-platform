@@ -56,6 +56,15 @@ function extractApiError(err: unknown, fallback: string): string {
   return fallback;
 }
 
+const SANPIN_NORM_SQM_PER_PERSON = 2;
+
+function computeNormCapacity(areaRaw: string | null | undefined): number | null {
+  if (!areaRaw) return null;
+  const parsed = Number(String(areaRaw).trim().replace(",", "."));
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return Math.floor(parsed / SANPIN_NORM_SQM_PER_PERSON);
+}
+
 function formatDateRu(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -123,6 +132,7 @@ export function ClassroomDetailPage() {
   const [historySearch, setHistorySearch] = React.useState("");
   const [isEditingParams, setIsEditingParams] = React.useState(false);
   const [editName, setEditName] = React.useState("");
+  const [editFloor, setEditFloor] = React.useState("");
   const [editAreaSqm, setEditAreaSqm] = React.useState("");
   const [editCapacity, setEditCapacity] = React.useState("");
   const [editErrorMsg, setEditErrorMsg] = React.useState<string | null>(null);
@@ -283,9 +293,11 @@ export function ClassroomDetailPage() {
   const editMutation = useMutation({
     mutationFn: async () => {
       const classroom = classroomQuery.data!;
+      const trimmedFloor = editFloor.trim();
       const trimmedArea = editAreaSqm.trim().replace(",", ".");
       return updateClassroom(classroom.id, {
         name: editName.trim(),
+        floor: trimmedFloor ? Number(trimmedFloor) : null,
         area_sqm: trimmedArea || null,
         capacity: Number(editCapacity),
       });
@@ -306,6 +318,9 @@ export function ClassroomDetailPage() {
     if (!c) return;
     setActiveTab("passport");
     setEditName(c.name);
+    setEditFloor(
+      c.floor !== null && c.floor !== undefined ? String(c.floor) : "",
+    );
     setEditAreaSqm(c.area_sqm ?? "");
     setEditCapacity(String(c.capacity));
     setEditErrorMsg(null);
@@ -316,6 +331,11 @@ export function ClassroomDetailPage() {
     e.preventDefault();
     if (!editName.trim()) {
       setEditErrorMsg("Укажите номер и наименование кабинета.");
+      return;
+    }
+    const trimmedFloor = editFloor.trim();
+    if (trimmedFloor && !Number.isInteger(Number(trimmedFloor))) {
+      setEditErrorMsg("Этаж должен быть целым числом.");
       return;
     }
     const trimmedArea = editAreaSqm.trim().replace(",", ".");
@@ -433,12 +453,8 @@ export function ClassroomDetailPage() {
   const equipmentItems = classroom.equipment_items ?? [];
   const equipmentOptions = classroomEquipment.data ?? [];
   const activeRepair = classroom.active_repair ?? null;
-
-  const statusText = !classroom.is_active
-    ? "В архиве"
-    : classroom.is_under_repair
-      ? "На ремонте"
-      : "Свободен";
+  const normCapacity = computeNormCapacity(classroom.area_sqm);
+  const editNormCapacity = computeNormCapacity(editAreaSqm);
 
   return (
     <section className="space-y-5">
@@ -580,7 +596,7 @@ export function ClassroomDetailPage() {
             </h2>
             {isEditingParams ? (
               <form onSubmit={handleSaveParams} className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <Input
                     label="Номер и наименование"
                     required
@@ -590,25 +606,42 @@ export function ClassroomDetailPage() {
                     placeholder="Например, Каб. 204 «Лондон»"
                   />
                   <Input
+                    label="Этаж"
+                    type="number"
+                    value={editFloor}
+                    onChange={(e) => setEditFloor(e.target.value)}
+                    placeholder="Например, 2"
+                  />
+                  <Input
                     label="Общая площадь (м²)"
                     value={editAreaSqm}
                     onChange={(e) => setEditAreaSqm(e.target.value)}
                     placeholder="Например, 28.5"
                   />
                   <Input
-                    label="Рабочая вместимость"
+                    label="Норматив СанПиН (м² / чел.)"
+                    value="2,0 м² / чел."
+                    locked
+                    readOnly
+                  />
+                  <Input
+                    label="Вместимость по нормативу"
+                    value={
+                      editNormCapacity !== null
+                        ? `до ${editNormCapacity} мест`
+                        : "—"
+                    }
+                    locked
+                    readOnly
+                  />
+                  <Input
+                    label="Посадочных мест"
                     required
                     type="number"
                     min={1}
                     max={500}
                     value={editCapacity}
                     onChange={(e) => setEditCapacity(e.target.value)}
-                  />
-                  <Input
-                    label="Текущий статус"
-                    value={statusText}
-                    locked
-                    readOnly
                   />
                 </div>
 
@@ -641,13 +674,23 @@ export function ClassroomDetailPage() {
                 </div>
               </form>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="flex flex-col gap-1">
                   <span className="text-[12px] text-[var(--text-muted,#718096)]">
                     Номер и наименование
                   </span>
                   <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
                     {classroom.name}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                    Этаж
+                  </span>
+                  <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                    {classroom.floor !== null && classroom.floor !== undefined
+                      ? `${classroom.floor} этаж`
+                      : "—"}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -660,18 +703,26 @@ export function ClassroomDetailPage() {
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="text-[12px] text-[var(--text-muted,#718096)]">
-                    Рабочая вместимость
+                    Норматив СанПиН
                   </span>
-                  <span className="text-[14px] font-semibold text-[var(--brand-primary,#2d5a4c)]">
-                    {classroom.capacity} мест
+                  <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                    2,0 м² / чел.
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="text-[12px] text-[var(--text-muted,#718096)]">
-                    Текущий статус
+                    Вместимость по нормативу
+                  </span>
+                  <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                    {normCapacity !== null ? `до ${normCapacity} мест` : "—"}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                    Посадочных мест
                   </span>
                   <span className="text-[14px] font-semibold text-[var(--brand-primary,#2d5a4c)]">
-                    {statusText}
+                    {classroom.capacity} мест
                   </span>
                 </div>
               </div>

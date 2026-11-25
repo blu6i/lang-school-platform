@@ -41,6 +41,7 @@ class Classroom(TimestampedModel):
     """Учебный кабинет."""
 
     name = models.CharField(max_length=100, unique=True)
+    floor = models.SmallIntegerField(null=True, blank=True)
     area_sqm = models.DecimalField(
         max_digits=6,
         decimal_places=2,

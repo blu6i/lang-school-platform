@@ -179,6 +179,7 @@ class ClassroomSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "name",
+            "floor",
             "area_sqm",
             "capacity",
             "is_active",

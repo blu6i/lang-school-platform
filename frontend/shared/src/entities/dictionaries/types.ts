@@ -69,6 +69,7 @@ export interface ClassroomAvailabilityMatrix {
 export interface Classroom {
   id: number;
   name: string;
+  floor: number | null;
   area_sqm: string | null;
   capacity: number;
   is_active: boolean;

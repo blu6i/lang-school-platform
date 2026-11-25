@@ -96,6 +96,7 @@ export function ClassroomInventoryModal({
 
 export interface ClassroomFormValues {
   name: string;
+  floor: number | null;
   area_sqm: string | null;
   capacity: number;
   equipment_type_ids: number[];
@@ -123,6 +124,7 @@ export function ClassroomFormModal({
   onSubmit,
 }: ClassroomFormModalProps) {
   const [name, setName] = React.useState("");
+  const [floor, setFloor] = React.useState("");
   const [areaSqm, setAreaSqm] = React.useState("");
   const [capacity, setCapacity] = React.useState("12");
   const [selectedEquipment, setSelectedEquipment] = React.useState<number[]>(
@@ -133,6 +135,12 @@ export function ClassroomFormModal({
   React.useEffect(() => {
     if (open) {
       setName(initialClassroom?.name ?? "");
+      setFloor(
+        initialClassroom?.floor !== null &&
+          initialClassroom?.floor !== undefined
+          ? String(initialClassroom.floor)
+          : "",
+      );
       setAreaSqm(initialClassroom?.area_sqm ?? "");
       setCapacity(
         initialClassroom ? String(initialClassroom.capacity) : "12",
@@ -172,8 +180,18 @@ export function ClassroomFormModal({
         return;
       }
     }
+    const trimmedFloor = floor.trim();
+    let parsedFloor: number | null = null;
+    if (trimmedFloor) {
+      parsedFloor = Number(trimmedFloor);
+      if (!Number.isInteger(parsedFloor)) {
+        setErrorMsg("Этаж должен быть целым числом.");
+        return;
+      }
+    }
     onSubmit({
       name: trimmedName,
+      floor: parsedFloor,
       area_sqm: trimmedArea || null,
       capacity: parsedCapacity,
       equipment_type_ids: selectedEquipment,
@@ -211,15 +229,22 @@ export function ClassroomFormModal({
             placeholder="Например, Каб. 204 «Лондон»"
           />
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Input
+              label="Этаж"
+              type="number"
+              value={floor}
+              onChange={(e) => setFloor(e.target.value)}
+              placeholder="2"
+            />
             <Input
               label="Площадь (м²)"
               value={areaSqm}
               onChange={(e) => setAreaSqm(e.target.value)}
-              placeholder="Например, 32.5"
+              placeholder="32.5"
             />
             <Input
-              label="Вместимость (мест)"
+              label="Посадочных мест"
               required
               type="number"
               min={1}

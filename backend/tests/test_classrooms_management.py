@@ -44,11 +44,12 @@ def test_classroom_crud_and_filters(
     client = _auth_manager(api_client, user_factory)
     create_resp = client.post(
         "/api/dictionaries/classrooms/",
-        {"name": "Кабинет 101", "area_sqm": "32.50", "capacity": 14},
+        {"name": "Кабинет 101", "floor": 2, "area_sqm": "32.50", "capacity": 14},
         format="json",
     )
     assert create_resp.status_code == 201
     classroom_id = create_resp.json()["id"]
+    assert create_resp.json()["floor"] == 2
     assert create_resp.json()["area_sqm"] == "32.50"
     assert create_resp.json()["is_under_repair"] is False
 

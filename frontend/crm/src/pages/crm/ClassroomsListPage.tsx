@@ -69,6 +69,7 @@ export function ClassroomsListPage() {
   const [statusTab, setStatusTab] = React.useState<ClassroomStatusTab>("all");
   const [search, setSearch] = React.useState("");
   const [filterOpen, setFilterOpen] = React.useState(false);
+  const [floorFilter, setFloorFilter] = React.useState("");
   const [minCapacity, setMinCapacity] = React.useState("");
   const [equipmentFilter, setEquipmentFilter] = React.useState("");
 
@@ -117,11 +118,13 @@ export function ClassroomsListPage() {
         mode === "create"
           ? await createClassroom({
               name: values.name,
+              floor: values.floor,
               area_sqm: values.area_sqm,
               capacity: values.capacity,
             })
           : await updateClassroom(classroom!.id, {
               name: values.name,
+              floor: values.floor,
               area_sqm: values.area_sqm,
               capacity: values.capacity,
             });
@@ -210,6 +213,16 @@ export function ClassroomsListPage() {
     return { all: allItems.length, free, repair, archived };
   }, [allItems]);
 
+  const floorOptions = React.useMemo(() => {
+    const distinct = new Set<number>();
+    for (const c of allItems) {
+      if (c.floor !== null && c.floor !== undefined) {
+        distinct.add(c.floor);
+      }
+    }
+    return Array.from(distinct).sort((a, b) => a - b);
+  }, [allItems]);
+
   const filteredItems = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     const minCapNum = minCapacity ? Number(minCapacity) : 0;
@@ -228,6 +241,9 @@ export function ClassroomsListPage() {
       if (q && !c.name.toLowerCase().includes(q)) {
         return false;
       }
+      if (floorFilter && String(c.floor ?? "") !== floorFilter) {
+        return false;
+      }
       if (minCapNum > 0 && c.capacity < minCapNum) {
         return false;
       }
@@ -239,7 +255,7 @@ export function ClassroomsListPage() {
       }
       return true;
     });
-  }, [allItems, statusTab, search, minCapacity, equipmentFilter]);
+  }, [allItems, statusTab, search, floorFilter, minCapacity, equipmentFilter]);
 
   const equipmentList = classroomEquipment.data ?? [];
   const selectedEquipmentName = equipmentList.find(
@@ -248,6 +264,11 @@ export function ClassroomsListPage() {
 
   const filterChips = (
     <>
+      <FilterChip
+        label="Этаж"
+        value={floorFilter ? `${floorFilter} этаж` : "Все этажи"}
+        onRemove={floorFilter ? () => setFloorFilter("") : undefined}
+      />
       <FilterChip
         label="Вместимость"
         value={minCapacity ? `от ${minCapacity} мест` : "Любая"}
@@ -275,15 +296,24 @@ export function ClassroomsListPage() {
       ),
     },
     {
+      key: "floor",
+      header: "Этаж",
+      width: "90px",
+      render: (row) =>
+        row.floor !== null && row.floor !== undefined
+          ? `${row.floor} этаж`
+          : "—",
+    },
+    {
       key: "area_sqm",
       header: "Площадь",
-      width: "110px",
+      width: "100px",
       render: (row) => (row.area_sqm ? `${row.area_sqm} м²` : "—"),
     },
     {
       key: "capacity",
       header: "Вместимость",
-      width: "120px",
+      width: "110px",
       render: (row) => (
         <span className="font-medium">{row.capacity} мест</span>
       ),
@@ -402,11 +432,25 @@ export function ClassroomsListPage() {
           <TableFilterMenu
             onClose={() => setFilterOpen(false)}
             onReset={() => {
+              setFloorFilter("");
               setMinCapacity("");
               setEquipmentFilter("");
             }}
             onApply={() => setFilterOpen(false)}
           >
+            <Input
+              label="Этаж"
+              fieldType="select"
+              value={floorFilter}
+              onChange={(e) => setFloorFilter(e.target.value)}
+              options={[
+                { value: "", label: "Все этажи" },
+                ...floorOptions.map((f) => ({
+                  value: String(f),
+                  label: `${f} этаж`,
+                })),
+              ]}
+            />
             <Input
               label="Вместимость"
               fieldType="select"
