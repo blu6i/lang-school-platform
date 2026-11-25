@@ -6,6 +6,7 @@ import type {
   Classroom,
   ClassroomEquipment,
   ContactType,
+  JournalSpecialSymbol,
   Language,
   Level,
   RelationType,
@@ -246,3 +247,22 @@ export async function updateSchoolInfo(
   );
   return data;
 }
+
+export async function getJournalSpecialSymbols(): Promise<
+  JournalSpecialSymbol[]
+> {
+  const { data } = await apiClient.get<JournalSpecialSymbol[]>(
+    "/dictionaries/journal-special-symbols/",
+  );
+  return data;
+}
+
+const journalSpecialSymbolMutations = createDictionaryMutations<
+  JournalSpecialSymbol,
+  { symbol: string; name: string; comment?: string; is_active?: boolean },
+  Partial<{ symbol: string; name: string; comment: string; is_active: boolean }>
+>("journal-special-symbols");
+
+export const createJournalSpecialSymbol = journalSpecialSymbolMutations.create;
+export const updateJournalSpecialSymbol = journalSpecialSymbolMutations.update;
+export const deleteJournalSpecialSymbol = journalSpecialSymbolMutations.remove;

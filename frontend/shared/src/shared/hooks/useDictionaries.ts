@@ -8,6 +8,7 @@ import {
   getClassrooms,
   getContactTypes,
   getEmploymentTypes,
+  getJournalSpecialSymbols,
   getLanguages,
   getLevels,
   getRelationTypes,
@@ -120,6 +121,14 @@ export function useSchoolInfo() {
   });
 }
 
+export function useJournalSpecialSymbols() {
+  return useQuery({
+    queryKey: ["dictionaries", "journal-special-symbols"],
+    queryFn: getJournalSpecialSymbols,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 export function useDictionaries() {
   const languages = useLanguages();
   const levels = useLevels();
@@ -133,6 +142,7 @@ export function useDictionaries() {
   const staffPositions = useStaffPositions();
   const employmentTypes = useEmploymentTypes();
   const bellSchedules = useBellSchedules();
+  const journalSpecialSymbols = useJournalSpecialSymbols();
 
   return {
     languages,
@@ -147,6 +157,7 @@ export function useDictionaries() {
     staffPositions,
     employmentTypes,
     bellSchedules,
+    journalSpecialSymbols,
     isLoading:
       languages.isLoading ||
       levels.isLoading ||
@@ -159,6 +170,7 @@ export function useDictionaries() {
       checkpointTypes.isLoading ||
       staffPositions.isLoading ||
       employmentTypes.isLoading ||
-      bellSchedules.isLoading,
+      bellSchedules.isLoading ||
+      journalSpecialSymbols.isLoading,
   };
 }

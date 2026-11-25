@@ -18,6 +18,7 @@ import {
   createCheckpointType,
   createClassroomEquipment,
   createEmploymentType,
+  createJournalSpecialSymbol,
   createLanguage,
   createLevel,
   createStaffPosition,
@@ -26,9 +27,11 @@ import {
   deleteCheckpointType,
   deleteClassroomEquipment,
   deleteEmploymentType,
+  deleteJournalSpecialSymbol,
   deleteLanguage,
   deleteLevel,
   deleteStaffPosition,
+  type JournalSpecialSymbol,
   RowActionsMenu,
   type TeacherEmploymentType,
   updateAgeCategory,
@@ -36,6 +39,7 @@ import {
   updateCheckpointType,
   updateClassroomEquipment,
   updateEmploymentType,
+  updateJournalSpecialSymbol,
   updateLanguage,
   updateLevel,
   updateStaffPosition,
@@ -49,6 +53,7 @@ import {
   DictionaryCodeNameModal,
   DictionaryDeleteConfirmModal,
   EmploymentTypeModal,
+  JournalSpecialSymbolModal,
 } from "../../components/DictionaryModals";
 import { SchoolInfoCard } from "../../components/SchoolInfoCard";
 
@@ -69,7 +74,8 @@ type AnyDictionaryKind =
   | CodeNameDictionaryKind
   | "ageCategories"
   | "employmentTypes"
-  | "bellSchedules";
+  | "bellSchedules"
+  | "journalSpecialSymbols";
 
 interface DictionaryConfig {
   kind: CodeNameDictionaryKind;
@@ -338,6 +344,7 @@ export function StaffAndDictionariesPage() {
     staffPositions,
     employmentTypes,
     bellSchedules,
+    journalSpecialSymbols,
   } = useDictionaries();
 
   const [formModal, setFormModal] = React.useState<{
@@ -359,6 +366,11 @@ export function StaffAndDictionariesPage() {
   const [bellModal, setBellModal] = React.useState<{
     mode: "create" | "edit";
     item?: BellSchedule;
+  } | null>(null);
+
+  const [symbolModal, setSymbolModal] = React.useState<{
+    mode: "create" | "edit";
+    item?: JournalSpecialSymbol;
   } | null>(null);
 
   const [deleteModal, setDeleteModal] = React.useState<{
@@ -496,6 +508,32 @@ export function StaffAndDictionariesPage() {
     },
   });
 
+  const saveSymbolMutation = useMutation({
+    mutationFn: async ({
+      mode,
+      id,
+      values,
+    }: {
+      mode: "create" | "edit";
+      id?: number;
+      values: { symbol: string; name: string; comment: string };
+    }) => {
+      return mode === "create"
+        ? createJournalSpecialSymbol(values)
+        : updateJournalSpecialSymbol(id!, values);
+    },
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.mode === "create" ? "Символ добавлен." : "Символ обновлён.",
+      );
+      setSymbolModal(null);
+      invalidateDictionaries();
+    },
+    onError: (err: unknown) => {
+      toast.error(extractApiError(err, "Не удалось сохранить символ."));
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async ({
       kind,
@@ -528,6 +566,9 @@ export function StaffAndDictionariesPage() {
           break;
         case "bellSchedules":
           await deleteBellSchedule(id);
+          break;
+        case "journalSpecialSymbols":
+          await deleteJournalSpecialSymbol(id);
           break;
       }
     },
@@ -739,6 +780,43 @@ export function StaffAndDictionariesPage() {
             })
           }
         />
+
+        <div className="lg:col-span-2">
+          <DictionaryTableCard
+            title="Специальные символы журнала"
+            items={journalSpecialSymbols.data ?? []}
+            isLoading={journalSpecialSymbols.isLoading}
+            columns={[
+              {
+                key: "symbol",
+                header: "Символ",
+                widthClass: "w-[84px] shrink-0 font-semibold",
+                render: (row) => row.symbol,
+              },
+              {
+                key: "name",
+                header: "Название",
+                widthClass: "w-[220px] shrink-0",
+                render: (row) => row.name,
+              },
+              {
+                key: "comment",
+                header: "Комментарий",
+                widthClass: "min-w-0 flex-1 text-[var(--text-secondary,#4a5568)]",
+                render: (row) => row.comment || "—",
+              },
+            ]}
+            onAddClick={() => setSymbolModal({ mode: "create" })}
+            onEditClick={(item) => setSymbolModal({ mode: "edit", item })}
+            onDeleteClick={(item) =>
+              setDeleteModal({
+                kind: "journalSpecialSymbols",
+                id: item.id,
+                label: `${item.symbol} · ${item.name}`,
+              })
+            }
+          />
+        </div>
       </div>
 
       {activeConfig && formModal && (
@@ -864,6 +942,38 @@ export function StaffAndDictionariesPage() {
             saveBellMutation.mutate({
               mode: bellModal.mode,
               id: bellModal.item?.id,
+              values,
+            })
+          }
+        />
+      )}
+
+      {symbolModal && (
+        <JournalSpecialSymbolModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setSymbolModal(null);
+          }}
+          title={
+            symbolModal.mode === "create"
+              ? "Добавить специальный символ журнала"
+              : "Редактировать специальный символ журнала"
+          }
+          initialValues={
+            symbolModal.item
+              ? {
+                  symbol: symbolModal.item.symbol,
+                  name: symbolModal.item.name,
+                  comment: symbolModal.item.comment,
+                }
+              : undefined
+          }
+          submitLabel={symbolModal.mode === "create" ? "Добавить" : "Сохранить"}
+          loading={saveSymbolMutation.isPending}
+          onSubmit={(values) =>
+            saveSymbolMutation.mutate({
+              mode: symbolModal.mode,
+              id: symbolModal.item?.id,
               values,
             })
           }

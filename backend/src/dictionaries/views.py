@@ -12,6 +12,7 @@ from src.dictionaries.models import (
     Classroom,
     ClassroomEquipment,
     ContactType,
+    JournalSpecialSymbol,
     Language,
     Level,
     RelationType,
@@ -27,6 +28,7 @@ from src.dictionaries.serializers import (
     ClassroomEquipmentSerializer,
     ClassroomSerializer,
     ContactTypeSerializer,
+    JournalSpecialSymbolSerializer,
     LanguageSerializer,
     LevelSerializer,
     RelationTypeSerializer,
@@ -175,3 +177,10 @@ class SchoolInfoView(APIView):
     def put(self, request: Request) -> Response:
         """Обновляет информацию о школе и её контакты."""
         return self.patch(request)
+
+
+class JournalSpecialSymbolViewSet(BaseDictionaryViewSet):
+    """Справочник специальных символов журнала."""
+
+    queryset = JournalSpecialSymbol.objects.filter(is_active=True)
+    serializer_class = JournalSpecialSymbolSerializer

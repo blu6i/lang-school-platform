@@ -116,3 +116,11 @@ export interface SchoolInfoUpdatePayload {
     order?: number;
   }>;
 }
+
+export interface JournalSpecialSymbol {
+  id: number;
+  symbol: string;
+  name: string;
+  comment: string;
+  is_active: boolean;
+}

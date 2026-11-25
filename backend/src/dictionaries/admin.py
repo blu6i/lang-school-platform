@@ -6,6 +6,7 @@ from src.dictionaries.models import (
     CheckpointType,
     Classroom,
     ClassroomEquipment,
+    JournalSpecialSymbol,
     Language,
     Level,
     SchoolContact,
@@ -27,3 +28,4 @@ admin.site.register(TeacherEmploymentType)
 admin.site.register(BellSchedule)
 admin.site.register(SchoolInfo)
 admin.site.register(SchoolContact)
+admin.site.register(JournalSpecialSymbol)

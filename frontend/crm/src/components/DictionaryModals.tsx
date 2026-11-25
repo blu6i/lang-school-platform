@@ -8,6 +8,7 @@ import {
   DialogTitle,
   IconButton,
   Input,
+  Textarea,
 } from "@lang-school/shared";
 
 export interface DictionaryCodeNameModalProps {
@@ -615,6 +616,133 @@ export function BellScheduleModal({
             fieldType="time"
             value={endTime}
             onChange={(e) => setEndTime(e.target.value)}
+          />
+
+          {errorMsg && (
+            <p className="text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
+              {errorMsg}
+            </p>
+          )}
+
+          <DialogFooter className="mt-0 flex items-center justify-end gap-2.5 pt-1 sm:space-x-0">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => onOpenChange(false)}
+            >
+              Отмена
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              loading={loading}
+            >
+              {submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export interface JournalSpecialSymbolModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title?: string;
+  initialValues?: {
+    symbol: string;
+    name: string;
+    comment: string;
+  };
+  submitLabel?: string;
+  loading?: boolean;
+  onSubmit: (values: { symbol: string; name: string; comment: string }) => void;
+}
+
+export function JournalSpecialSymbolModal({
+  open,
+  onOpenChange,
+  title = "Специальный символ журнала",
+  initialValues,
+  submitLabel = "Сохранить",
+  loading = false,
+  onSubmit,
+}: JournalSpecialSymbolModalProps) {
+  const [symbol, setSymbol] = React.useState(initialValues?.symbol ?? "");
+  const [name, setName] = React.useState(initialValues?.name ?? "");
+  const [comment, setComment] = React.useState(initialValues?.comment ?? "");
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      setSymbol(initialValues?.symbol ?? "");
+      setName(initialValues?.name ?? "");
+      setComment(initialValues?.comment ?? "");
+      setErrorMsg(null);
+    }
+  }, [open, initialValues]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedSymbol = symbol.trim();
+    const trimmedName = name.trim();
+    if (!trimmedSymbol || !trimmedName) {
+      setErrorMsg("Заполните символ и название.");
+      return;
+    }
+    onSubmit({
+      symbol: trimmedSymbol,
+      name: trimmedName,
+      comment: comment.trim(),
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex w-[min(460px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
+        <div className="flex items-center justify-between gap-3">
+          <DialogTitle className="text-[18px] font-semibold leading-6 text-[var(--text-primary,#1a202c)]">
+            {title}
+          </DialogTitle>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Закрыть"
+            onClick={() => onOpenChange(false)}
+          >
+            <X className="size-4" />
+          </IconButton>
+        </div>
+
+        <p className="text-[13px] leading-[19px] text-[var(--text-secondary,#4a5568)]">
+          Укажите обозначение для журнала посещаемости и успеваемости.
+        </p>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <Input
+            label="Символ"
+            required
+            maxLength={16}
+            value={symbol}
+            onChange={(e) => setSymbol(e.target.value)}
+            placeholder="Например, Н"
+          />
+          <Input
+            label="Название"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Например, Неуважительный пропуск"
+          />
+          <Textarea
+            label="Комментарий"
+            rows={2}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Дополнительное пояснение для преподавателей..."
           />
 
           {errorMsg && (

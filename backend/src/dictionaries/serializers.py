@@ -9,6 +9,7 @@ from src.dictionaries.models import (
     Classroom,
     ClassroomEquipment,
     ContactType,
+    JournalSpecialSymbol,
     Language,
     Level,
     RelationType,
@@ -198,3 +199,11 @@ class SchoolInfoSerializer(serializers.ModelSerializer):
                     ]
                 )
         return instance
+
+
+class JournalSpecialSymbolSerializer(serializers.ModelSerializer):
+    """Сериализатор модели JournalSpecialSymbol."""
+
+    class Meta:
+        model = JournalSpecialSymbol
+        fields = ("id", "symbol", "name", "comment", "is_active")
