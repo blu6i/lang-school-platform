@@ -311,11 +311,10 @@ export function ClientDetailPage() {
           )}
           <Button
             variant="tertiary"
-            size="md"
+            size="sm"
             disabled={client.lifecycle_status === "archived"}
             loading={archiveMutation.isPending}
             onClick={() => archiveMutation.mutate()}
-            leadingIcon={<Archive className="size-4" />}
           >
             Архивировать
           </Button>

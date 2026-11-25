@@ -31,8 +31,6 @@ import {
 import {
   ClassroomBlockedActionModal,
   ClassroomEquipmentSelectModal,
-  ClassroomFormModal,
-  type ClassroomFormValues,
   ClassroomRepairConfirmModal,
   type SelectedEquipmentItem,
 } from "../../components/ClassroomModals";
@@ -123,7 +121,11 @@ export function ClassroomDetailPage() {
     "" | "open_set" | "active" | "archived"
   >("");
   const [historySearch, setHistorySearch] = React.useState("");
-  const [editModalOpen, setEditModalOpen] = React.useState(false);
+  const [isEditingParams, setIsEditingParams] = React.useState(false);
+  const [editName, setEditName] = React.useState("");
+  const [editAreaSqm, setEditAreaSqm] = React.useState("");
+  const [editCapacity, setEditCapacity] = React.useState("");
+  const [editErrorMsg, setEditErrorMsg] = React.useState<string | null>(null);
   const [equipmentModalOpen, setEquipmentModalOpen] = React.useState(false);
   const [repairModalOpen, setRepairModalOpen] = React.useState(false);
   const [blockedModalAction, setBlockedModalAction] = React.useState<
@@ -279,36 +281,59 @@ export function ClassroomDetailPage() {
   };
 
   const editMutation = useMutation({
-    mutationFn: async (values: ClassroomFormValues) => {
+    mutationFn: async () => {
       const classroom = classroomQuery.data!;
-      await updateClassroom(classroom.id, {
-        name: values.name,
-        area_sqm: values.area_sqm,
-        capacity: values.capacity,
+      const trimmedArea = editAreaSqm.trim().replace(",", ".");
+      return updateClassroom(classroom.id, {
+        name: editName.trim(),
+        area_sqm: trimmedArea || null,
+        capacity: Number(editCapacity),
       });
-      const currentQtyMap = new Map(
-        (classroom.equipment_items ?? []).map((item) => [
-          item.equipment_type,
-          item.quantity,
-        ]),
-      );
-      await syncEquipmentLinks(
-        classroom,
-        values.equipment_type_ids.map((eqId) => ({
-          equipment_type: eqId,
-          quantity: currentQtyMap.get(eqId) ?? 1,
-        })),
-      );
     },
     onSuccess: () => {
       toast.success("Данные кабинета обновлены.");
-      setEditModalOpen(false);
+      setIsEditingParams(false);
+      setEditErrorMsg(null);
       invalidateClassroom();
     },
     onError: (err) => {
       toast.error(extractApiError(err, "Не удалось обновить кабинет."));
     },
   });
+
+  const startEditingParams = () => {
+    const c = classroomQuery.data;
+    if (!c) return;
+    setActiveTab("passport");
+    setEditName(c.name);
+    setEditAreaSqm(c.area_sqm ?? "");
+    setEditCapacity(String(c.capacity));
+    setEditErrorMsg(null);
+    setIsEditingParams(true);
+  };
+
+  const handleSaveParams = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editName.trim()) {
+      setEditErrorMsg("Укажите номер и наименование кабинета.");
+      return;
+    }
+    const trimmedArea = editAreaSqm.trim().replace(",", ".");
+    if (trimmedArea) {
+      const parsedArea = Number(trimmedArea);
+      if (!Number.isFinite(parsedArea) || parsedArea <= 0) {
+        setEditErrorMsg("Площадь должна быть положительным числом.");
+        return;
+      }
+    }
+    const parsedCapacity = Number(editCapacity);
+    if (!Number.isInteger(parsedCapacity) || parsedCapacity < 1) {
+      setEditErrorMsg("Укажите корректную вместимость (целое число от 1).");
+      return;
+    }
+    setEditErrorMsg(null);
+    editMutation.mutate();
+  };
 
   const equipmentSyncMutation = useMutation({
     mutationFn: async (nextItems: SelectedEquipmentItem[]) => {
@@ -450,7 +475,7 @@ export function ClassroomDetailPage() {
             <Button
               variant="primary"
               size="sm"
-              onClick={() => setEditModalOpen(true)}
+              onClick={startEditingParams}
             >
               Редактировать
             </Button>
@@ -468,7 +493,7 @@ export function ClassroomDetailPage() {
               Закрыть на ремонт
             </Button>
             <Button
-              variant="secondary"
+              variant="tertiary"
               size="sm"
               loading={archiveMutation.isPending}
               onClick={() => {
@@ -553,40 +578,104 @@ export function ClassroomDetailPage() {
             <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
               Технические параметры
             </h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="flex flex-col gap-1">
-                <span className="text-[12px] text-[var(--text-muted,#718096)]">
-                  Номер и наименование
-                </span>
-                <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
-                  {classroom.name}
-                </span>
+            {isEditingParams ? (
+              <form onSubmit={handleSaveParams} className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <Input
+                    label="Номер и наименование"
+                    required
+                    maxLength={100}
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder="Например, Каб. 204 «Лондон»"
+                  />
+                  <Input
+                    label="Общая площадь (м²)"
+                    value={editAreaSqm}
+                    onChange={(e) => setEditAreaSqm(e.target.value)}
+                    placeholder="Например, 28.5"
+                  />
+                  <Input
+                    label="Рабочая вместимость"
+                    required
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={editCapacity}
+                    onChange={(e) => setEditCapacity(e.target.value)}
+                  />
+                  <Input
+                    label="Текущий статус"
+                    value={statusText}
+                    locked
+                    readOnly
+                  />
+                </div>
+
+                {editErrorMsg && (
+                  <p className="text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
+                    {editErrorMsg}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    onClick={() => {
+                      setIsEditingParams(false);
+                      setEditErrorMsg(null);
+                    }}
+                  >
+                    Отмена
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    loading={editMutation.isPending}
+                  >
+                    Сохранить
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="flex flex-col gap-1">
+                  <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                    Номер и наименование
+                  </span>
+                  <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                    {classroom.name}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                    Общая площадь
+                  </span>
+                  <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                    {classroom.area_sqm ? `${classroom.area_sqm} м²` : "—"}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                    Рабочая вместимость
+                  </span>
+                  <span className="text-[14px] font-semibold text-[var(--brand-primary,#2d5a4c)]">
+                    {classroom.capacity} мест
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                    Текущий статус
+                  </span>
+                  <span className="text-[14px] font-semibold text-[var(--brand-primary,#2d5a4c)]">
+                    {statusText}
+                  </span>
+                </div>
               </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-[12px] text-[var(--text-muted,#718096)]">
-                  Общая площадь
-                </span>
-                <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
-                  {classroom.area_sqm ? `${classroom.area_sqm} м²` : "—"}
-                </span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-[12px] text-[var(--text-muted,#718096)]">
-                  Рабочая вместимость
-                </span>
-                <span className="text-[14px] font-semibold text-[var(--brand-primary,#2d5a4c)]">
-                  {classroom.capacity} мест
-                </span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-[12px] text-[var(--text-muted,#718096)]">
-                  Текущий статус
-                </span>
-                <span className="text-[14px] font-semibold text-[var(--brand-primary,#2d5a4c)]">
-                  {statusText}
-                </span>
-              </div>
-            </div>
+            )}
           </div>
 
           <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-white px-6 py-5">
@@ -976,17 +1065,6 @@ export function ClassroomDetailPage() {
           }
         />
       )}
-
-      <ClassroomFormModal
-        open={editModalOpen}
-        onOpenChange={setEditModalOpen}
-        title="Редактирование кабинета"
-        submitLabel="Сохранить"
-        initialClassroom={classroom}
-        equipmentOptions={equipmentOptions}
-        loading={editMutation.isPending}
-        onSubmit={(values) => editMutation.mutate(values)}
-      />
 
       <ClassroomEquipmentSelectModal
         open={equipmentModalOpen}
