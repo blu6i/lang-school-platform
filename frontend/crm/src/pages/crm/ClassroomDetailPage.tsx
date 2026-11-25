@@ -6,14 +6,20 @@ import {
   addClassroomEquipmentLink,
   Button,
   type Classroom,
+  type ClassroomGroupItem,
   createClassroomUnavailability,
+  DataTable,
+  type DataTableColumn,
+  FilterChip,
   getClassroomAvailability,
   getClassroomById,
+  getClassroomGroups,
   IconButton,
   InDevelopmentStub,
   Input,
   removeClassroomEquipmentLink,
   StatusBadge,
+  TableFilterMenu,
   updateClassroom,
   useDictionaries,
   useToast,
@@ -95,6 +101,11 @@ export function ClassroomDetailPage() {
   const defaultWeek = React.useMemo(() => getCurrentWeekRange(), []);
   const [dateFrom, setDateFrom] = React.useState(defaultWeek.from);
   const [dateTo, setDateTo] = React.useState(defaultWeek.to);
+  const [groupsSearch, setGroupsSearch] = React.useState("");
+  const [groupsFilterOpen, setGroupsFilterOpen] = React.useState(false);
+  const [groupsStatusFilter, setGroupsStatusFilter] = React.useState<
+    "" | "open_set" | "active" | "archived"
+  >("");
   const [editModalOpen, setEditModalOpen] = React.useState(false);
   const [equipmentModalOpen, setEquipmentModalOpen] = React.useState(false);
   const [repairModalOpen, setRepairModalOpen] = React.useState(false);
@@ -128,6 +139,33 @@ export function ClassroomDetailPage() {
       classroomId > 0 &&
       isDateRangeValid,
   });
+
+  const groupsQuery = useQuery({
+    queryKey: ["dictionaries", "classroom-groups", classroomId],
+    queryFn: () => getClassroomGroups(classroomId),
+    enabled:
+      activeTab === "groups" &&
+      Number.isFinite(classroomId) &&
+      classroomId > 0,
+  });
+
+  const filteredGroups = React.useMemo(() => {
+    const items = groupsQuery.data ?? [];
+    const q = groupsSearch.trim().toLowerCase();
+    return items.filter((g) => {
+      if (groupsStatusFilter && g.lifecycle_status !== groupsStatusFilter) {
+        return false;
+      }
+      if (
+        q &&
+        !g.name.toLowerCase().includes(q) &&
+        !(g.teacher_name ?? "").toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [groupsQuery.data, groupsSearch, groupsStatusFilter]);
 
   const invalidateClassroom = () => {
     void queryClient.invalidateQueries({
@@ -644,9 +682,115 @@ export function ClassroomDetailPage() {
       )}
 
       {activeTab === "groups" && (
-        <InDevelopmentStub
-          title="Закреплённые учебные группы"
-          description="Раздел будет реализован в следующей подзадаче."
+        <DataTable
+          data={filteredGroups}
+          columns={
+            [
+              {
+                key: "name",
+                header: "Группа",
+                render: (row) => (
+                  <span className="font-semibold text-[var(--brand-primary,#2d5a4c)]">
+                    {row.name}
+                  </span>
+                ),
+              },
+              {
+                key: "program",
+                header: "Язык и уровень",
+                render: (row) =>
+                  [row.language_name, row.level_name]
+                    .filter(Boolean)
+                    .join(" · ") || "—",
+              },
+              {
+                key: "teacher",
+                header: "Преподаватель",
+                render: (row) => row.teacher_name || "Не назначен",
+              },
+              {
+                key: "schedule",
+                header: "Дни и время занятий",
+                render: (row) => row.schedule_summary || "—",
+              },
+              {
+                key: "members",
+                header: "Состав",
+                width: "100px",
+                render: (row) => `${row.members_count} / ${row.capacity}`,
+              },
+              {
+                key: "status",
+                header: "Статус",
+                width: "150px",
+                render: (row) => {
+                  if (row.lifecycle_status === "active") {
+                    return <StatusBadge status="active" label="Активна" />;
+                  }
+                  if (row.lifecycle_status === "archived") {
+                    return <StatusBadge status="archived" label="В архиве" />;
+                  }
+                  return (
+                    <StatusBadge status="open_set" label="Открыт набор" />
+                  );
+                },
+              },
+            ] satisfies DataTableColumn<ClassroomGroupItem>[]
+          }
+          getRowKey={(row) => String(row.id)}
+          searchValue={groupsSearch}
+          onSearchChange={setGroupsSearch}
+          searchPlaceholder="Поиск по названию группы или преподавателю..."
+          onFilterClick={() => setGroupsFilterOpen((prev) => !prev)}
+          filterOpen={groupsFilterOpen}
+          onFilterClose={() => setGroupsFilterOpen(false)}
+          filterMenu={
+            <TableFilterMenu
+              onClose={() => setGroupsFilterOpen(false)}
+              onReset={() => setGroupsStatusFilter("")}
+              onApply={() => setGroupsFilterOpen(false)}
+            >
+              <Input
+                label="Статус группы"
+                fieldType="select"
+                value={groupsStatusFilter}
+                onChange={(e) =>
+                  setGroupsStatusFilter(
+                    e.target.value as "" | "open_set" | "active" | "archived",
+                  )
+                }
+                options={[
+                  { value: "", label: "Все" },
+                  { value: "open_set", label: "Открыт набор" },
+                  { value: "active", label: "Активные" },
+                  { value: "archived", label: "В архиве" },
+                ]}
+              />
+            </TableFilterMenu>
+          }
+          filterChips={
+            <FilterChip
+              label="Статус"
+              value={
+                groupsStatusFilter === "open_set"
+                  ? "Открыт набор"
+                  : groupsStatusFilter === "active"
+                    ? "Активные"
+                    : groupsStatusFilter === "archived"
+                      ? "В архиве"
+                      : "Все"
+              }
+              onRemove={
+                groupsStatusFilter ? () => setGroupsStatusFilter("") : undefined
+              }
+            />
+          }
+          totalItems={filteredGroups.length}
+          emptyText={
+            groupsQuery.isLoading
+              ? "Загрузка групп..."
+              : "Закреплённые группы не найдены."
+          }
         />
       )}
 
