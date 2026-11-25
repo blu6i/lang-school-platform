@@ -1,10 +1,11 @@
 import * as React from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, Search, X } from "lucide-react";
 import {
   Button,
   Checkbox,
   type Classroom,
   type ClassroomEquipment,
+  cn,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -451,6 +452,155 @@ export function ClassroomRepairConfirmModal({
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export interface ClassroomEquipmentSelectModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  equipmentOptions: ClassroomEquipment[];
+  initialSelectedIds?: number[];
+  loading?: boolean;
+  onConfirm: (selectedIds: number[]) => void;
+}
+
+export function ClassroomEquipmentSelectModal({
+  open,
+  onOpenChange,
+  equipmentOptions,
+  initialSelectedIds = [],
+  loading = false,
+  onConfirm,
+}: ClassroomEquipmentSelectModalProps) {
+  const [search, setSearch] = React.useState("");
+  const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
+
+  React.useEffect(() => {
+    if (open) {
+      setSearch("");
+      setSelectedIds(initialSelectedIds);
+    }
+  }, [open, initialSelectedIds]);
+
+  const filtered = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return equipmentOptions;
+    return equipmentOptions.filter(
+      (eq) =>
+        eq.name.toLowerCase().includes(q) || eq.code.toLowerCase().includes(q),
+    );
+  }, [equipmentOptions, search]);
+
+  const toggleId = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex w-[min(520px,calc(100vw-2rem))] max-w-none flex-col gap-3.5 rounded-[14px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6 shadow-[0px_12px_32px_0px_rgba(26,31,43,0.12)]">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle,#ebe8df)] pb-3">
+          <DialogTitle className="text-[18px] font-semibold leading-6 text-[var(--text-primary,#1a202c)]">
+            Добавить инвентарь из списка
+          </DialogTitle>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Закрыть"
+            onClick={() => onOpenChange(false)}
+          >
+            <X className="size-4" />
+          </IconButton>
+        </div>
+
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Поиск по наименованию или коду..."
+          leadingIcon={
+            <Search className="size-4 text-[var(--text-muted,#718096)]" />
+          }
+        />
+
+        <div className="flex max-h-[300px] flex-col overflow-y-auto rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-white">
+          {filtered.length === 0 ? (
+            <p className="px-4 py-6 text-center text-[13px] text-[var(--text-muted,#718096)]">
+              Оборудование не найдено.
+            </p>
+          ) : (
+            filtered.map((eq, idx) => {
+              const checked = selectedIds.includes(eq.id);
+              return (
+                <div
+                  key={eq.id}
+                  onClick={() => toggleId(eq.id)}
+                  className={cn(
+                    "flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 transition-colors",
+                    idx < filtered.length - 1 &&
+                      "border-b border-[var(--border-subtle,#ebe8df)]",
+                    checked
+                      ? "bg-[#f5fbf8]"
+                      : "hover:bg-[var(--surface-card-subtle,#faf9f5)]",
+                  )}
+                >
+                  <div
+                    className="flex min-w-0 flex-1 items-center gap-3"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={() => toggleId(eq.id)}
+                    />
+                    <div
+                      className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5"
+                      onClick={() => toggleId(eq.id)}
+                    >
+                      <span className="truncate text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
+                        {eq.name}
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted,#718096)]">
+                        Код: {eq.code}
+                      </span>
+                    </div>
+                  </div>
+                  <StatusBadge
+                    status="active"
+                    label="Исправно"
+                    showLeadingIcon={false}
+                  />
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <span className="text-[13px] font-medium text-[var(--text-muted,#718096)]">
+            Выбрано: {selectedIds.length}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => onOpenChange(false)}
+            >
+              Отмена
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              loading={loading}
+              onClick={() => onConfirm(selectedIds)}
+            >
+              Добавить выбранные
+            </Button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );

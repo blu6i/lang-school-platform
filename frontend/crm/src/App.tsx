@@ -11,6 +11,7 @@ import {
 import { CrmLayout } from "./components/CrmLayout";
 import { ApplicationDetailPage } from "./pages/crm/ApplicationDetailPage";
 import { ApplicationsFunnelPage } from "./pages/crm/ApplicationsFunnelPage";
+import { ClassroomCreatePage } from "./pages/crm/ClassroomCreatePage";
 import { ClassroomsListPage } from "./pages/crm/ClassroomsListPage";
 import { ClientCreatePage } from "./pages/crm/ClientCreatePage";
 import { ClientDetailPage } from "./pages/crm/ClientDetailPage";
@@ -44,6 +45,7 @@ function CrmAppShell() {
         <Route path="/clients/:id" element={<ClientDetailPage />} />
         <Route path="/groups" element={<GroupsManagementPage />} />
         <Route path="/classrooms" element={<ClassroomsListPage />} />
+        <Route path="/classrooms/new" element={<ClassroomCreatePage />} />
         <Route path="/gradebook" element={<GradebookPage />} />
         <Route path="/staff" element={<StaffAndDictionariesPage />} />
         <Route path="*" element={<WelcomePage />} />

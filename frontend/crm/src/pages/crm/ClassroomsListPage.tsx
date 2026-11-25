@@ -373,7 +373,7 @@ export function ClassroomsListPage() {
         <Button
           variant="primary"
           size="md"
-          onClick={() => setFormModal({ mode: "create" })}
+          onClick={() => navigate("/classrooms/new")}
           leadingIcon={<Plus className="size-4" />}
         >
           Создать кабинет
