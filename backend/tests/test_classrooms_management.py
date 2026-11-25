@@ -72,11 +72,20 @@ def test_classroom_equipment_and_unavailability_and_groups_and_availability(
 
     add_eq = client.post(
         f"/api/dictionaries/classrooms/{classroom.id}/equipment/",
-        {"equipment_type": eq.id},
+        {"equipment_type": eq.id, "quantity": 2},
         format="json",
     )
     assert add_eq.status_code == 201
+    assert add_eq.json()["quantity"] == 2
     link_id = add_eq.json()["id"]
+
+    patch_eq = client.patch(
+        f"/api/dictionaries/classrooms/{classroom.id}/equipment/{link_id}/",
+        {"quantity": 3},
+        format="json",
+    )
+    assert patch_eq.status_code == 200
+    assert patch_eq.json()["quantity"] == 3
 
     dup_eq = client.post(
         f"/api/dictionaries/classrooms/{classroom.id}/equipment/",

@@ -23,6 +23,7 @@ import {
   StatusBadge,
   TableFilterMenu,
   updateClassroom,
+  updateClassroomEquipmentLink,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
@@ -33,6 +34,7 @@ import {
   ClassroomFormModal,
   type ClassroomFormValues,
   ClassroomRepairConfirmModal,
+  type SelectedEquipmentItem,
 } from "../../components/ClassroomModals";
 
 type DetailTabId = "passport" | "availability" | "groups" | "history";
@@ -234,21 +236,42 @@ export function ClassroomDetailPage() {
 
   const syncEquipmentLinks = async (
     classroom: Classroom,
-    nextTypeIds: number[],
+    nextItems: SelectedEquipmentItem[],
   ) => {
     const currentLinks = classroom.equipment_items ?? [];
-    const currentTypeIds = new Set(
-      currentLinks.map((item) => item.equipment_type),
+    const currentByType = new Map(
+      currentLinks.map((item) => [item.equipment_type, item]),
     );
-    const nextSet = new Set(nextTypeIds);
+    const nextByType = new Map(
+      nextItems.map((item) => [item.equipment_type, item.quantity]),
+    );
 
-    const toAdd = nextTypeIds.filter((eqId) => !currentTypeIds.has(eqId));
+    const toAdd = nextItems.filter(
+      (item) => !currentByType.has(item.equipment_type),
+    );
+    const toUpdate = nextItems.filter((item) => {
+      const existing = currentByType.get(item.equipment_type);
+      return existing && existing.quantity !== item.quantity;
+    });
     const toRemove = currentLinks.filter(
-      (link) => !nextSet.has(link.equipment_type),
+      (link) => !nextByType.has(link.equipment_type),
     );
 
     await Promise.all([
-      ...toAdd.map((eqId) => addClassroomEquipmentLink(classroom.id, eqId)),
+      ...toAdd.map((item) =>
+        addClassroomEquipmentLink(
+          classroom.id,
+          item.equipment_type,
+          item.quantity,
+        ),
+      ),
+      ...toUpdate.map((item) =>
+        updateClassroomEquipmentLink(
+          classroom.id,
+          currentByType.get(item.equipment_type)!.id,
+          item.quantity,
+        ),
+      ),
       ...toRemove.map((link) =>
         removeClassroomEquipmentLink(classroom.id, link.id),
       ),
@@ -263,7 +286,19 @@ export function ClassroomDetailPage() {
         area_sqm: values.area_sqm,
         capacity: values.capacity,
       });
-      await syncEquipmentLinks(classroom, values.equipment_type_ids);
+      const currentQtyMap = new Map(
+        (classroom.equipment_items ?? []).map((item) => [
+          item.equipment_type,
+          item.quantity,
+        ]),
+      );
+      await syncEquipmentLinks(
+        classroom,
+        values.equipment_type_ids.map((eqId) => ({
+          equipment_type: eqId,
+          quantity: currentQtyMap.get(eqId) ?? 1,
+        })),
+      );
     },
     onSuccess: () => {
       toast.success("Данные кабинета обновлены.");
@@ -276,8 +311,8 @@ export function ClassroomDetailPage() {
   });
 
   const equipmentSyncMutation = useMutation({
-    mutationFn: async (nextTypeIds: number[]) => {
-      await syncEquipmentLinks(classroomQuery.data!, nextTypeIds);
+    mutationFn: async (nextItems: SelectedEquipmentItem[]) => {
+      await syncEquipmentLinks(classroomQuery.data!, nextItems);
     },
     onSuccess: () => {
       toast.success("Оснащение кабинета обновлено.");
@@ -286,6 +321,17 @@ export function ClassroomDetailPage() {
     },
     onError: (err) => {
       toast.error(extractApiError(err, "Не удалось обновить оснащение."));
+    },
+  });
+
+  const updateEquipmentQtyMutation = useMutation({
+    mutationFn: ({ linkId, quantity }: { linkId: number; quantity: number }) =>
+      updateClassroomEquipmentLink(classroomId, linkId, quantity),
+    onSuccess: () => {
+      invalidateClassroom();
+    },
+    onError: (err) => {
+      toast.error(extractApiError(err, "Не удалось обновить количество."));
     },
   });
 
@@ -560,9 +606,10 @@ export function ClassroomDetailPage() {
             </div>
 
             <div className="overflow-hidden rounded-[10px] border border-[var(--border-subtle,#ebe8df)]">
-              <div className="grid grid-cols-[1fr_160px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted,#718096)]">
+              <div className="grid grid-cols-[1fr_140px_120px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted,#718096)]">
                 <span>Наименование инвентаря</span>
                 <span>Код</span>
+                <span>Количество</span>
                 <span>Статус исправности</span>
                 <span className="text-right" />
               </div>
@@ -577,8 +624,8 @@ export function ClassroomDetailPage() {
                     key={item.id}
                     className={
                       idx < equipmentItems.length - 1
-                        ? "grid grid-cols-[1fr_160px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] px-4 py-3 text-[13px]"
-                        : "grid grid-cols-[1fr_160px_140px_48px] items-center gap-4 px-4 py-3 text-[13px]"
+                        ? "grid grid-cols-[1fr_140px_120px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] px-4 py-3 text-[13px]"
+                        : "grid grid-cols-[1fr_140px_120px_140px_48px] items-center gap-4 px-4 py-3 text-[13px]"
                     }
                   >
                     <span className="font-medium text-[var(--text-primary,#1a202c)]">
@@ -587,6 +634,27 @@ export function ClassroomDetailPage() {
                     <span className="text-[var(--text-secondary,#4a5568)]">
                       {item.equipment_code}
                     </span>
+                    <div>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={999}
+                        defaultValue={String(item.quantity)}
+                        onBlur={(e) => {
+                          const nextQty = Math.max(
+                            1,
+                            Number(e.target.value) || 1,
+                          );
+                          if (nextQty !== item.quantity) {
+                            updateEquipmentQtyMutation.mutate({
+                              linkId: item.id,
+                              quantity: nextQty,
+                            });
+                          }
+                        }}
+                        containerClassName="w-[90px]"
+                      />
+                    </div>
                     <div>
                       <StatusBadge status="active" label="Исправно" />
                     </div>
@@ -924,9 +992,12 @@ export function ClassroomDetailPage() {
         open={equipmentModalOpen}
         onOpenChange={setEquipmentModalOpen}
         equipmentOptions={equipmentOptions}
-        initialSelectedIds={equipmentItems.map((item) => item.equipment_type)}
+        initialItems={equipmentItems.map((item) => ({
+          equipment_type: item.equipment_type,
+          quantity: item.quantity,
+        }))}
         loading={equipmentSyncMutation.isPending}
-        onConfirm={(ids) => equipmentSyncMutation.mutate(ids)}
+        onConfirm={(items) => equipmentSyncMutation.mutate(items)}
       />
 
       <ClassroomRepairConfirmModal

@@ -149,9 +149,16 @@ class ClassroomEquipmentLinkSerializer(serializers.ModelSerializer):
             "equipment_type",
             "equipment_code",
             "equipment_name",
+            "quantity",
             "created_at",
         )
         read_only_fields = ("classroom", "created_at")
+
+    def validate_quantity(self, value: int) -> int:
+        """Проверяет, что количество оборудования положительно."""
+        if value < 1:
+            raise serializers.ValidationError("Количество должно быть не меньше 1.")
+        return value
 
 
 class ClassroomSerializer(serializers.ModelSerializer):

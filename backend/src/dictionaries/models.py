@@ -71,6 +71,7 @@ class ClassroomEquipmentLink(TimestampedModel):
         on_delete=models.PROTECT,
         related_name="classroom_links",
     )
+    quantity = models.PositiveSmallIntegerField(default=1)
 
     class Meta:
         db_table = "classrooms_equipments"

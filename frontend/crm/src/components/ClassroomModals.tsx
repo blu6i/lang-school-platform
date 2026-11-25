@@ -66,7 +66,7 @@ export function ClassroomInventoryModal({
                     {item.equipment_name}
                   </span>
                   <span className="text-[12px] text-[var(--text-muted,#718096)]">
-                    Код: {item.equipment_code}
+                    Код: {item.equipment_code} · Количество: {item.quantity} шт.
                   </span>
                 </div>
                 <StatusBadge
@@ -473,32 +473,43 @@ export function ClassroomRepairConfirmModal({
   );
 }
 
+export interface SelectedEquipmentItem {
+  equipment_type: number;
+  quantity: number;
+}
+
 export interface ClassroomEquipmentSelectModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   equipmentOptions: ClassroomEquipment[];
-  initialSelectedIds?: number[];
+  initialItems?: SelectedEquipmentItem[];
   loading?: boolean;
-  onConfirm: (selectedIds: number[]) => void;
+  onConfirm: (items: SelectedEquipmentItem[]) => void;
 }
 
 export function ClassroomEquipmentSelectModal({
   open,
   onOpenChange,
   equipmentOptions,
-  initialSelectedIds = [],
+  initialItems = [],
   loading = false,
   onConfirm,
 }: ClassroomEquipmentSelectModalProps) {
   const [search, setSearch] = React.useState("");
-  const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
+  const [selectedMap, setSelectedMap] = React.useState<Map<number, number>>(
+    () => new Map(),
+  );
 
   React.useEffect(() => {
     if (open) {
       setSearch("");
-      setSelectedIds(initialSelectedIds);
+      const next = new Map<number, number>();
+      for (const item of initialItems) {
+        next.set(item.equipment_type, Math.max(1, item.quantity || 1));
+      }
+      setSelectedMap(next);
     }
-  }, [open, initialSelectedIds]);
+  }, [open, initialItems]);
 
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -510,10 +521,34 @@ export function ClassroomEquipmentSelectModal({
   }, [equipmentOptions, search]);
 
   const toggleId = (id: number) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+    setSelectedMap((prev) => {
+      const next = new Map(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.set(id, 1);
+      }
+      return next;
+    });
   };
+
+  const setQty = (id: number, raw: string) => {
+    const num = Math.max(1, Number(raw) || 1);
+    setSelectedMap((prev) => {
+      const next = new Map(prev);
+      next.set(id, num);
+      return next;
+    });
+  };
+
+  const selectedItems = React.useMemo<SelectedEquipmentItem[]>(
+    () =>
+      Array.from(selectedMap.entries()).map(([equipment_type, quantity]) => ({
+        equipment_type,
+        quantity,
+      })),
+    [selectedMap],
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -548,7 +583,8 @@ export function ClassroomEquipmentSelectModal({
             </p>
           ) : (
             filtered.map((eq, idx) => {
-              const checked = selectedIds.includes(eq.id);
+              const checked = selectedMap.has(eq.id);
+              const qty = selectedMap.get(eq.id) ?? 1;
               return (
                 <div
                   key={eq.id}
@@ -582,6 +618,25 @@ export function ClassroomEquipmentSelectModal({
                       </span>
                     </div>
                   </div>
+                  {checked && (
+                    <div
+                      className="flex items-center gap-1.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Input
+                        type="number"
+                        min={1}
+                        max={999}
+                        value={String(qty)}
+                        onChange={(e) => setQty(eq.id, e.target.value)}
+                        containerClassName="w-[74px]"
+                        aria-label={`Количество ${eq.name}`}
+                      />
+                      <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                        шт.
+                      </span>
+                    </div>
+                  )}
                   <StatusBadge
                     status="active"
                     label="Исправно"
@@ -595,7 +650,7 @@ export function ClassroomEquipmentSelectModal({
 
         <div className="flex items-center justify-between gap-3 pt-1">
           <span className="text-[13px] font-medium text-[var(--text-muted,#718096)]">
-            Выбрано: {selectedIds.length}
+            Выбрано: {selectedItems.length}
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -611,7 +666,7 @@ export function ClassroomEquipmentSelectModal({
               variant="primary"
               size="md"
               loading={loading}
-              onClick={() => onConfirm(selectedIds)}
+              onClick={() => onConfirm(selectedItems)}
             >
               Добавить выбранные
             </Button>

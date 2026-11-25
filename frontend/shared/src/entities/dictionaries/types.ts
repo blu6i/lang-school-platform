@@ -30,6 +30,7 @@ export interface ClassroomEquipmentLink {
   equipment_type: number;
   equipment_code: string;
   equipment_name: string;
+  quantity: number;
   created_at: string;
 }
 

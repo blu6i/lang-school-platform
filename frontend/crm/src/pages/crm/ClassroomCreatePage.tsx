@@ -13,7 +13,10 @@ import {
   useToast,
 } from "@lang-school/shared";
 
-import { ClassroomEquipmentSelectModal } from "../../components/ClassroomModals";
+import {
+  ClassroomEquipmentSelectModal,
+  type SelectedEquipmentItem,
+} from "../../components/ClassroomModals";
 
 function extractApiError(err: unknown, fallback: string): string {
   const data = (
@@ -43,18 +46,21 @@ export function ClassroomCreatePage() {
   const [name, setName] = React.useState("");
   const [areaSqm, setAreaSqm] = React.useState("");
   const [capacity, setCapacity] = React.useState("12");
-  const [selectedEquipmentIds, setSelectedEquipmentIds] = React.useState<
-    number[]
+  const [selectedEquipment, setSelectedEquipment] = React.useState<
+    SelectedEquipmentItem[]
   >([]);
   const [equipmentModalOpen, setEquipmentModalOpen] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
   const equipmentOptions = classroomEquipment.data ?? [];
-  const selectedEquipmentItems = React.useMemo(
-    () =>
-      equipmentOptions.filter((item) => selectedEquipmentIds.includes(item.id)),
-    [equipmentOptions, selectedEquipmentIds],
-  );
+  const selectedEquipmentItems = React.useMemo(() => {
+    const qtyMap = new Map(
+      selectedEquipment.map((item) => [item.equipment_type, item.quantity]),
+    );
+    return equipmentOptions
+      .filter((item) => qtyMap.has(item.id))
+      .map((item) => ({ ...item, quantity: qtyMap.get(item.id) ?? 1 }));
+  }, [equipmentOptions, selectedEquipment]);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -68,10 +74,14 @@ export function ClassroomCreatePage() {
         capacity: parsedCapacity,
       });
 
-      if (selectedEquipmentIds.length > 0) {
+      if (selectedEquipment.length > 0) {
         await Promise.all(
-          selectedEquipmentIds.map((eqId) =>
-            addClassroomEquipmentLink(created.id, eqId),
+          selectedEquipment.map((item) =>
+            addClassroomEquipmentLink(
+              created.id,
+              item.equipment_type,
+              item.quantity,
+            ),
           ),
         );
       }
@@ -183,9 +193,10 @@ export function ClassroomCreatePage() {
           </div>
 
           <div className="overflow-hidden rounded-[10px] border border-[var(--border-subtle,#ebe8df)]">
-            <div className="grid grid-cols-[1fr_160px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted,#718096)]">
+            <div className="grid grid-cols-[1fr_140px_120px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted,#718096)]">
               <span>Наименование инвентаря</span>
               <span>Код</span>
+              <span>Количество</span>
               <span>Статус исправности</span>
               <span className="text-right" />
             </div>
@@ -201,8 +212,8 @@ export function ClassroomCreatePage() {
                   key={item.id}
                   className={
                     idx < selectedEquipmentItems.length - 1
-                      ? "grid grid-cols-[1fr_160px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] px-4 py-3 text-[13px]"
-                      : "grid grid-cols-[1fr_160px_140px_48px] items-center gap-4 px-4 py-3 text-[13px]"
+                      ? "grid grid-cols-[1fr_140px_120px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] px-4 py-3 text-[13px]"
+                      : "grid grid-cols-[1fr_140px_120px_140px_48px] items-center gap-4 px-4 py-3 text-[13px]"
                   }
                 >
                   <span className="font-medium text-[var(--text-primary,#1a202c)]">
@@ -211,6 +222,25 @@ export function ClassroomCreatePage() {
                   <span className="text-[var(--text-secondary,#4a5568)]">
                     {item.code}
                   </span>
+                  <div>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={999}
+                      value={String(item.quantity)}
+                      onChange={(e) => {
+                        const qty = Math.max(1, Number(e.target.value) || 1);
+                        setSelectedEquipment((prev) =>
+                          prev.map((entry) =>
+                            entry.equipment_type === item.id
+                              ? { ...entry, quantity: qty }
+                              : entry,
+                          ),
+                        );
+                      }}
+                      containerClassName="w-[90px]"
+                    />
+                  </div>
                   <div>
                     <StatusBadge status="active" label="Исправно" />
                   </div>
@@ -221,8 +251,8 @@ export function ClassroomCreatePage() {
                       size="sm"
                       aria-label={`Удалить ${item.name}`}
                       onClick={() =>
-                        setSelectedEquipmentIds((prev) =>
-                          prev.filter((id) => id !== item.id),
+                        setSelectedEquipment((prev) =>
+                          prev.filter((entry) => entry.equipment_type !== item.id),
                         )
                       }
                     >
@@ -265,9 +295,9 @@ export function ClassroomCreatePage() {
         open={equipmentModalOpen}
         onOpenChange={setEquipmentModalOpen}
         equipmentOptions={equipmentOptions}
-        initialSelectedIds={selectedEquipmentIds}
-        onConfirm={(ids) => {
-          setSelectedEquipmentIds(ids);
+        initialItems={selectedEquipment}
+        onConfirm={(items) => {
+          setSelectedEquipment(items);
           setEquipmentModalOpen(false);
         }}
       />

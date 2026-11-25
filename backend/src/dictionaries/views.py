@@ -145,6 +145,7 @@ class ClassroomViewSet(BaseDictionaryViewSet):
                 link = ClassroomEquipmentLink.objects.create(
                     classroom=classroom,
                     equipment_type=equipment_type,
+                    quantity=serializer.validated_data.get("quantity", 1),
                 )
         except IntegrityError:
             return Response(
@@ -158,13 +159,13 @@ class ClassroomViewSet(BaseDictionaryViewSet):
 
     @action(
         detail=True,
-        methods=["delete"],
+        methods=["patch", "delete"],
         url_path=r"equipment/(?P<link_id>[^/.]+)",
     )
     def equipment_detail(
         self, request: Request, pk: str | None = None, link_id: str | None = None
     ) -> Response:
-        """Отвязывает оборудование от кабинета."""
+        """Обновляет количество или отвязывает оборудование от кабинета."""
         classroom = self.get_object()
         link = classroom.equipment_links.filter(pk=link_id).first()
         if link is None:
@@ -172,8 +173,18 @@ class ClassroomViewSet(BaseDictionaryViewSet):
                 {"detail": "Оборудование не найдено."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        link.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        if request.method == "DELETE":
+            link.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        serializer = ClassroomEquipmentLinkSerializer(
+            link, data=request.data, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        updated = serializer.save()
+        return Response(
+            ClassroomEquipmentLinkSerializer(updated).data,
+            status=status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=["get", "post"], url_path="unavailability")
     def unavailability(self, request: Request, pk: str | None = None) -> Response:

@@ -129,10 +129,23 @@ export async function getClassroomEquipmentLinks(
 export async function addClassroomEquipmentLink(
   classroomId: number,
   equipmentTypeId: number,
+  quantity = 1,
 ): Promise<ClassroomEquipmentLink> {
   const { data } = await apiClient.post<ClassroomEquipmentLink>(
     `/dictionaries/classrooms/${classroomId}/equipment/`,
-    { equipment_type: equipmentTypeId },
+    { equipment_type: equipmentTypeId, quantity },
+  );
+  return data;
+}
+
+export async function updateClassroomEquipmentLink(
+  classroomId: number,
+  linkId: number,
+  quantity: number,
+): Promise<ClassroomEquipmentLink> {
+  const { data } = await apiClient.patch<ClassroomEquipmentLink>(
+    `/dictionaries/classrooms/${classroomId}/equipment/${linkId}/`,
+    { quantity },
   );
   return data;
 }
