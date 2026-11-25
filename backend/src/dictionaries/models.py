@@ -69,7 +69,20 @@ class StudyFormat(TimestampedModel):
 class ContactType(TimestampedModel):
     """Тип контактных данных пользователя (телефон, email, Telegram и т.д.)."""
 
+    class ValidationType(models.TextChoices):
+        """Допустимый тип валидации значения контакта."""
+
+        PHONE = "phone", "Номер телефона по маске"
+        BIGINT = "bigint", "Целое число до bigint"
+        STRING_255 = "string_255", "Строка до 255 символов"
+
+    code = models.CharField(max_length=32, unique=True)
     name = models.CharField(max_length=255, unique=True)
+    validation_type = models.CharField(
+        max_length=32,
+        choices=ValidationType.choices,
+        default=ValidationType.STRING_255,
+    )
     is_active = models.BooleanField(default=True)
 
     class Meta:

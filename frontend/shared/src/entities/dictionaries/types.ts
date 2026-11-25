@@ -28,10 +28,13 @@ export interface StudyFormat {
   is_active: boolean;
 }
 
+export type ContactValidationType = "phone" | "bigint" | "string_255";
+
 export interface ContactType {
   id: number;
   code: string;
   name: string;
+  validation_type: ContactValidationType;
   is_active: boolean;
 }
 

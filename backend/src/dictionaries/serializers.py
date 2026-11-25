@@ -58,7 +58,7 @@ class ContactTypeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ContactType
-        fields = ("id", "name", "is_active")
+        fields = ("id", "code", "name", "validation_type", "is_active")
 
 
 class RelationTypeSerializer(serializers.ModelSerializer):

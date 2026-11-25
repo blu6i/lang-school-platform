@@ -6,6 +6,7 @@ import type {
   Classroom,
   ClassroomEquipment,
   ContactType,
+  ContactValidationType,
   JournalSpecialSymbol,
   Language,
   Level,
@@ -89,6 +90,26 @@ export async function getContactTypes(): Promise<ContactType[]> {
   );
   return data;
 }
+
+const contactTypeMutations = createDictionaryMutations<
+  ContactType,
+  {
+    code: string;
+    name: string;
+    validation_type: ContactValidationType;
+    is_active?: boolean;
+  },
+  Partial<{
+    code: string;
+    name: string;
+    validation_type: ContactValidationType;
+    is_active: boolean;
+  }>
+>("contact-types");
+
+export const createContactType = contactTypeMutations.create;
+export const updateContactType = contactTypeMutations.update;
+export const deleteContactType = contactTypeMutations.remove;
 
 export async function getRelationTypes(): Promise<RelationType[]> {
   const { data } = await apiClient.get<RelationType[]>(

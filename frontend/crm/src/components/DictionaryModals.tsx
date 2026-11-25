@@ -2,12 +2,14 @@ import * as React from "react";
 import { X } from "lucide-react";
 import {
   Button,
+  type ContactValidationType,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogTitle,
   IconButton,
   Input,
+  type SelectOption,
   Textarea,
 } from "@lang-school/shared";
 
@@ -743,6 +745,159 @@ export function JournalSpecialSymbolModal({
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             placeholder="Дополнительное пояснение для преподавателей..."
+          />
+
+          {errorMsg && (
+            <p className="text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
+              {errorMsg}
+            </p>
+          )}
+
+          <DialogFooter className="mt-0 flex items-center justify-end gap-2.5 pt-1 sm:space-x-0">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => onOpenChange(false)}
+            >
+              Отмена
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              loading={loading}
+            >
+              {submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export const CONTACT_VALIDATION_TYPE_LABELS: Record<
+  ContactValidationType,
+  string
+> = {
+  phone: "Номер телефона по маске",
+  bigint: "Целое число до bigint",
+  string_255: "Строка до 255 символов",
+};
+
+export const CONTACT_VALIDATION_TYPE_OPTIONS: SelectOption[] = (
+  Object.entries(CONTACT_VALIDATION_TYPE_LABELS) as Array<
+    [ContactValidationType, string]
+  >
+).map(([value, label]) => ({ value, label }));
+
+export interface ContactTypeModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title?: string;
+  initialValues?: {
+    code: string;
+    name: string;
+    validation_type: ContactValidationType;
+  };
+  submitLabel?: string;
+  loading?: boolean;
+  onSubmit: (values: {
+    code: string;
+    name: string;
+    validation_type: ContactValidationType;
+  }) => void;
+}
+
+export function ContactTypeModal({
+  open,
+  onOpenChange,
+  title = "Тип контакта",
+  initialValues,
+  submitLabel = "Сохранить",
+  loading = false,
+  onSubmit,
+}: ContactTypeModalProps) {
+  const [code, setCode] = React.useState(initialValues?.code ?? "");
+  const [name, setName] = React.useState(initialValues?.name ?? "");
+  const [validationType, setValidationType] =
+    React.useState<ContactValidationType>(
+      initialValues?.validation_type ?? "string_255",
+    );
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      setCode(initialValues?.code ?? "");
+      setName(initialValues?.name ?? "");
+      setValidationType(initialValues?.validation_type ?? "string_255");
+      setErrorMsg(null);
+    }
+  }, [open, initialValues]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedCode = code.trim();
+    const trimmedName = name.trim();
+    if (!trimmedCode || !trimmedName) {
+      setErrorMsg("Заполните код и название.");
+      return;
+    }
+    onSubmit({
+      code: trimmedCode,
+      name: trimmedName,
+      validation_type: validationType,
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex w-[min(460px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
+        <div className="flex items-center justify-between gap-3">
+          <DialogTitle className="text-[18px] font-semibold leading-6 text-[var(--text-primary,#1a202c)]">
+            {title}
+          </DialogTitle>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Закрыть"
+            onClick={() => onOpenChange(false)}
+          >
+            <X className="size-4" />
+          </IconButton>
+        </div>
+
+        <p className="text-[13px] leading-[19px] text-[var(--text-secondary,#4a5568)]">
+          Укажите код, название и правило проверки значения для типа контакта.
+        </p>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <Input
+            label="Код"
+            required
+            maxLength={32}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Например, PHONE"
+          />
+          <Input
+            label="Название"
+            required
+            maxLength={255}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Например, Телефон"
+          />
+          <Input
+            label="Тип валидации"
+            fieldType="select"
+            required
+            value={validationType}
+            onChange={(e) =>
+              setValidationType(e.target.value as ContactValidationType)
+            }
+            options={CONTACT_VALIDATION_TYPE_OPTIONS}
           />
 
           {errorMsg && (

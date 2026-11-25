@@ -13,10 +13,13 @@ import {
   AnchoredDropdown,
   type BellSchedule,
   Button,
+  type ContactType,
+  type ContactValidationType,
   createAgeCategory,
   createBellSchedule,
   createCheckpointType,
   createClassroomEquipment,
+  createContactType,
   createEmploymentType,
   createJournalSpecialSymbol,
   createLanguage,
@@ -26,6 +29,7 @@ import {
   deleteBellSchedule,
   deleteCheckpointType,
   deleteClassroomEquipment,
+  deleteContactType,
   deleteEmploymentType,
   deleteJournalSpecialSymbol,
   deleteLanguage,
@@ -38,6 +42,7 @@ import {
   updateBellSchedule,
   updateCheckpointType,
   updateClassroomEquipment,
+  updateContactType,
   updateEmploymentType,
   updateJournalSpecialSymbol,
   updateLanguage,
@@ -50,6 +55,8 @@ import {
 import {
   AgeCategoryModal,
   BellScheduleModal,
+  CONTACT_VALIDATION_TYPE_LABELS,
+  ContactTypeModal,
   DictionaryCodeNameModal,
   DictionaryDeleteConfirmModal,
   EmploymentTypeModal,
@@ -75,7 +82,8 @@ type AnyDictionaryKind =
   | "ageCategories"
   | "employmentTypes"
   | "bellSchedules"
-  | "journalSpecialSymbols";
+  | "journalSpecialSymbols"
+  | "contactTypes";
 
 interface DictionaryConfig {
   kind: CodeNameDictionaryKind;
@@ -345,6 +353,7 @@ export function StaffAndDictionariesPage() {
     employmentTypes,
     bellSchedules,
     journalSpecialSymbols,
+    contactTypes,
   } = useDictionaries();
 
   const [formModal, setFormModal] = React.useState<{
@@ -371,6 +380,11 @@ export function StaffAndDictionariesPage() {
   const [symbolModal, setSymbolModal] = React.useState<{
     mode: "create" | "edit";
     item?: JournalSpecialSymbol;
+  } | null>(null);
+
+  const [contactTypeModal, setContactTypeModal] = React.useState<{
+    mode: "create" | "edit";
+    item?: ContactType;
   } | null>(null);
 
   const [deleteModal, setDeleteModal] = React.useState<{
@@ -534,6 +548,38 @@ export function StaffAndDictionariesPage() {
     },
   });
 
+  const saveContactTypeMutation = useMutation({
+    mutationFn: async ({
+      mode,
+      id,
+      values,
+    }: {
+      mode: "create" | "edit";
+      id?: number;
+      values: {
+        code: string;
+        name: string;
+        validation_type: ContactValidationType;
+      };
+    }) => {
+      return mode === "create"
+        ? createContactType(values)
+        : updateContactType(id!, values);
+    },
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.mode === "create"
+          ? "Тип контакта добавлен."
+          : "Тип контакта обновлён.",
+      );
+      setContactTypeModal(null);
+      invalidateDictionaries();
+    },
+    onError: (err: unknown) => {
+      toast.error(extractApiError(err, "Не удалось сохранить тип контакта."));
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async ({
       kind,
@@ -569,6 +615,9 @@ export function StaffAndDictionariesPage() {
           break;
         case "journalSpecialSymbols":
           await deleteJournalSpecialSymbol(id);
+          break;
+        case "contactTypes":
+          await deleteContactType(id);
           break;
       }
     },
@@ -781,42 +830,77 @@ export function StaffAndDictionariesPage() {
           }
         />
 
-        <div className="lg:col-span-2">
-          <DictionaryTableCard
-            title="Специальные символы журнала"
-            items={journalSpecialSymbols.data ?? []}
-            isLoading={journalSpecialSymbols.isLoading}
-            columns={[
-              {
-                key: "symbol",
-                header: "Символ",
-                widthClass: "w-[84px] shrink-0 font-semibold",
-                render: (row) => row.symbol,
-              },
-              {
-                key: "name",
-                header: "Название",
-                widthClass: "w-[220px] shrink-0",
-                render: (row) => row.name,
-              },
-              {
-                key: "comment",
-                header: "Комментарий",
-                widthClass: "min-w-0 flex-1 text-[var(--text-secondary,#4a5568)]",
-                render: (row) => row.comment || "—",
-              },
-            ]}
-            onAddClick={() => setSymbolModal({ mode: "create" })}
-            onEditClick={(item) => setSymbolModal({ mode: "edit", item })}
-            onDeleteClick={(item) =>
-              setDeleteModal({
-                kind: "journalSpecialSymbols",
-                id: item.id,
-                label: `${item.symbol} · ${item.name}`,
-              })
-            }
-          />
-        </div>
+        <DictionaryTableCard
+          title="Специальные символы журнала"
+          items={journalSpecialSymbols.data ?? []}
+          isLoading={journalSpecialSymbols.isLoading}
+          columns={[
+            {
+              key: "symbol",
+              header: "Символ",
+              widthClass: "w-[76px] shrink-0 font-semibold",
+              render: (row) => row.symbol,
+            },
+            {
+              key: "name",
+              header: "Название",
+              widthClass: "w-[160px] shrink-0",
+              render: (row) => row.name,
+            },
+            {
+              key: "comment",
+              header: "Комментарий",
+              widthClass: "min-w-0 flex-1 text-[var(--text-secondary,#4a5568)]",
+              render: (row) => row.comment || "—",
+            },
+          ]}
+          onAddClick={() => setSymbolModal({ mode: "create" })}
+          onEditClick={(item) => setSymbolModal({ mode: "edit", item })}
+          onDeleteClick={(item) =>
+            setDeleteModal({
+              kind: "journalSpecialSymbols",
+              id: item.id,
+              label: `${item.symbol} · ${item.name}`,
+            })
+          }
+        />
+
+        <DictionaryTableCard
+          title="Типы контактов"
+          items={contactTypes.data ?? []}
+          isLoading={contactTypes.isLoading}
+          columns={[
+            {
+              key: "code",
+              header: "Код",
+              widthClass: "w-[96px] shrink-0 font-semibold",
+              render: (row) => row.code,
+            },
+            {
+              key: "name",
+              header: "Название",
+              widthClass: "w-[150px] shrink-0",
+              render: (row) => row.name,
+            },
+            {
+              key: "validation_type",
+              header: "Тип валидации",
+              widthClass: "min-w-0 flex-1 text-[var(--text-secondary,#4a5568)]",
+              render: (row) =>
+                CONTACT_VALIDATION_TYPE_LABELS[row.validation_type] ??
+                row.validation_type,
+            },
+          ]}
+          onAddClick={() => setContactTypeModal({ mode: "create" })}
+          onEditClick={(item) => setContactTypeModal({ mode: "edit", item })}
+          onDeleteClick={(item) =>
+            setDeleteModal({
+              kind: "contactTypes",
+              id: item.id,
+              label: `${item.code} · ${item.name}`,
+            })
+          }
+        />
       </div>
 
       {activeConfig && formModal && (
@@ -974,6 +1058,40 @@ export function StaffAndDictionariesPage() {
             saveSymbolMutation.mutate({
               mode: symbolModal.mode,
               id: symbolModal.item?.id,
+              values,
+            })
+          }
+        />
+      )}
+
+      {contactTypeModal && (
+        <ContactTypeModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setContactTypeModal(null);
+          }}
+          title={
+            contactTypeModal.mode === "create"
+              ? "Добавить тип контакта"
+              : "Редактировать тип контакта"
+          }
+          initialValues={
+            contactTypeModal.item
+              ? {
+                  code: contactTypeModal.item.code,
+                  name: contactTypeModal.item.name,
+                  validation_type: contactTypeModal.item.validation_type,
+                }
+              : undefined
+          }
+          submitLabel={
+            contactTypeModal.mode === "create" ? "Добавить" : "Сохранить"
+          }
+          loading={saveContactTypeMutation.isPending}
+          onSubmit={(values) =>
+            saveContactTypeMutation.mutate({
+              mode: contactTypeModal.mode,
+              id: contactTypeModal.item?.id,
               values,
             })
           }
