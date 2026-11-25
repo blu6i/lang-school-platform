@@ -176,6 +176,12 @@ function formatTimeDigits(raw: string): string {
   return m ? `${h}:${m}` : h;
 }
 
+function formatTimeMaskWithSlots(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 4);
+  const padded = digits.padEnd(4, "_");
+  return `${padded.slice(0, 2)}:${padded.slice(2, 4)}`;
+}
+
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   (
     {
@@ -245,11 +251,26 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       },
     });
 
+    const timeMaskOptions = React.useMemo(
+      () => ({
+        mask: "__:__",
+        replacement: { _: /\d/ },
+      }),
+      [],
+    );
+
+    const timeMaskRef = useMask({
+      ...timeMaskOptions,
+      showMask: true,
+    });
+
     const setMergedRef = React.useCallback(
       (node: HTMLInputElement | null) => {
         internalInputRef.current = node;
         if (resolvedFieldType === "phone") {
           phoneMaskRef.current = node as HTMLInputElement;
+        } else if (resolvedFieldType === "time") {
+          timeMaskRef.current = node as HTMLInputElement;
         }
         if (typeof ref === "function") {
           ref(node);
@@ -284,9 +305,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         return isNonEditable ? formatPhoneMask(str) : formatPhoneMaskWithSlots(str);
       }
       if (resolvedFieldType === "date") return formatDateDigits(str);
-      if (resolvedFieldType === "time") return formatTimeDigits(str);
+      if (resolvedFieldType === "time") {
+        return isNonEditable ? formatTimeDigits(str) : formatTimeMaskWithSlots(str);
+      }
       return value;
-    }, [value, resolvedFieldType]);
+    }, [value, resolvedFieldType, isNonEditable]);
 
     const resolvedLeadingIcon = React.useMemo(() => {
       if (leadingIcon !== undefined) return leadingIcon;
@@ -308,8 +331,13 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       }
     }, [leadingIcon, resolvedFieldType]);
 
-    const snapPhoneCaret = (el: HTMLInputElement) => {
-      if (resolvedFieldType !== "phone" || isNonEditable) return;
+    const snapMaskCaret = (el: HTMLInputElement) => {
+      if (
+        (resolvedFieldType !== "phone" && resolvedFieldType !== "time") ||
+        isNonEditable
+      ) {
+        return;
+      }
       const firstEmptyIdx = el.value.indexOf("_");
       if (firstEmptyIdx === -1) return;
       const start = el.selectionStart ?? 0;
@@ -319,15 +347,15 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       }
     };
 
-    const handlePhoneFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    const handleMaskFocus = (e: React.FocusEvent<HTMLInputElement>) => {
       props.onFocus?.(e);
       const target = e.currentTarget;
-      requestAnimationFrame(() => snapPhoneCaret(target));
+      requestAnimationFrame(() => snapMaskCaret(target));
     };
 
-    const handlePhoneClick = (e: React.MouseEvent<HTMLInputElement>) => {
+    const handleMaskClick = (e: React.MouseEvent<HTMLInputElement>) => {
       props.onClick?.(e);
-      snapPhoneCaret(e.currentTarget);
+      snapMaskCaret(e.currentTarget);
     };
 
     const handleMaskedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -340,7 +368,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       } else if (resolvedFieldType === "date") {
         e.target.value = formatDateDigits(e.target.value);
       } else if (resolvedFieldType === "time") {
-        e.target.value = formatTimeDigits(e.target.value);
+        const digits = unformat(e.target.value, timeMaskOptions);
+        if (!digits) {
+          e.target.value = "";
+        }
       }
       onChange(e);
     };
@@ -452,8 +483,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               placeholder={resolvedPlaceholder}
               className="min-w-0 flex-1 bg-transparent text-[14px] leading-[20px] text-[var(--text-primary,#1a202c)] placeholder:text-[var(--text-muted,#718096)] outline-none disabled:cursor-not-allowed"
               {...props}
-              onFocus={handlePhoneFocus}
-              onClick={handlePhoneClick}
+              onFocus={handleMaskFocus}
+              onClick={handleMaskClick}
             />
 
             {resolvedFieldType === "password" && (
@@ -485,13 +516,6 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
                   )}
                 />
               </button>
-            )}
-
-            {resolvedFieldType === "time" && !trailingIcon && (
-              <ChevronDown
-                className="size-5 shrink-0 text-[var(--text-secondary,#4a5568)]"
-                aria-hidden="true"
-              />
             )}
 
             {trailingIcon && (
