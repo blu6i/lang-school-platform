@@ -8,7 +8,7 @@ class Language(TimestampedModel):
     """Изучаемый язык."""
 
     code = models.CharField(max_length=16, unique=True)
-    name = models.CharField(max_length=100)
+    name = models.CharField(max_length=100, unique=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -23,7 +23,7 @@ class Level(TimestampedModel):
     """Уровень владения языком (A1–C2)."""
 
     code = models.CharField(max_length=8, unique=True)
-    name = models.CharField(max_length=100)
+    name = models.CharField(max_length=100, unique=True)
     order = models.PositiveSmallIntegerField(default=0)
     is_active = models.BooleanField(default=True)
 
@@ -55,7 +55,7 @@ class StudyFormat(TimestampedModel):
     """Формат обучения (очный, онлайн, гибрид и т.д.)."""
 
     code = models.CharField(max_length=32, unique=True)
-    name = models.CharField(max_length=100)
+    name = models.CharField(max_length=100, unique=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -98,7 +98,7 @@ class AgeCategory(TimestampedModel):
     """Возрастная категория учащихся."""
 
     code = models.CharField(max_length=32, unique=True)
-    name = models.CharField(max_length=100)
+    name = models.CharField(max_length=100, unique=True)
     age_from = models.PositiveSmallIntegerField()
     age_to = models.PositiveSmallIntegerField()
     is_active = models.BooleanField(default=True)
@@ -115,7 +115,7 @@ class ClassroomEquipment(TimestampedModel):
     """Оснащение учебных кабинетов."""
 
     code = models.CharField(max_length=32, unique=True)
-    name = models.CharField(max_length=150)
+    name = models.CharField(max_length=150, unique=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -130,7 +130,7 @@ class CheckpointType(TimestampedModel):
     """Тип контрольной точки."""
 
     code = models.CharField(max_length=32, unique=True)
-    name = models.CharField(max_length=150)
+    name = models.CharField(max_length=150, unique=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -145,7 +145,7 @@ class StaffPosition(TimestampedModel):
     """Административная должность сотрудника."""
 
     code = models.CharField(max_length=32, unique=True)
-    name = models.CharField(max_length=150)
+    name = models.CharField(max_length=150, unique=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -160,7 +160,7 @@ class TeacherEmploymentType(TimestampedModel):
     """График занятости преподавателя."""
 
     code = models.CharField(max_length=32, unique=True)
-    name = models.CharField(max_length=150)
+    name = models.CharField(max_length=150, unique=True)
     hours_per_week = models.PositiveSmallIntegerField()
     is_active = models.BooleanField(default=True)
 
@@ -233,7 +233,7 @@ class JournalSpecialSymbol(TimestampedModel):
     """Специальные символы журнала (н, б, у и т.д.)."""
 
     symbol = models.CharField(max_length=16, unique=True)
-    name = models.CharField(max_length=150)
+    name = models.CharField(max_length=150, unique=True)
     comment = models.TextField(blank=True, default="")
     is_active = models.BooleanField(default=True)
 
