@@ -1,21 +1,23 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, X } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, X } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import {
   addClassroomEquipmentLink,
   Button,
   type Classroom,
   type ClassroomGroupItem,
+  type ClassroomUnavailabilityAudit,
   createClassroomUnavailability,
   DataTable,
   type DataTableColumn,
+  deleteClassroomUnavailability,
   FilterChip,
   getClassroomAvailability,
   getClassroomById,
   getClassroomGroups,
+  getClassroomUnavailability,
   IconButton,
-  InDevelopmentStub,
   Input,
   removeClassroomEquipmentLink,
   StatusBadge,
@@ -58,6 +60,18 @@ function formatDateRu(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("ru-RU");
+}
+
+function formatDateTimeRu(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function toIsoDateLocal(d: Date): string {
@@ -106,6 +120,7 @@ export function ClassroomDetailPage() {
   const [groupsStatusFilter, setGroupsStatusFilter] = React.useState<
     "" | "open_set" | "active" | "archived"
   >("");
+  const [historySearch, setHistorySearch] = React.useState("");
   const [editModalOpen, setEditModalOpen] = React.useState(false);
   const [equipmentModalOpen, setEquipmentModalOpen] = React.useState(false);
   const [repairModalOpen, setRepairModalOpen] = React.useState(false);
@@ -167,9 +182,47 @@ export function ClassroomDetailPage() {
     });
   }, [groupsQuery.data, groupsSearch, groupsStatusFilter]);
 
+  const unavailabilityQuery = useQuery({
+    queryKey: ["dictionaries", "classroom-unavailability", classroomId],
+    queryFn: () => getClassroomUnavailability(classroomId),
+    enabled:
+      activeTab === "history" &&
+      Number.isFinite(classroomId) &&
+      classroomId > 0,
+  });
+
+  const filteredHistory = React.useMemo(() => {
+    const items = unavailabilityQuery.data ?? [];
+    const q = historySearch.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        item.description.toLowerCase().includes(q) ||
+        (item.employee_name ?? "").toLowerCase().includes(q),
+    );
+  }, [unavailabilityQuery.data, historySearch]);
+
+  const deleteUnavailabilityMutation = useMutation({
+    mutationFn: (auditId: number) =>
+      deleteClassroomUnavailability(classroomId, auditId),
+    onSuccess: () => {
+      toast.success("Запись недоступности удалена.");
+      invalidateClassroom();
+    },
+    onError: (err) => {
+      toast.error(extractApiError(err, "Не удалось удалить запись."));
+    },
+  });
+
   const invalidateClassroom = () => {
     void queryClient.invalidateQueries({
       queryKey: ["dictionaries", "classroom", classroomId],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["dictionaries", "classroom-unavailability", classroomId],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["dictionaries", "classroom-availability", classroomId],
     });
     void queryClient.invalidateQueries({
       queryKey: ["dictionaries", "classrooms-management"],
@@ -795,9 +848,64 @@ export function ClassroomDetailPage() {
       )}
 
       {activeTab === "history" && (
-        <InDevelopmentStub
-          title="История недоступности и ремонтов"
-          description="Раздел будет реализован в следующей подзадаче."
+        <DataTable
+          data={filteredHistory}
+          columns={
+            [
+              {
+                key: "created_at",
+                header: "Дата и время",
+                width: "160px",
+                render: (row) => formatDateTimeRu(row.created_at),
+              },
+              {
+                key: "period",
+                header: "Период недоступности",
+                width: "210px",
+                render: (row) =>
+                  `${formatDateRu(row.unavailable_from)} — ${formatDateRu(row.unavailable_to)}`,
+              },
+              {
+                key: "employee",
+                header: "Сотрудник",
+                width: "190px",
+                render: (row) => row.employee_name || "—",
+              },
+              {
+                key: "description",
+                header: "Комментарий",
+                render: (row) => row.description || "—",
+              },
+              {
+                key: "actions",
+                header: "Действия",
+                width: "80px",
+                align: "right",
+                render: (row) => (
+                  <IconButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={deleteUnavailabilityMutation.isPending}
+                    aria-label="Удалить запись"
+                    onClick={() => deleteUnavailabilityMutation.mutate(row.id)}
+                  >
+                    <Trash2 className="size-4 text-[var(--status-canceled-fg,#c0392b)]" />
+                  </IconButton>
+                ),
+              },
+            ] satisfies DataTableColumn<ClassroomUnavailabilityAudit>[]
+          }
+          getRowKey={(row) => String(row.id)}
+          searchValue={historySearch}
+          onSearchChange={setHistorySearch}
+          searchPlaceholder="Поиск по сотруднику или комментарию..."
+          totalItems={filteredHistory.length}
+          emptyText={
+            unavailabilityQuery.isLoading
+              ? "Загрузка истории..."
+              : "История недоступности пуста."
+          }
         />
       )}
 

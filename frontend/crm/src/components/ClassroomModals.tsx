@@ -357,13 +357,16 @@ export function ClassroomRepairConfirmModal({
   loading = false,
   onSubmit,
 }: ClassroomRepairConfirmModalProps) {
+  const [dateFrom, setDateFrom] = React.useState("");
   const [dateTo, setDateTo] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (open) {
+      const today = new Date();
       const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      setDateFrom(today.toISOString().slice(0, 10));
       setDateTo(nextWeek.toISOString().slice(0, 10));
       setDescription("");
       setErrorMsg(null);
@@ -372,18 +375,22 @@ export function ClassroomRepairConfirmModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!dateTo.trim()) {
-      setErrorMsg("Укажите дату окончания ремонта.");
+    if (!dateFrom.trim() || !dateTo.trim()) {
+      setErrorMsg("Укажите период недоступности.");
       return;
     }
-    const now = new Date();
+    const startDate = new Date(`${dateFrom}T00:00:00`);
     const endDate = new Date(`${dateTo}T23:59:59`);
-    if (Number.isNaN(endDate.getTime()) || endDate <= now) {
-      setErrorMsg("Дата окончания должна быть позже текущего времени.");
+    if (
+      Number.isNaN(startDate.getTime()) ||
+      Number.isNaN(endDate.getTime()) ||
+      endDate <= startDate
+    ) {
+      setErrorMsg("Дата окончания должна быть не раньше даты начала.");
       return;
     }
     onSubmit({
-      unavailable_from: now.toISOString(),
+      unavailable_from: startDate.toISOString(),
       unavailable_to: endDate.toISOString(),
       description: description.trim() || "Плановый ремонт",
     });
@@ -394,7 +401,7 @@ export function ClassroomRepairConfirmModal({
       <DialogContent className="flex w-[min(520px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
         <div className="flex items-center justify-between gap-3">
           <DialogTitle className="text-[18px] font-semibold leading-6 text-[var(--text-primary,#1a202c)]">
-            Вывести кабинет на ремонт?
+            Вывод кабинета на ремонт / ТО
           </DialogTitle>
           <IconButton
             variant="ghost"
@@ -407,24 +414,33 @@ export function ClassroomRepairConfirmModal({
         </div>
 
         <p className="text-[13px] leading-[19px] text-[var(--text-secondary,#4a5568)]">
-          Кабинет <strong>{classroom?.name}</strong> свободен (активных групп
-          нет) и будет недоступен для бронирования.
+          Кабинет <strong>{classroom?.name}</strong> будет недоступен для
+          бронирования в указанный период.
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <Input
-            label="Дата окончания ремонта"
-            required
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              label="Дата начала"
+              required
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+            />
+            <Input
+              label="Дата окончания"
+              required
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+            />
+          </div>
           <Textarea
             label="Причина / комментарий"
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Например, замена проектора или покраска стен..."
+            placeholder="Например, плановая профилактика проектора и замена фильтра..."
           />
 
           {errorMsg && (
