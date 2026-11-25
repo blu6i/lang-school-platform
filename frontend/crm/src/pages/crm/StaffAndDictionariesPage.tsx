@@ -211,11 +211,14 @@ function DictionaryTableCard<TRow extends { id: number }>({
 
   return (
     <div className="flex flex-col gap-3 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-5 py-[18px]">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-[15px] font-semibold text-[var(--text-primary,#1a202c)]">
+      <div className="flex items-center justify-between gap-3">
+        <h3
+          title={title}
+          className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-[15px] font-semibold text-[var(--text-primary,#1a202c)] [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)] [-webkit-mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]"
+        >
           {title}
         </h3>
-        <div className="flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2.5">
           <Button
             type="button"
             variant="primary"

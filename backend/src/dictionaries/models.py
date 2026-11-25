@@ -72,8 +72,8 @@ class ContactType(TimestampedModel):
     class ValidationType(models.TextChoices):
         """Допустимый тип валидации значения контакта."""
 
-        PHONE = "phone", "Номер телефона по маске"
-        BIGINT = "bigint", "Целое число до bigint"
+        PHONE = "phone", "Номер телефона"
+        BIGINT = "bigint", "Целое число"
         STRING_255 = "string_255", "Строка до 255 символов"
 
     code = models.CharField(max_length=32, unique=True)

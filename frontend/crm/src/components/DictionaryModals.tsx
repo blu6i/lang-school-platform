@@ -781,8 +781,8 @@ export const CONTACT_VALIDATION_TYPE_LABELS: Record<
   ContactValidationType,
   string
 > = {
-  phone: "Номер телефона по маске",
-  bigint: "Целое число до bigint",
+  phone: "Номер телефона",
+  bigint: "Целое число",
   string_255: "Строка до 255 символов",
 };
 
