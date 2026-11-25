@@ -9,6 +9,7 @@ from src.admissions.models import (
     GuestChild,
 )
 from src.admissions.services import get_related_applications
+from src.core.validators import validate_russian_phone
 from src.dictionaries.models import Language, Level, RelationType
 from src.education.models import StudyGroup
 from src.users.models import ClientProfile, ConsentSignMethod, User
@@ -38,7 +39,7 @@ class PublicApplicationCreateSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=48, required=False, allow_blank=True, default="")
     middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     birth_date = serializers.DateField(required=False, allow_null=True, default=None)
-    phone = serializers.CharField(max_length=32)
+    phone = serializers.CharField(max_length=32, validators=[validate_russian_phone])
     email = serializers.EmailField(required=False, allow_blank=True, default="")
     target_language_id = serializers.PrimaryKeyRelatedField(
         queryset=Language.objects.filter(is_active=True),
@@ -323,7 +324,13 @@ class ApplicationCreateClientSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=48)
     middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     birth_date = serializers.DateField()
-    phone = serializers.CharField(max_length=32, required=False, allow_blank=True, allow_null=True)
+    phone = serializers.CharField(
+        max_length=32,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        validators=[validate_russian_phone],
+    )
     email = serializers.EmailField(required=False, allow_blank=True, allow_null=True)
     relation_type_id = serializers.PrimaryKeyRelatedField(
         queryset=RelationType.objects.filter(is_active=True),

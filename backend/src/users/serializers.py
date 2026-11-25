@@ -1,6 +1,7 @@
 """Сериализаторы пользователей, клиентов, контактов и согласий."""
 from rest_framework import serializers
 
+from src.core.validators import validate_russian_phone
 from src.dictionaries.models import RelationType
 from src.education.models import GroupMember
 from src.users.models import (
@@ -66,7 +67,7 @@ class ParentInputSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=48)
     middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     birth_date = serializers.DateField(required=False, allow_null=True, default=None)
-    phone = serializers.CharField(max_length=32)
+    phone = serializers.CharField(max_length=32, validators=[validate_russian_phone])
     email = serializers.EmailField(required=False, allow_blank=True, allow_null=True, default=None)
 
 
@@ -78,7 +79,13 @@ class CreateClientSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=48)
     middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     birth_date = serializers.DateField()
-    phone = serializers.CharField(max_length=32, required=False, allow_blank=True, allow_null=True)
+    phone = serializers.CharField(
+        max_length=32,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        validators=[validate_russian_phone],
+    )
     email = serializers.EmailField(required=False, allow_blank=True, allow_null=True)
     relation_type_id = serializers.PrimaryKeyRelatedField(
         queryset=RelationType.objects.filter(is_active=True),
@@ -514,6 +521,7 @@ class ClientUpdateSerializer(serializers.Serializer):
         required=False,
         allow_blank=True,
         allow_null=True,
+        validators=[validate_russian_phone],
     )
     lifecycle_status = serializers.ChoiceField(
         choices=ClientLifecycleStatus.choices,
@@ -585,7 +593,14 @@ class AddChildToParentSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=48)
     middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     birth_date = serializers.DateField()
-    phone = serializers.CharField(max_length=32, required=False, allow_blank=True, allow_null=True, default=None)
+    phone = serializers.CharField(
+        max_length=32,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        default=None,
+        validators=[validate_russian_phone],
+    )
     email = serializers.EmailField(required=False, allow_blank=True, allow_null=True, default=None)
     relation_type_id = serializers.PrimaryKeyRelatedField(
         queryset=RelationType.objects.filter(is_active=True),

@@ -5,13 +5,20 @@ import { z } from "zod";
 
 import { createApplication } from "../../entities/application/api";
 import { useDictionaries } from "../../shared/hooks/useDictionaries";
+import { normalizePhone } from "../../shared/lib/phone";
 import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 
 const applicationSchema = z.object({
   full_name: z.string().min(2, "Укажите ФИО"),
   email: z.string().email("Некорректный email"),
-  phone: z.string().min(5, "Укажите телефон"),
+  phone: z
+    .string()
+    .min(1, "Укажите телефон")
+    .refine(
+      (val) => normalizePhone(val) !== null,
+      "Введите корректный номер телефона",
+    ),
   language_id: z.coerce.number().min(1, "Выберите язык"),
   comment: z.string().optional(),
 });
@@ -32,7 +39,12 @@ export function ApplicationSubmitForm() {
   });
 
   const onSubmit = async (values: ApplicationFormValues) => {
-    await mutation.mutateAsync(values);
+    const normalizedPhone = normalizePhone(values.phone);
+    if (!normalizedPhone) return;
+    await mutation.mutateAsync({
+      ...values,
+      phone: normalizedPhone,
+    });
     reset();
   };
 

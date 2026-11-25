@@ -31,6 +31,7 @@ import {
   IconButton,
   InDevelopmentStub,
   Input,
+  normalizePhone,
   PropertyItem,
   revokeClientConsent,
   StatusBadge,
@@ -135,6 +136,7 @@ export function ClientDetailPage() {
   const [firstName, setFirstName] = React.useState("");
   const [middleName, setMiddleName] = React.useState("");
   const [phone, setPhone] = React.useState("");
+  const [phoneError, setPhoneError] = React.useState<string | null>(null);
   const [email, setEmail] = React.useState("");
   const [notes, setNotes] = React.useState("");
 
@@ -157,22 +159,34 @@ export function ClientDetailPage() {
   }, [clientQuery.data]);
 
   const updateMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (normalizedPhone: string | null) =>
       updateClient(clientId, {
         last_name: lastName.trim(),
         first_name: firstName.trim(),
         middle_name: middleName.trim(),
-        primary_phone: phone.trim() || null,
+        primary_phone: normalizedPhone,
         email: email.trim() || null,
         notes,
       }),
     onSuccess: () => {
       setIsEditing(false);
+      setPhoneError(null);
       void queryClient.invalidateQueries({
         queryKey: ["users", "client", clientId],
       });
     },
   });
+
+  const handleSaveClient = () => {
+    const hasPhoneDigits = phone.replace(/\D/g, "").length > 0;
+    const normalizedPhone = normalizePhone(phone);
+    if (hasPhoneDigits && !normalizedPhone) {
+      setPhoneError("Введите корректный номер телефона");
+      return;
+    }
+    setPhoneError(null);
+    updateMutation.mutate(normalizedPhone);
+  };
 
   const contractsQuery = useQuery({
     queryKey: ["users", "client-contracts", clientId],
@@ -396,7 +410,11 @@ export function ClientDetailPage() {
                     label="Основной телефон"
                     fieldType="phone"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    error={phoneError ?? undefined}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      if (phoneError) setPhoneError(null);
+                    }}
                   />
                   <Input
                     label="Электронная почта"
@@ -410,7 +428,10 @@ export function ClientDetailPage() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => setIsEditing(false)}
+                    onClick={() => {
+                      setIsEditing(false);
+                      setPhoneError(null);
+                    }}
                   >
                     Отмена
                   </Button>
@@ -418,7 +439,7 @@ export function ClientDetailPage() {
                     variant="primary"
                     size="sm"
                     loading={updateMutation.isPending}
-                    onClick={() => updateMutation.mutate()}
+                    onClick={handleSaveClient}
                   >
                     Сохранить изменения
                   </Button>
