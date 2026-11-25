@@ -1,0 +1,577 @@
+import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Edit3,
+  Eye,
+  Menu,
+  Plus,
+  Trash2,
+  Wrench,
+} from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  addClassroomEquipmentLink,
+  AnchoredDropdown,
+  Button,
+  type Classroom,
+  createClassroom,
+  createClassroomUnavailability,
+  DataTable,
+  type DataTableColumn,
+  deleteClassroom,
+  FilterChip,
+  getClassrooms,
+  Input,
+  removeClassroomEquipmentLink,
+  RowActionsMenu,
+  StatusBadge,
+  TableFilterMenu,
+  updateClassroom,
+  useDictionaries,
+  useToast,
+} from "@lang-school/shared";
+
+import {
+  ClassroomBlockedActionModal,
+  ClassroomFormModal,
+  type ClassroomFormValues,
+  ClassroomInventoryModal,
+  ClassroomRepairConfirmModal,
+} from "../../components/ClassroomModals";
+
+type ClassroomStatusTab = "all" | "free" | "repair" | "archived";
+
+function extractClassroomApiError(err: unknown, fallback: string): string {
+  const data = (
+    err as {
+      response?: {
+        data?: Record<string, unknown>;
+      };
+    }
+  )?.response?.data;
+  if (!data || typeof data !== "object") return fallback;
+  if (typeof data.detail === "string" && data.detail) return data.detail;
+  for (const val of Object.values(data)) {
+    if (typeof val === "string" && val) return val;
+    if (Array.isArray(val) && typeof val[0] === "string" && val[0]) {
+      return val[0];
+    }
+  }
+  return fallback;
+}
+
+export function ClassroomsListPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const { classroomEquipment } = useDictionaries();
+
+  const [statusTab, setStatusTab] = React.useState<ClassroomStatusTab>("all");
+  const [search, setSearch] = React.useState("");
+  const [filterOpen, setFilterOpen] = React.useState(false);
+  const [minCapacity, setMinCapacity] = React.useState("");
+  const [equipmentFilter, setEquipmentFilter] = React.useState("");
+
+  const [inventoryClassroom, setInventoryClassroom] =
+    React.useState<Classroom | null>(null);
+  const [formModal, setFormModal] = React.useState<{
+    mode: "create" | "edit";
+    classroom?: Classroom;
+  } | null>(null);
+  const [blockedModal, setBlockedModal] = React.useState<{
+    classroom: Classroom;
+    actionLabel: string;
+  } | null>(null);
+  const [repairModalClassroom, setRepairModalClassroom] =
+    React.useState<Classroom | null>(null);
+  const [actionsMenu, setActionsMenu] = React.useState<{
+    classroom: Classroom;
+    anchorEl: HTMLElement;
+  } | null>(null);
+
+  const classroomsQuery = useQuery({
+    queryKey: ["dictionaries", "classrooms-management"],
+    queryFn: () => getClassrooms({ is_active: "all" }),
+  });
+
+  const invalidateClassrooms = () => {
+    void queryClient.invalidateQueries({
+      queryKey: ["dictionaries", "classrooms-management"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["dictionaries", "classrooms"],
+    });
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: async ({
+      mode,
+      classroom,
+      values,
+    }: {
+      mode: "create" | "edit";
+      classroom?: Classroom;
+      values: ClassroomFormValues;
+    }) => {
+      const saved =
+        mode === "create"
+          ? await createClassroom({
+              name: values.name,
+              area_sqm: values.area_sqm,
+              capacity: values.capacity,
+            })
+          : await updateClassroom(classroom!.id, {
+              name: values.name,
+              area_sqm: values.area_sqm,
+              capacity: values.capacity,
+            });
+
+      const currentLinks = classroom?.equipment_items ?? [];
+      const currentTypeIds = new Set(
+        currentLinks.map((item) => item.equipment_type),
+      );
+      const nextTypeIds = new Set(values.equipment_type_ids);
+
+      const toAdd = values.equipment_type_ids.filter(
+        (id) => !currentTypeIds.has(id),
+      );
+      const toRemove = currentLinks.filter(
+        (item) => !nextTypeIds.has(item.equipment_type),
+      );
+
+      await Promise.all([
+        ...toAdd.map((eqId) => addClassroomEquipmentLink(saved.id, eqId)),
+        ...toRemove.map((link) =>
+          removeClassroomEquipmentLink(saved.id, link.id),
+        ),
+      ]);
+      return saved;
+    },
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.mode === "create" ? "Кабинет создан." : "Кабинет обновлён.",
+      );
+      setFormModal(null);
+      invalidateClassrooms();
+    },
+    onError: (err) => {
+      toast.error(
+        extractClassroomApiError(err, "Не удалось сохранить кабинет."),
+      );
+    },
+  });
+
+  const repairMutation = useMutation({
+    mutationFn: ({
+      classroomId,
+      payload,
+    }: {
+      classroomId: number;
+      payload: {
+        unavailable_from: string;
+        unavailable_to: string;
+        description: string;
+      };
+    }) => createClassroomUnavailability(classroomId, payload),
+    onSuccess: () => {
+      toast.success("Кабинет выведен на ремонт.");
+      setRepairModalClassroom(null);
+      invalidateClassrooms();
+    },
+    onError: (err) => {
+      toast.error(
+        extractClassroomApiError(err, "Не удалось вывести кабинет на ремонт."),
+      );
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteClassroom(id),
+    onSuccess: () => {
+      toast.success("Кабинет удалён.");
+      setActionsMenu(null);
+      invalidateClassrooms();
+    },
+    onError: (err) => {
+      toast.error(
+        extractClassroomApiError(
+          err,
+          "Не удалось удалить кабинет (возможно, он используется в группах).",
+        ),
+      );
+    },
+  });
+
+  const allItems = classroomsQuery.data ?? [];
+  const counts = React.useMemo(() => {
+    const free = allItems.filter((c) => c.is_active && !c.is_under_repair).length;
+    const repair = allItems.filter((c) => c.is_active && c.is_under_repair).length;
+    const archived = allItems.filter((c) => !c.is_active).length;
+    return { all: allItems.length, free, repair, archived };
+  }, [allItems]);
+
+  const filteredItems = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const minCapNum = minCapacity ? Number(minCapacity) : 0;
+    const eqIdNum = equipmentFilter ? Number(equipmentFilter) : 0;
+
+    return allItems.filter((c) => {
+      if (statusTab === "free" && (!c.is_active || c.is_under_repair)) {
+        return false;
+      }
+      if (statusTab === "repair" && (!c.is_active || !c.is_under_repair)) {
+        return false;
+      }
+      if (statusTab === "archived" && c.is_active) {
+        return false;
+      }
+      if (q && !c.name.toLowerCase().includes(q)) {
+        return false;
+      }
+      if (minCapNum > 0 && c.capacity < minCapNum) {
+        return false;
+      }
+      if (
+        eqIdNum > 0 &&
+        !(c.equipment_items ?? []).some((e) => e.equipment_type === eqIdNum)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [allItems, statusTab, search, minCapacity, equipmentFilter]);
+
+  const equipmentList = classroomEquipment.data ?? [];
+  const selectedEquipmentName = equipmentList.find(
+    (e) => String(e.id) === equipmentFilter,
+  )?.name;
+
+  const filterChips = (
+    <>
+      <FilterChip
+        label="Вместимость"
+        value={minCapacity ? `от ${minCapacity} мест` : "Любая"}
+        onRemove={minCapacity ? () => setMinCapacity("") : undefined}
+      />
+      <FilterChip
+        label="Оборудование"
+        value={selectedEquipmentName ?? "Любое"}
+        onRemove={equipmentFilter ? () => setEquipmentFilter("") : undefined}
+      />
+    </>
+  );
+
+  const columns: DataTableColumn<Classroom>[] = [
+    {
+      key: "name",
+      header: "Номер / Название кабинета",
+      render: (row) => (
+        <Link
+          to={`/classrooms/${row.id}`}
+          className="font-semibold text-[var(--brand-primary,#2d5a4c)] hover:underline"
+        >
+          {row.name}
+        </Link>
+      ),
+    },
+    {
+      key: "area_sqm",
+      header: "Площадь",
+      width: "110px",
+      render: (row) => (row.area_sqm ? `${row.area_sqm} м²` : "—"),
+    },
+    {
+      key: "capacity",
+      header: "Вместимость",
+      width: "120px",
+      render: (row) => (
+        <span className="font-medium">{row.capacity} мест</span>
+      ),
+    },
+    {
+      key: "equipment",
+      header: "Ключевое оборудование",
+      render: (row) => {
+        const eqItems = row.equipment_items ?? [];
+        if (eqItems.length === 0) {
+          return (
+            <span className="text-[12px] text-[var(--text-muted,#718096)]">
+              Не указано
+            </span>
+          );
+        }
+        const visible = eqItems.slice(0, 2);
+        const restCount = eqItems.length - visible.length;
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {visible.map((eq) => (
+              <span
+                key={eq.id}
+                className="inline-flex h-[26px] items-center rounded-full border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-2.5 text-[12px] font-semibold text-[var(--text-muted,#718096)]"
+              >
+                {eq.equipment_name}
+              </span>
+            ))}
+            {restCount > 0 && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-[26px] px-2.5 text-[12px]"
+                onClick={() => setInventoryClassroom(row)}
+              >
+                +{restCount}
+              </Button>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: "status",
+      header: "Статус доступности",
+      width: "160px",
+      render: (row) => {
+        if (!row.is_active) {
+          return <StatusBadge status="archived" label="В архиве" />;
+        }
+        if (row.is_under_repair) {
+          return <StatusBadge status="error" label="На ремонте" />;
+        }
+        return <StatusBadge status="active" label="Свободен" />;
+      },
+    },
+    {
+      key: "actions",
+      header: "Действия",
+      width: "80px",
+      align: "right",
+      render: (row) => (
+        <button
+          type="button"
+          onClick={(e) =>
+            setActionsMenu({
+              classroom: row,
+              anchorEl: e.currentTarget,
+            })
+          }
+          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] text-[var(--text-secondary,#4a5568)] transition-colors hover:bg-[var(--surface-hover,#f1efea)]"
+          aria-label={`Действия для ${row.name}`}
+        >
+          <Menu className="size-4" />
+        </button>
+      ),
+    },
+  ];
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold text-[var(--text-primary,#1a202c)]">
+          Кабинеты
+        </h2>
+        <Button
+          variant="primary"
+          size="md"
+          onClick={() => setFormModal({ mode: "create" })}
+          leadingIcon={<Plus className="size-4" />}
+        >
+          Создать кабинет
+        </Button>
+      </div>
+
+      <DataTable
+        data={filteredItems}
+        columns={columns}
+        getRowKey={(row) => String(row.id)}
+        tabs={[
+          { id: "all", label: "Все", count: counts.all },
+          { id: "free", label: "Свободны", count: counts.free },
+          { id: "repair", label: "На ремонте", count: counts.repair },
+          { id: "archived", label: "В архиве", count: counts.archived },
+        ]}
+        activeTabId={statusTab}
+        onTabChange={(id) => setStatusTab(id as ClassroomStatusTab)}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Поиск по номеру или названию..."
+        onFilterClick={() => setFilterOpen((prev) => !prev)}
+        filterOpen={filterOpen}
+        onFilterClose={() => setFilterOpen(false)}
+        filterMenu={
+          <TableFilterMenu
+            onClose={() => setFilterOpen(false)}
+            onReset={() => {
+              setMinCapacity("");
+              setEquipmentFilter("");
+            }}
+            onApply={() => setFilterOpen(false)}
+          >
+            <Input
+              label="Вместимость"
+              fieldType="select"
+              value={minCapacity}
+              onChange={(e) => setMinCapacity(e.target.value)}
+              options={[
+                { value: "", label: "Любая" },
+                { value: "6", label: "от 6 мест" },
+                { value: "8", label: "от 8 мест" },
+                { value: "12", label: "от 12 мест" },
+                { value: "16", label: "от 16 мест" },
+              ]}
+            />
+            <Input
+              label="Оборудование"
+              fieldType="select"
+              value={equipmentFilter}
+              onChange={(e) => setEquipmentFilter(e.target.value)}
+              options={[
+                { value: "", label: "Любое" },
+                ...equipmentList.map((eq) => ({
+                  value: String(eq.id),
+                  label: eq.name,
+                })),
+              ]}
+            />
+          </TableFilterMenu>
+        }
+        filterChips={filterChips}
+        totalItems={filteredItems.length}
+        emptyText={
+          classroomsQuery.isLoading
+            ? "Загрузка кабинетов..."
+            : "Кабинеты не найдены."
+        }
+      />
+
+      <AnchoredDropdown
+        open={Boolean(actionsMenu)}
+        anchorEl={actionsMenu?.anchorEl ?? null}
+        onClose={() => setActionsMenu(null)}
+        align="right"
+      >
+        {actionsMenu && (
+          <RowActionsMenu
+            title={actionsMenu.classroom.name}
+            onClose={() => setActionsMenu(null)}
+            actions={[
+              {
+                id: "open",
+                label: "Карточка аудитории",
+                icon: <Eye className="size-4" />,
+                onClick: () => {
+                  const id = actionsMenu.classroom.id;
+                  setActionsMenu(null);
+                  navigate(`/classrooms/${id}`);
+                },
+              },
+              {
+                id: "edit",
+                label: "Редактировать",
+                icon: <Edit3 className="size-4" />,
+                onClick: () => {
+                  const classroom = actionsMenu.classroom;
+                  setActionsMenu(null);
+                  setFormModal({ mode: "edit", classroom });
+                },
+              },
+              {
+                id: "repair",
+                label: "Вывести на ремонт",
+                icon: <Wrench className="size-4" />,
+                onClick: () => {
+                  const classroom = actionsMenu.classroom;
+                  setActionsMenu(null);
+                  if ((classroom.groups_count ?? 0) > 0) {
+                    setBlockedModal({
+                      classroom,
+                      actionLabel: "вывести кабинет на ремонт",
+                    });
+                  } else {
+                    setRepairModalClassroom(classroom);
+                  }
+                },
+              },
+              {
+                id: "delete",
+                label: "Удалить кабинет",
+                icon: <Trash2 className="size-4" />,
+                variant: "danger",
+                onClick: () => {
+                  const classroom = actionsMenu.classroom;
+                  setActionsMenu(null);
+                  if ((classroom.groups_count ?? 0) > 0) {
+                    setBlockedModal({
+                      classroom,
+                      actionLabel: "удалить кабинет",
+                    });
+                  } else {
+                    deleteMutation.mutate(classroom.id);
+                  }
+                },
+              },
+            ]}
+          />
+        )}
+      </AnchoredDropdown>
+
+      <ClassroomInventoryModal
+        open={Boolean(inventoryClassroom)}
+        onOpenChange={(open) => {
+          if (!open) setInventoryClassroom(null);
+        }}
+        classroom={inventoryClassroom}
+      />
+
+      {formModal && (
+        <ClassroomFormModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setFormModal(null);
+          }}
+          title={
+            formModal.mode === "create"
+              ? "Создание кабинета"
+              : "Редактирование кабинета"
+          }
+          submitLabel={formModal.mode === "create" ? "Создать" : "Сохранить"}
+          initialClassroom={formModal.classroom}
+          equipmentOptions={equipmentList}
+          loading={saveMutation.isPending}
+          onSubmit={(values) =>
+            saveMutation.mutate({
+              mode: formModal.mode,
+              classroom: formModal.classroom,
+              values,
+            })
+          }
+        />
+      )}
+
+      <ClassroomBlockedActionModal
+        open={Boolean(blockedModal)}
+        onOpenChange={(open) => {
+          if (!open) setBlockedModal(null);
+        }}
+        classroom={blockedModal?.classroom ?? null}
+        actionLabel={blockedModal?.actionLabel}
+      />
+
+      <ClassroomRepairConfirmModal
+        open={Boolean(repairModalClassroom)}
+        onOpenChange={(open) => {
+          if (!open) setRepairModalClassroom(null);
+        }}
+        classroom={repairModalClassroom}
+        loading={repairMutation.isPending}
+        onSubmit={(payload) => {
+          if (!repairModalClassroom) return;
+          repairMutation.mutate({
+            classroomId: repairModalClassroom.id,
+            payload,
+          });
+        }}
+      />
+    </section>
+  );
+}

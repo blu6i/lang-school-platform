@@ -160,6 +160,11 @@ class ClassroomSerializer(serializers.ModelSerializer):
     is_under_repair = serializers.SerializerMethodField()
     active_repair = serializers.SerializerMethodField()
     equipment_count = serializers.SerializerMethodField()
+    equipment_items = ClassroomEquipmentLinkSerializer(
+        source="equipment_links",
+        many=True,
+        read_only=True,
+    )
     groups_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -173,6 +178,7 @@ class ClassroomSerializer(serializers.ModelSerializer):
             "is_under_repair",
             "active_repair",
             "equipment_count",
+            "equipment_items",
             "groups_count",
         )
         extra_kwargs = _unique_extra_kwargs(

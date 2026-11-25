@@ -74,6 +74,7 @@ export interface Classroom {
   is_under_repair?: boolean;
   active_repair?: ClassroomUnavailabilityAudit | null;
   equipment_count?: number;
+  equipment_items?: ClassroomEquipmentLink[];
   groups_count?: number;
 }
 
