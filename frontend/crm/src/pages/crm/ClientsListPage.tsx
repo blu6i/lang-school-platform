@@ -280,9 +280,6 @@ export function ClientsListPage() {
           <h2 className="text-xl font-semibold text-[var(--text-primary,#1a202c)]">
             Клиенты и представители
           </h2>
-          <p className="text-sm text-[var(--text-secondary,#4a5568)]">
-            Реестр учеников и законных представителей школы.
-          </p>
         </div>
 
         <Button

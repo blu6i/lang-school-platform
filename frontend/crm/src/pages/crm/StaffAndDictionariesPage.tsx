@@ -652,9 +652,6 @@ export function StaffAndDictionariesPage() {
         <h1 className="text-[22px] font-bold text-[var(--text-primary,#1a202c)]">
           Справочники и настройки
         </h1>
-        <p className="text-[13px] text-[var(--text-secondary,#4a5568)]">
-          Управление учебными справочниками и параметрами языковой школы.
-        </p>
       </div>
 
       <SchoolInfoCard />

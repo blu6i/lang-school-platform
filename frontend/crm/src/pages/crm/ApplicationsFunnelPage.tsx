@@ -277,11 +277,8 @@ export function ApplicationsFunnelPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-semibold text-[var(--text-primary,#1a202c)]">
-            Воронка заявок
+            Заявки
           </h2>
-          <p className="text-sm text-[var(--text-secondary,#4a5568)]">
-            Обработка входящих заявок, подбор групп и конвертация в клиентов.
-          </p>
         </div>
       </div>
 
