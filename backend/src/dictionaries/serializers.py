@@ -216,16 +216,19 @@ class ClassroomSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs: dict) -> dict:
-        """Проверяет соответствие вместимости нормативу СанПиН (не менее S / 3.5)."""
+        """Проверяет соответствие вместимости нормативу СанПиН (не менее 2,5 м² на ученика)."""
         area_sqm = attrs.get("area_sqm", getattr(self.instance, "area_sqm", None))
-        capacity = attrs.get("capacity")
-        if "capacity" in attrs and capacity is not None and area_sqm is not None:
-            min_capacity = area_sqm / Decimal("3.5")
-            if Decimal(capacity) < min_capacity:
+        capacity = attrs.get("capacity", getattr(self.instance, "capacity", None))
+        if capacity is not None and area_sqm is not None:
+            max_capacity = area_sqm / Decimal("2.5")
+            if Decimal(capacity) > max_capacity:
+                max_places = int(max_capacity)
                 raise serializers.ValidationError(
                     {
                         "capacity": (
-                            "Вместимость не может быть меньше норматива S / 3.5."
+                            "Вместимость не может превышать норматив СанПиН "
+                            f"(не менее 2,5 м² на ученика: максимум {max_places} мест "
+                            f"при площади {area_sqm} м²)."
                         )
                     }
                 )

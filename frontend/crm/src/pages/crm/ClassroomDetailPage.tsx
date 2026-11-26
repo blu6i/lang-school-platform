@@ -56,7 +56,7 @@ function extractApiError(err: unknown, fallback: string): string {
   return fallback;
 }
 
-const SANPIN_NORM_SQM_PER_PERSON = 2;
+const SANPIN_NORM_SQM_PER_PERSON = 2.5;
 
 function computeNormCapacity(areaRaw: string | null | undefined): number | null {
   if (!areaRaw) return null;
@@ -624,7 +624,7 @@ export function ClassroomDetailPage() {
                   />
                   <Input
                     label="Норматив СанПиН (м² / чел.)"
-                    value="2,0 м² / чел."
+                    value="2,5 м² / чел."
                     locked
                     readOnly
                   />
@@ -710,7 +710,7 @@ export function ClassroomDetailPage() {
                     Норматив СанПиН
                   </span>
                   <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
-                    2,0 м² / чел.
+                    2,5 м² / чел.
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">

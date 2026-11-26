@@ -375,6 +375,35 @@ export interface ClassroomRepairConfirmModalProps {
   }) => void;
 }
 
+function formatLocalDateRu(date: Date): string {
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = date.getFullYear();
+  return `${day}.${month}.${year}`;
+}
+
+function parseRuDateToLocalBounds(
+  value: string,
+  endOfDay: boolean,
+): Date | null {
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const dt = endOfDay
+    ? new Date(year, month - 1, day, 23, 59, 59)
+    : new Date(year, month - 1, day, 0, 0, 0);
+  if (
+    dt.getFullYear() !== year ||
+    dt.getMonth() !== month - 1 ||
+    dt.getDate() !== day
+  ) {
+    return null;
+  }
+  return dt;
+}
+
 export function ClassroomRepairConfirmModal({
   open,
   onOpenChange,
@@ -390,9 +419,13 @@ export function ClassroomRepairConfirmModal({
   React.useEffect(() => {
     if (open) {
       const today = new Date();
-      const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-      setDateFrom(today.toISOString().slice(0, 10));
-      setDateTo(nextWeek.toISOString().slice(0, 10));
+      const nextWeek = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate() + 7,
+      );
+      setDateFrom(formatLocalDateRu(today));
+      setDateTo(formatLocalDateRu(nextWeek));
       setDescription("");
       setErrorMsg(null);
     }
@@ -404,13 +437,13 @@ export function ClassroomRepairConfirmModal({
       setErrorMsg("Укажите период недоступности.");
       return;
     }
-    const startDate = new Date(`${dateFrom}T00:00:00`);
-    const endDate = new Date(`${dateTo}T23:59:59`);
-    if (
-      Number.isNaN(startDate.getTime()) ||
-      Number.isNaN(endDate.getTime()) ||
-      endDate <= startDate
-    ) {
+    const startDate = parseRuDateToLocalBounds(dateFrom, false);
+    const endDate = parseRuDateToLocalBounds(dateTo, true);
+    if (!startDate || !endDate) {
+      setErrorMsg("Укажите корректные даты в формате ДД.ММ.ГГГГ.");
+      return;
+    }
+    if (endDate <= startDate) {
       setErrorMsg("Дата окончания должна быть не раньше даты начала.");
       return;
     }
@@ -448,16 +481,22 @@ export function ClassroomRepairConfirmModal({
             <Input
               label="Дата начала"
               required
-              type="date"
+              fieldType="date"
               value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setErrorMsg(null);
+              }}
             />
             <Input
               label="Дата окончания"
               required
-              type="date"
+              fieldType="date"
               value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setErrorMsg(null);
+              }}
             />
           </div>
           <Textarea

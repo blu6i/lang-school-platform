@@ -188,7 +188,7 @@ def test_classroom_without_capacity_returns_201_and_null_in_db(
     [
         -1,
         10**16,
-        5,  # < 35.00 / 3.5 = 10 (SanPiN)
+        15,  # > 35.00 / 2.5 = 14 (SanPiN: >= 2.5 sqm per student)
         "текст",
         "10.1",
         "   ",
@@ -203,7 +203,7 @@ def test_classroom_invalid_capacity_returns_400(
     """Invalid capacity values return 400 on both create and update."""
     client = _auth_admin_client(api_client, user_factory)
     existing = Classroom.objects.create(
-        name="Вместимость-База", area_sqm="35.00", capacity=15, floor=1
+        name="Вместимость-База", area_sqm="35.00", capacity=14, floor=1
     )
 
     create_payload = _base_classroom_payload()
@@ -225,6 +225,39 @@ def test_classroom_invalid_capacity_returns_400(
         ).status_code
         == 400
     )
+
+
+def test_classroom_sanpin_frontal_norm_2_5_sqm_per_student(
+    api_client: APIClient,
+    user_factory: Callable[..., User],
+) -> None:
+    """Frontal classes require at least 2.5 sqm per student (capacity <= S / 2.5)."""
+    client = _auth_admin_client(api_client, user_factory)
+
+    # Large room with few seats is valid (123 / 5 = 24.6 >= 2.5 sqm/student)
+    large_ok = client.post(
+        "/api/dictionaries/classrooms/",
+        {"name": "СанПиН-123-5", "area_sqm": "123.00", "capacity": 5},
+        format="json",
+    )
+    assert large_ok.status_code == 201
+
+    # Exact boundary: 35.00 / 2.5 = 14 seats
+    boundary_ok = client.post(
+        "/api/dictionaries/classrooms/",
+        {"name": "СанПиН-35-14", "area_sqm": "35.00", "capacity": 14},
+        format="json",
+    )
+    assert boundary_ok.status_code == 201
+
+    # Exceeding SanPiN max seats: 35.00 / 15 = 2.33 < 2.5 sqm/student
+    over_limit = client.post(
+        "/api/dictionaries/classrooms/",
+        {"name": "СанПиН-35-15", "area_sqm": "35.00", "capacity": 15},
+        format="json",
+    )
+    assert over_limit.status_code == 400
+    assert "2,5" in str(over_limit.json()["capacity"])
 
 
 # ---------------------------------------------------------------------------
