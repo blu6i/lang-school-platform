@@ -1,4 +1,6 @@
 """Модели справочников: языки, уровни (A1–C2), кабинеты, форматы обучения."""
+from typing import ClassVar
+
 from django.db import models
 
 from src.core.models import TimestampedModel
@@ -36,19 +38,83 @@ class Level(TimestampedModel):
 
 
 class Classroom(TimestampedModel):
-    """Учебный кабинет или виртуальная аудитория."""
+    """Учебный кабинет."""
 
     name = models.CharField(max_length=100, unique=True)
-    capacity = models.PositiveSmallIntegerField(default=12)
-    is_online = models.BooleanField(default=False)
+    floor = models.PositiveSmallIntegerField(null=True, blank=True)
+    area_sqm = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    capacity = models.PositiveSmallIntegerField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
         ordering = ("name",)
 
     def __str__(self) -> str:
-        """Возвращает строковое представление языка."""
+        """Возвращает название кабинета."""
         return self.name
+
+
+class ClassroomEquipmentLink(TimestampedModel):
+    """Закреплённое оснащение за учебным кабинетом (`classrooms_equipments`)."""
+
+    classroom = models.ForeignKey(
+        Classroom,
+        on_delete=models.CASCADE,
+        related_name="equipment_links",
+    )
+    equipment_type = models.ForeignKey(
+        "ClassroomEquipment",
+        on_delete=models.PROTECT,
+        related_name="classroom_links",
+    )
+    quantity = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        db_table = "classrooms_equipments"
+        ordering = ("equipment_type__name", "id")
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["classroom", "equipment_type"],
+                name="uq_classroom_equipment_type",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Возвращает кабинет и закреплённое оборудование."""
+        return f"{self.classroom.name} — {self.equipment_type.name}"
+
+
+class ClassroomUnavailabilityAudit(TimestampedModel):
+    """Аудит периодов недоступности/ремонта кабинета (`classrooms_unavailability_audits`)."""
+
+    classroom = models.ForeignKey(
+        Classroom,
+        on_delete=models.CASCADE,
+        related_name="unavailability_audits",
+    )
+    unavailable_from = models.DateTimeField()
+    unavailable_to = models.DateTimeField()
+    description = models.TextField(blank=True, default="")
+    employee = models.ForeignKey(
+        "users.EmployeeProfile",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="classroom_unavailability_audits",
+    )
+
+    class Meta:
+        db_table = "classrooms_unavailability_audits"
+        ordering = ("-unavailable_from", "-id")
+
+    def __str__(self) -> str:
+        """Возвращает кабинет и период недоступности."""
+        return f"{self.classroom.name}: {self.unavailable_from:%d.%m.%Y}–{self.unavailable_to:%d.%m.%Y}"
 
 
 class StudyFormat(TimestampedModel):

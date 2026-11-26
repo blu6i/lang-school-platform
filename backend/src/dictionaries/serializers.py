@@ -1,7 +1,9 @@
 """Сериализаторы справочников."""
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 
 from django.db import models, transaction
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
@@ -11,6 +13,8 @@ from src.dictionaries.models import (
     CheckpointType,
     Classroom,
     ClassroomEquipment,
+    ClassroomEquipmentLink,
+    ClassroomUnavailabilityAudit,
     ContactType,
     JournalSpecialSymbol,
     Language,
@@ -84,16 +88,177 @@ class LevelSerializer(serializers.ModelSerializer):
         return value
 
 
+class ClassroomUnavailabilityAuditSerializer(serializers.ModelSerializer):
+    """Сериализатор аудита недоступности/ремонта кабинета."""
+
+    employee_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ClassroomUnavailabilityAudit
+        fields = (
+            "id",
+            "classroom",
+            "unavailable_from",
+            "unavailable_to",
+            "description",
+            "employee",
+            "employee_name",
+            "created_at",
+        )
+        read_only_fields = ("classroom", "employee", "created_at")
+
+    def get_employee_name(self, obj: ClassroomUnavailabilityAudit) -> str | None:
+        """Возвращает ФИО сотрудника, зафиксировавшего недоступность."""
+        if obj.employee is None:
+            return None
+        user = obj.employee.user
+        parts = [user.last_name, user.first_name, user.middle_name]
+        full = " ".join(p for p in parts if p).strip()
+        return full or user.email
+
+    def validate(self, attrs: dict) -> dict:
+        """Проверяет корректность интервала недоступности."""
+        unavailable_from = attrs.get(
+            "unavailable_from", getattr(self.instance, "unavailable_from", None)
+        )
+        unavailable_to = attrs.get(
+            "unavailable_to", getattr(self.instance, "unavailable_to", None)
+        )
+        if (
+            unavailable_from is not None
+            and unavailable_to is not None
+            and unavailable_from >= unavailable_to
+        ):
+            raise serializers.ValidationError(
+                {"unavailable_to": "Дата окончания должна быть позже даты начала."}
+            )
+        return attrs
+
+
+class ClassroomEquipmentLinkSerializer(serializers.ModelSerializer):
+    """Сериализатор закреплённого оборудования кабинета."""
+
+    equipment_code = serializers.CharField(source="equipment_type.code", read_only=True)
+    equipment_name = serializers.CharField(source="equipment_type.name", read_only=True)
+    quantity = serializers.IntegerField(min_value=1, max_value=32767, required=True)
+
+    class Meta:
+        model = ClassroomEquipmentLink
+        fields = (
+            "id",
+            "classroom",
+            "equipment_type",
+            "equipment_code",
+            "equipment_name",
+            "quantity",
+            "created_at",
+        )
+        read_only_fields = ("classroom", "created_at")
+
+
 class ClassroomSerializer(serializers.ModelSerializer):
     """Сериализатор модели Classroom."""
 
+    name = serializers.CharField(
+        max_length=100,
+        required=True,
+        allow_blank=False,
+        validators=[],
+    )
+    floor = serializers.IntegerField(
+        min_value=0,
+        max_value=32767,
+        required=False,
+        allow_null=True,
+    )
+    area_sqm = serializers.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        required=True,
+        allow_null=False,
+    )
+    capacity = serializers.IntegerField(
+        min_value=1,
+        max_value=32767,
+        required=False,
+        allow_null=True,
+    )
+    is_under_repair = serializers.SerializerMethodField()
+    active_repair = serializers.SerializerMethodField()
+    equipment_count = serializers.SerializerMethodField()
+    equipment_items = ClassroomEquipmentLinkSerializer(
+        source="equipment_links",
+        many=True,
+        read_only=True,
+    )
+    groups_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Classroom
-        fields = ("id", "name", "capacity", "is_online", "is_active")
-        extra_kwargs = _unique_extra_kwargs(
-            Classroom,
-            {"name": "Кабинет с таким названием уже существует."},
+        fields = (
+            "id",
+            "name",
+            "floor",
+            "area_sqm",
+            "capacity",
+            "is_active",
+            "is_under_repair",
+            "active_repair",
+            "equipment_count",
+            "equipment_items",
+            "groups_count",
         )
+
+    def validate_area_sqm(self, value: Decimal) -> Decimal:
+        """Проверяет, что площадь положительна."""
+        if value <= 0:
+            raise serializers.ValidationError("Площадь должна быть больше 0.")
+        return value
+
+    def validate(self, attrs: dict) -> dict:
+        """Проверяет соответствие вместимости нормативу СанПиН (не менее 2,5 м² на ученика)."""
+        area_sqm = attrs.get("area_sqm", getattr(self.instance, "area_sqm", None))
+        capacity = attrs.get("capacity", getattr(self.instance, "capacity", None))
+        if capacity is not None and area_sqm is not None:
+            max_capacity = area_sqm / Decimal("2.5")
+            if Decimal(capacity) > max_capacity:
+                max_places = int(max_capacity)
+                raise serializers.ValidationError(
+                    {
+                        "capacity": (
+                            "Вместимость не может превышать норматив СанПиН "
+                            f"(не менее 2,5 м² на ученика: максимум {max_places} мест "
+                            f"при площади {area_sqm} м²)."
+                        )
+                    }
+                )
+        return attrs
+
+    def _find_active_repair(self, obj: Classroom) -> ClassroomUnavailabilityAudit | None:
+        now = timezone.now()
+        for audit in obj.unavailability_audits.all():
+            if audit.unavailable_from <= now <= audit.unavailable_to:
+                return audit
+        return None
+
+    def get_is_under_repair(self, obj: Classroom) -> bool:
+        """Возвращает признак активного ремонта/недоступности кабинета."""
+        return self._find_active_repair(obj) is not None
+
+    def get_active_repair(self, obj: Classroom) -> dict | None:
+        """Возвращает данные активного ремонта, если он идёт сейчас."""
+        audit = self._find_active_repair(obj)
+        if audit is None:
+            return None
+        return ClassroomUnavailabilityAuditSerializer(audit).data
+
+    def get_equipment_count(self, obj: Classroom) -> int:
+        """Возвращает количество единиц закреплённого оборудования."""
+        return len(obj.equipment_links.all())
+
+    def get_groups_count(self, obj: Classroom) -> int:
+        """Возвращает количество закреплённых учебных групп."""
+        return len(obj.study_groups.all())
 
 
 class StudyFormatSerializer(serializers.ModelSerializer):
