@@ -97,6 +97,7 @@ class StudyGroupListView(APIView):
             s = search.strip()
             qs = qs.filter(Q(name__icontains=s) | Q(schedule_summary__icontains=s))
 
+        qs = qs.order_by("name", "id")
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
         serializer = StudyGroupListSerializer(page, many=True)
@@ -144,6 +145,7 @@ class StudyPlanListCreateView(APIView):
         elif status_filter == "archived":
             qs = qs.filter(is_active=False)
 
+        qs = qs.order_by("-created_at", "-id")
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
         serializer = StudyPlanListSerializer(page, many=True)
@@ -283,6 +285,7 @@ class StudyPlanGroupsListView(APIView):
                     | Q(default_classroom__name__icontains=s)
                 )
 
+        qs = qs.order_by("name", "id")
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
         serializer = StudyGroupListSerializer(page, many=True)
