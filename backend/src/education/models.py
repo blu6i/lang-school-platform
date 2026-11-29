@@ -4,8 +4,210 @@ from typing import ClassVar
 from django.db import models
 
 from src.core.models import TimestampedModel
-from src.dictionaries.models import Classroom, Language, Level
+from src.dictionaries.models import (
+    AgeCategory,
+    Classroom,
+    ClassroomEquipment,
+    Language,
+    Level,
+)
 from src.users.models import ClientProfile, EmployeeProfile
+
+
+class StudyPlan(TimestampedModel):
+    """Immutable study plan / curriculum (`study_plans`)."""
+
+    name = models.CharField(max_length=255)
+    code = models.CharField(max_length=64, unique=True)
+    language = models.ForeignKey(
+        Language,
+        on_delete=models.PROTECT,
+        related_name="study_plans",
+    )
+    level = models.ForeignKey(
+        Level,
+        on_delete=models.PROTECT,
+        related_name="study_plans",
+    )
+    age_category = models.ForeignKey(
+        AgeCategory,
+        on_delete=models.PROTECT,
+        related_name="study_plans",
+    )
+    max_students = models.PositiveSmallIntegerField(null=True, blank=True)
+    description = models.TextField(blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "study_plans"
+        ordering = ("-created_at", "-id")
+
+    def __str__(self) -> str:
+        """Return display name and code of the study plan."""
+        return f"{self.name} ({self.code})"
+
+
+class StudyPlanEquipment(TimestampedModel):
+    """Required classroom equipment item for a study plan (`study_plan_equipments`)."""
+
+    study_plan = models.ForeignKey(
+        StudyPlan,
+        on_delete=models.CASCADE,
+        related_name="equipment_links",
+    )
+    equipment_type = models.ForeignKey(
+        ClassroomEquipment,
+        on_delete=models.PROTECT,
+        related_name="study_plan_links",
+    )
+    order = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        db_table = "study_plan_equipments"
+        ordering = ("order", "id")
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["study_plan", "equipment_type"],
+                name="uq_study_plan_equipment_type",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return study plan and equipment name."""
+        return f"{self.study_plan.code} — {self.equipment_type.name}"
+
+
+class StudyPlanLesson(TimestampedModel):
+    """Lesson inside a study plan (`study_plan_lessons`)."""
+
+    study_plan = models.ForeignKey(
+        StudyPlan,
+        on_delete=models.CASCADE,
+        related_name="lessons",
+    )
+    lesson_number = models.PositiveSmallIntegerField()
+    topic = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "study_plan_lessons"
+        ordering = ("lesson_number", "id")
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["study_plan", "lesson_number"],
+                name="uq_study_plan_lesson_number",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return lesson number and topic."""
+        return f"Lesson {self.lesson_number}: {self.topic}"
+
+
+class StudyPlanLessonLink(TimestampedModel):
+    """Material link attached to a study plan lesson (`study_plan_lesson_links`)."""
+
+    lesson = models.ForeignKey(
+        StudyPlanLesson,
+        on_delete=models.CASCADE,
+        related_name="links",
+    )
+    title = models.CharField(max_length=255)
+    url = models.URLField(max_length=2048)
+    order = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        db_table = "study_plan_lesson_links"
+        ordering = ("order", "id")
+
+    def __str__(self) -> str:
+        """Return material link title."""
+        return self.title
+
+
+class StudyPlanHomework(TimestampedModel):
+    """Homework task attached to a study plan lesson (`study_plan_homeworks`)."""
+
+    lesson = models.ForeignKey(
+        StudyPlanLesson,
+        on_delete=models.CASCADE,
+        related_name="homeworks",
+    )
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    order = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        db_table = "study_plan_homeworks"
+        ordering = ("order", "id")
+
+    def __str__(self) -> str:
+        """Return homework title."""
+        return self.title
+
+
+class StudyPlanHomeworkLink(TimestampedModel):
+    """Reference link attached to a homework task (`study_plan_homework_links`)."""
+
+    homework = models.ForeignKey(
+        StudyPlanHomework,
+        on_delete=models.CASCADE,
+        related_name="links",
+    )
+    title = models.CharField(max_length=255)
+    url = models.URLField(max_length=2048)
+    order = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        db_table = "study_plan_homework_links"
+        ordering = ("order", "id")
+
+    def __str__(self) -> str:
+        """Return homework link title."""
+        return self.title
+
+
+class StudyPlanCheckpoint(TimestampedModel):
+    """Checkpoint task attached to a study plan lesson (`study_plan_checkpoints`)."""
+
+    lesson = models.ForeignKey(
+        StudyPlanLesson,
+        on_delete=models.CASCADE,
+        related_name="checkpoints",
+    )
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    order = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        db_table = "study_plan_checkpoints"
+        ordering = ("order", "id")
+
+    def __str__(self) -> str:
+        """Return checkpoint title."""
+        return self.title
+
+
+class StudyPlanCheckpointLink(TimestampedModel):
+    """Reference link attached to a checkpoint (`study_plan_checkpoint_links`)."""
+
+    checkpoint = models.ForeignKey(
+        StudyPlanCheckpoint,
+        on_delete=models.CASCADE,
+        related_name="links",
+    )
+    title = models.CharField(max_length=255)
+    url = models.URLField(max_length=2048)
+    order = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        db_table = "study_plan_checkpoint_links"
+        ordering = ("order", "id")
+
+    def __str__(self) -> str:
+        """Return checkpoint link title."""
+        return self.title
 
 
 class StudyGroupLifecycleStatus(models.TextChoices):
@@ -47,6 +249,13 @@ class StudyGroup(TimestampedModel):
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
+        related_name="study_groups",
+    )
+    study_plan = models.ForeignKey(
+        StudyPlan,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
         related_name="study_groups",
     )
     schedule_summary = models.CharField(max_length=255, blank=True)

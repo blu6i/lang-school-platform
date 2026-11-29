@@ -34,7 +34,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Учебный процесс",
     items: [
       { label: "Учебные группы", to: "/groups", icon: figmaIcons.users },
-      { label: "Программы УМК", to: "/programs", icon: figmaIcons.book },
+      { label: "Учебные планы", to: "/study-plans", icon: figmaIcons.book },
       { label: "Преподаватели", to: "/teachers", icon: figmaIcons.teacher },
       { label: "Кабинеты", to: "/classrooms", icon: figmaIcons.door },
     ],
