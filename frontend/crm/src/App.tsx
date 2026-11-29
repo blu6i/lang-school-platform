@@ -20,6 +20,7 @@ import { ClientsListPage } from "./pages/crm/ClientsListPage";
 import { GradebookPage } from "./pages/crm/GradebookPage";
 import { GroupsManagementPage } from "./pages/crm/GroupsManagementPage";
 import { StaffAndDictionariesPage } from "./pages/crm/StaffAndDictionariesPage";
+import { StudyPlansListPage } from "./pages/crm/StudyPlansListPage";
 import { WelcomePage } from "./pages/crm/WelcomePage";
 
 const queryClient = new QueryClient();
@@ -45,6 +46,7 @@ function CrmAppShell() {
         <Route path="/clients/new" element={<ClientCreatePage />} />
         <Route path="/clients/:id" element={<ClientDetailPage />} />
         <Route path="/groups" element={<GroupsManagementPage />} />
+        <Route path="/study-plans" element={<StudyPlansListPage />} />
         <Route path="/classrooms" element={<ClassroomsListPage />} />
         <Route path="/classrooms/new" element={<ClassroomCreatePage />} />
         <Route path="/classrooms/:id" element={<ClassroomDetailPage />} />
