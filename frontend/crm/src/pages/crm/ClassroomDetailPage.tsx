@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, Edit3, Plus, Trash2, X } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import {
   addClassroomEquipmentLink,
@@ -491,13 +491,6 @@ export function ClassroomDetailPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              variant="primary"
-              size="sm"
-              onClick={startEditingParams}
-            >
-              Редактировать
-            </Button>
-            <Button
               variant="secondary"
               size="sm"
               onClick={() => {
@@ -593,9 +586,22 @@ export function ClassroomDetailPage() {
           )}
 
           <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-white px-6 py-5">
-            <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
-              Технические параметры
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
+                Технические параметры
+              </h2>
+              {!isEditingParams && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon={<Edit3 className="size-3.5" />}
+                  onClick={startEditingParams}
+                >
+                  Редактировать
+                </Button>
+              )}
+            </div>
             {isEditingParams ? (
               <form onSubmit={handleSaveParams} className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

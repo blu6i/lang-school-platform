@@ -134,14 +134,6 @@ export interface StaffPosition {
   is_active: boolean;
 }
 
-export interface TeacherEmploymentType {
-  id: number;
-  code: string;
-  name: string;
-  hours_per_week: number;
-  is_active: boolean;
-}
-
 export interface BellSchedule {
   id: number;
   lesson_number: number;
@@ -177,12 +169,4 @@ export interface SchoolInfoUpdatePayload {
     value: string;
     order?: number;
   }>;
-}
-
-export interface JournalSpecialSymbol {
-  id: number;
-  symbol: string;
-  name: string;
-  comment: string;
-  is_active: boolean;
 }

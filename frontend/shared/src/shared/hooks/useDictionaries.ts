@@ -7,8 +7,6 @@ import {
   getClassroomEquipment,
   getClassrooms,
   getContactTypes,
-  getEmploymentTypes,
-  getJournalSpecialSymbols,
   getLanguages,
   getLevels,
   getRelationTypes,
@@ -97,14 +95,6 @@ export function useStaffPositions() {
   });
 }
 
-export function useEmploymentTypes() {
-  return useQuery({
-    queryKey: ["dictionaries", "employment-types"],
-    queryFn: getEmploymentTypes,
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
 export function useBellSchedules() {
   return useQuery({
     queryKey: ["dictionaries", "bell-schedules"],
@@ -121,14 +111,6 @@ export function useSchoolInfo() {
   });
 }
 
-export function useJournalSpecialSymbols() {
-  return useQuery({
-    queryKey: ["dictionaries", "journal-special-symbols"],
-    queryFn: getJournalSpecialSymbols,
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
 export function useDictionaries() {
   const languages = useLanguages();
   const levels = useLevels();
@@ -140,9 +122,7 @@ export function useDictionaries() {
   const classroomEquipment = useClassroomEquipment();
   const checkpointTypes = useCheckpointTypes();
   const staffPositions = useStaffPositions();
-  const employmentTypes = useEmploymentTypes();
   const bellSchedules = useBellSchedules();
-  const journalSpecialSymbols = useJournalSpecialSymbols();
 
   return {
     languages,
@@ -155,9 +135,7 @@ export function useDictionaries() {
     classroomEquipment,
     checkpointTypes,
     staffPositions,
-    employmentTypes,
     bellSchedules,
-    journalSpecialSymbols,
     isLoading:
       languages.isLoading ||
       levels.isLoading ||
@@ -169,8 +147,6 @@ export function useDictionaries() {
       classroomEquipment.isLoading ||
       checkpointTypes.isLoading ||
       staffPositions.isLoading ||
-      employmentTypes.isLoading ||
-      bellSchedules.isLoading ||
-      journalSpecialSymbols.isLoading,
+      bellSchedules.isLoading,
   };
 }

@@ -11,7 +11,6 @@ import type {
   ClassroomUnavailabilityAudit,
   ContactType,
   ContactValidationType,
-  JournalSpecialSymbol,
   Language,
   Level,
   RelationType,
@@ -19,7 +18,6 @@ import type {
   SchoolInfoUpdatePayload,
   StaffPosition,
   StudyFormat,
-  TeacherEmploymentType,
 } from "./types";
 
 function createDictionaryMutations<TItem, TCreate, TUpdate>(resource: string) {
@@ -353,33 +351,6 @@ export const createStaffPosition = staffPositionMutations.create;
 export const updateStaffPosition = staffPositionMutations.update;
 export const deleteStaffPosition = staffPositionMutations.remove;
 
-export async function getEmploymentTypes(): Promise<TeacherEmploymentType[]> {
-  const { data } = await apiClient.get<TeacherEmploymentType[]>(
-    "/dictionaries/employment-types/",
-  );
-  return data;
-}
-
-const employmentTypeMutations = createDictionaryMutations<
-  TeacherEmploymentType,
-  {
-    code: string;
-    name: string;
-    hours_per_week: number;
-    is_active?: boolean;
-  },
-  Partial<{
-    code: string;
-    name: string;
-    hours_per_week: number;
-    is_active: boolean;
-  }>
->("employment-types");
-
-export const createEmploymentType = employmentTypeMutations.create;
-export const updateEmploymentType = employmentTypeMutations.update;
-export const deleteEmploymentType = employmentTypeMutations.remove;
-
 export async function getBellSchedules(): Promise<BellSchedule[]> {
   const { data } = await apiClient.get<BellSchedule[]>(
     "/dictionaries/bell-schedules/",
@@ -423,22 +394,3 @@ export async function updateSchoolInfo(
   );
   return data;
 }
-
-export async function getJournalSpecialSymbols(): Promise<
-  JournalSpecialSymbol[]
-> {
-  const { data } = await apiClient.get<JournalSpecialSymbol[]>(
-    "/dictionaries/journal-special-symbols/",
-  );
-  return data;
-}
-
-const journalSpecialSymbolMutations = createDictionaryMutations<
-  JournalSpecialSymbol,
-  { symbol: string; name: string; comment?: string; is_active?: boolean },
-  Partial<{ symbol: string; name: string; comment: string; is_active: boolean }>
->("journal-special-symbols");
-
-export const createJournalSpecialSymbol = journalSpecialSymbolMutations.create;
-export const updateJournalSpecialSymbol = journalSpecialSymbolMutations.update;
-export const deleteJournalSpecialSymbol = journalSpecialSymbolMutations.remove;

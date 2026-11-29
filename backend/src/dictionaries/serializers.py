@@ -16,7 +16,6 @@ from src.dictionaries.models import (
     ClassroomEquipmentLink,
     ClassroomUnavailabilityAudit,
     ContactType,
-    JournalSpecialSymbol,
     Language,
     Level,
     RelationType,
@@ -24,7 +23,6 @@ from src.dictionaries.models import (
     SchoolInfo,
     StaffPosition,
     StudyFormat,
-    TeacherEmploymentType,
 )
 
 
@@ -386,21 +384,6 @@ class StaffPositionSerializer(serializers.ModelSerializer):
         )
 
 
-class TeacherEmploymentTypeSerializer(serializers.ModelSerializer):
-    """Сериализатор модели TeacherEmploymentType."""
-
-    class Meta:
-        model = TeacherEmploymentType
-        fields = ("id", "code", "name", "hours_per_week", "is_active")
-        extra_kwargs = _unique_extra_kwargs(
-            TeacherEmploymentType,
-            {
-                "code": "График занятости с таким кодом уже существует.",
-                "name": "График занятости с таким названием уже существует.",
-            },
-        )
-
-
 class BellScheduleSerializer(serializers.ModelSerializer):
     """Сериализатор модели BellSchedule."""
 
@@ -515,18 +498,3 @@ class SchoolInfoSerializer(serializers.ModelSerializer):
                     ]
                 )
         return instance
-
-
-class JournalSpecialSymbolSerializer(serializers.ModelSerializer):
-    """Сериализатор модели JournalSpecialSymbol."""
-
-    class Meta:
-        model = JournalSpecialSymbol
-        fields = ("id", "symbol", "name", "comment", "is_active")
-        extra_kwargs = _unique_extra_kwargs(
-            JournalSpecialSymbol,
-            {
-                "symbol": "Запись с таким символом уже существует.",
-                "name": "Специальный символ с таким названием уже существует.",
-            },
-        )

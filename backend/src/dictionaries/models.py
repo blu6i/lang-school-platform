@@ -235,22 +235,6 @@ class StaffPosition(TimestampedModel):
         return self.name
 
 
-class TeacherEmploymentType(TimestampedModel):
-    """График занятости преподавателя."""
-
-    code = models.CharField(max_length=32, unique=True)
-    name = models.CharField(max_length=150, unique=True)
-    hours_per_week = models.PositiveSmallIntegerField()
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ("-hours_per_week", "name")
-
-    def __str__(self) -> str:
-        """Возвращает название и нагрузку графика занятости."""
-        return f"{self.name} ({self.hours_per_week} ч/нед.)"
-
-
 class BellSchedule(TimestampedModel):
     """Слот расписания звонков."""
 
@@ -306,20 +290,3 @@ class SchoolContact(TimestampedModel):
     def __str__(self) -> str:
         """Возвращает тип и значение контакта школы."""
         return f"{self.contact_type.name}: {self.value}"
-
-
-class JournalSpecialSymbol(TimestampedModel):
-    """Специальные символы журнала (н, б, у и т.д.)."""
-
-    symbol = models.CharField(max_length=16, unique=True)
-    name = models.CharField(max_length=150, unique=True)
-    comment = models.TextField(blank=True, default="")
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        db_table = "journal_special_symbols"
-        ordering = ("symbol", "name")
-
-    def __str__(self) -> str:
-        """Возвращает символ и название отметки журнала."""
-        return f"{self.symbol} — {self.name}"

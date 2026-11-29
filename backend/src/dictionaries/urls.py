@@ -9,14 +9,12 @@ from src.dictionaries.views import (
     ClassroomEquipmentViewSet,
     ClassroomViewSet,
     ContactTypeViewSet,
-    JournalSpecialSymbolViewSet,
     LanguageViewSet,
     LevelViewSet,
     RelationTypeViewSet,
     SchoolInfoView,
     StaffPositionViewSet,
     StudyFormatViewSet,
-    TeacherEmploymentTypeViewSet,
 )
 
 router = DefaultRouter()
@@ -34,17 +32,7 @@ router.register(
 )
 router.register("checkpoint-types", CheckpointTypeViewSet, basename="dictionary-checkpoint-type")
 router.register("staff-positions", StaffPositionViewSet, basename="dictionary-staff-position")
-router.register(
-    "employment-types",
-    TeacherEmploymentTypeViewSet,
-    basename="dictionary-employment-type",
-)
 router.register("bell-schedules", BellScheduleViewSet, basename="dictionary-bell-schedule")
-router.register(
-    "journal-special-symbols",
-    JournalSpecialSymbolViewSet,
-    basename="dictionary-journal-special-symbol",
-)
 
 urlpatterns = [
     path("school-info/", SchoolInfoView.as_view(), name="dictionary-school-info"),

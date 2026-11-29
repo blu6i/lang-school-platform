@@ -16,8 +16,6 @@ import {
   StatusBadge,
   type StatusBadgeStatus,
   takeApplicationInWork,
-  useLanguages,
-  useLevels,
   useToast,
 } from "@lang-school/shared";
 
@@ -39,22 +37,26 @@ const STATUS_LABEL_MAP: Record<ApplicationStatus, string> = {
   canceled: "Отменён",
 };
 
-function calculateAge(isoDate: string | null | undefined): number | null {
-  if (!isoDate) return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
-  if (!match) return null;
-  const y = Number(match[1]);
-  const m = Number(match[2]) - 1;
-  const d = Number(match[3]);
-  const today = new Date();
-  let age = today.getFullYear() - y;
-  if (
-    today.getMonth() < m ||
-    (today.getMonth() === m && today.getDate() < d)
-  ) {
-    age -= 1;
-  }
-  return age >= 0 ? age : null;
+const APPLICATION_TYPE_MAP: Record<
+  string,
+  { title: string; subtitle: string }
+> = {
+  website: { title: "Первичная", subtitle: "Заявка с сайта" },
+  cabinet: { title: "Повторная", subtitle: "Заявка через ЛК клиента" },
+  crm: { title: "Повторная", subtitle: "Заявка через CRM" },
+};
+
+function formatDateTimeRu(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function formatPhoneDisplay(raw: string | null | undefined): string {
@@ -71,8 +73,6 @@ export function ApplicationsFunnelPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const languages = useLanguages();
-  const levels = useLevels();
 
   const [activeTab, setActiveTab] = React.useState("all");
   const [search, setSearch] = React.useState("");
@@ -159,23 +159,10 @@ export function ApplicationsFunnelPage() {
       header: "Заявитель",
       render: (row) => {
         const g = row.guest_applicant;
-        const isMinor = Boolean(
-          row.target_guest_child || row.target_client_child,
-        );
         const name = g
           ? [g.last_name, g.first_name, g.middle_name].filter(Boolean).join(" ")
           : row.client_applicant
             ? `Клиент #${row.client_applicant}`
-            : "—";
-        const age = calculateAge(
-          row.target_guest_child?.birth_date ?? g?.birth_date,
-        );
-        const categoryText = isMinor
-          ? "Несовершеннолетний"
-          : age !== null
-            ? age < 18
-              ? "Несовершеннолетний"
-              : "Взрослый"
             : "—";
 
         return (
@@ -188,7 +175,7 @@ export function ApplicationsFunnelPage() {
               {name || "—"}
             </span>
             <span className="text-[12px] text-[var(--text-muted,#718096)]">
-              {categoryText} · {age !== null ? `${age} лет` : "—"}
+              {formatDateTimeRu(row.submitted_at)}
             </span>
           </button>
         );
@@ -212,29 +199,21 @@ export function ApplicationsFunnelPage() {
       },
     },
     {
-      key: "language_level",
-      header: "Язык и уровень",
+      key: "application_type",
+      header: "Тип заявки",
       render: (row) => {
-        const lang = row.target_language
-          ? languages.data?.find((l) => l.id === row.target_language)?.name ??
-            `Язык #${row.target_language}`
-          : "—";
-        const lvlObj = row.target_level
-          ? levels.data?.find((l) => l.id === row.target_level)
-          : undefined;
-        const levelText = lvlObj
-          ? `${lvlObj.code} — ${lvlObj.name}`
-          : row.target_level
-            ? `Уровень #${row.target_level}`
-            : "—";
+        const typeInfo = APPLICATION_TYPE_MAP[row.submission_channel] ?? {
+          title: row.submission_channel || "—",
+          subtitle: "—",
+        };
 
         return (
           <div className="flex flex-col">
             <span className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
-              {lang}
+              {typeInfo.title}
             </span>
             <span className="text-[12px] text-[var(--text-muted,#718096)]">
-              {levelText}
+              {typeInfo.subtitle}
             </span>
           </div>
         );

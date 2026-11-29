@@ -19,14 +19,12 @@ from src.dictionaries.models import (
     ClassroomEquipment,
     ClassroomEquipmentLink,
     ContactType,
-    JournalSpecialSymbol,
     Language,
     Level,
     RelationType,
     SchoolInfo,
     StaffPosition,
     StudyFormat,
-    TeacherEmploymentType,
 )
 from src.dictionaries.serializers import (
     AgeCategorySerializer,
@@ -37,14 +35,12 @@ from src.dictionaries.serializers import (
     ClassroomSerializer,
     ClassroomUnavailabilityAuditSerializer,
     ContactTypeSerializer,
-    JournalSpecialSymbolSerializer,
     LanguageSerializer,
     LevelSerializer,
     RelationTypeSerializer,
     SchoolInfoSerializer,
     StaffPositionSerializer,
     StudyFormatSerializer,
-    TeacherEmploymentTypeSerializer,
 )
 
 
@@ -447,13 +443,6 @@ class StaffPositionViewSet(BaseDictionaryViewSet):
     serializer_class = StaffPositionSerializer
 
 
-class TeacherEmploymentTypeViewSet(BaseDictionaryViewSet):
-    """Справочник занятости преподавателей."""
-
-    queryset = TeacherEmploymentType.objects.filter(is_active=True)
-    serializer_class = TeacherEmploymentTypeSerializer
-
-
 class BellScheduleViewSet(BaseDictionaryViewSet):
     """Справочник расписания звонков."""
 
@@ -500,10 +489,3 @@ class SchoolInfoView(APIView):
     def put(self, request: Request) -> Response:
         """Полностью обновляет информацию о школе и её контакты."""
         return self._save_school_info(request, partial=False)
-
-
-class JournalSpecialSymbolViewSet(BaseDictionaryViewSet):
-    """Справочник специальных символов журнала."""
-
-    queryset = JournalSpecialSymbol.objects.filter(is_active=True)
-    serializer_class = JournalSpecialSymbolSerializer

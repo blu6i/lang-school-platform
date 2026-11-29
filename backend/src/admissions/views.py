@@ -1,4 +1,5 @@
 """Представления модуля приёма и обработки заявок."""
+
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -43,6 +44,7 @@ class PublicApplicationCreateView(APIView):
         Returns:
             Response: Созданная заявка со статусом 201.
         """
+        # TODO: ограничение заявок с одного IP через счетчик в Redis + nginx
         serializer = PublicApplicationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -166,6 +168,7 @@ class ApplicationListCreateView(APIView):
         Returns:
             Response: Созданная заявка со статусом 201 или ошибка 400.
         """
+        # TODO: Проверка чей ребенок
         serializer = InternalApplicationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -173,7 +176,11 @@ class ApplicationListCreateView(APIView):
         employee = getattr(request.user, "employee_profile", None)
         is_crm_staff = bool(
             request.user.is_superuser
-            or (employee is not None and employee.is_active and employee.role in ("admin", "manager"))
+            or (
+                employee is not None
+                and employee.is_active
+                and employee.role in ("admin", "manager")
+            )
         )
 
         if is_crm_staff and data.get("client_applicant_id") is not None:

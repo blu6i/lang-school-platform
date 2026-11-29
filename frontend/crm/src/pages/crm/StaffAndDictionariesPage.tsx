@@ -20,8 +20,6 @@ import {
   createCheckpointType,
   createClassroomEquipment,
   createContactType,
-  createEmploymentType,
-  createJournalSpecialSymbol,
   createLanguage,
   createLevel,
   createStaffPosition,
@@ -30,21 +28,15 @@ import {
   deleteCheckpointType,
   deleteClassroomEquipment,
   deleteContactType,
-  deleteEmploymentType,
-  deleteJournalSpecialSymbol,
   deleteLanguage,
   deleteLevel,
   deleteStaffPosition,
-  type JournalSpecialSymbol,
   RowActionsMenu,
-  type TeacherEmploymentType,
   updateAgeCategory,
   updateBellSchedule,
   updateCheckpointType,
   updateClassroomEquipment,
   updateContactType,
-  updateEmploymentType,
-  updateJournalSpecialSymbol,
   updateLanguage,
   updateLevel,
   updateStaffPosition,
@@ -59,8 +51,6 @@ import {
   ContactTypeModal,
   DictionaryCodeNameModal,
   DictionaryDeleteConfirmModal,
-  EmploymentTypeModal,
-  JournalSpecialSymbolModal,
 } from "../../components/DictionaryModals";
 import { SchoolInfoCard } from "../../components/SchoolInfoCard";
 
@@ -80,9 +70,7 @@ type CodeNameDictionaryKind =
 type AnyDictionaryKind =
   | CodeNameDictionaryKind
   | "ageCategories"
-  | "employmentTypes"
   | "bellSchedules"
-  | "journalSpecialSymbols"
   | "contactTypes";
 
 interface DictionaryConfig {
@@ -358,9 +346,7 @@ export function StaffAndDictionariesPage() {
     classroomEquipment,
     checkpointTypes,
     staffPositions,
-    employmentTypes,
     bellSchedules,
-    journalSpecialSymbols,
     contactTypes,
   } = useDictionaries();
 
@@ -375,19 +361,9 @@ export function StaffAndDictionariesPage() {
     item?: AgeCategory;
   } | null>(null);
 
-  const [employmentModal, setEmploymentModal] = React.useState<{
-    mode: "create" | "edit";
-    item?: TeacherEmploymentType;
-  } | null>(null);
-
   const [bellModal, setBellModal] = React.useState<{
     mode: "create" | "edit";
     item?: BellSchedule;
-  } | null>(null);
-
-  const [symbolModal, setSymbolModal] = React.useState<{
-    mode: "create" | "edit";
-    item?: JournalSpecialSymbol;
   } | null>(null);
 
   const [contactTypeModal, setContactTypeModal] = React.useState<{
@@ -478,32 +454,6 @@ export function StaffAndDictionariesPage() {
     },
   });
 
-  const saveEmploymentMutation = useMutation({
-    mutationFn: async ({
-      mode,
-      id,
-      values,
-    }: {
-      mode: "create" | "edit";
-      id?: number;
-      values: { code: string; name: string; hours_per_week: number };
-    }) => {
-      return mode === "create"
-        ? createEmploymentType(values)
-        : updateEmploymentType(id!, values);
-    },
-    onSuccess: (_data, vars) => {
-      toast.success(
-        vars.mode === "create" ? "График добавлен." : "График обновлен.",
-      );
-      setEmploymentModal(null);
-      invalidateDictionaries();
-    },
-    onError: (err: unknown) => {
-      toast.error(extractApiError(err, "Не удалось сохранить график."));
-    },
-  });
-
   const saveBellMutation = useMutation({
     mutationFn: async ({
       mode,
@@ -527,32 +477,6 @@ export function StaffAndDictionariesPage() {
     },
     onError: (err: unknown) => {
       toast.error(extractApiError(err, "Не удалось сохранить звонок."));
-    },
-  });
-
-  const saveSymbolMutation = useMutation({
-    mutationFn: async ({
-      mode,
-      id,
-      values,
-    }: {
-      mode: "create" | "edit";
-      id?: number;
-      values: { symbol: string; name: string; comment: string };
-    }) => {
-      return mode === "create"
-        ? createJournalSpecialSymbol(values)
-        : updateJournalSpecialSymbol(id!, values);
-    },
-    onSuccess: (_data, vars) => {
-      toast.success(
-        vars.mode === "create" ? "Символ добавлен." : "Символ обновлён.",
-      );
-      setSymbolModal(null);
-      invalidateDictionaries();
-    },
-    onError: (err: unknown) => {
-      toast.error(extractApiError(err, "Не удалось сохранить символ."));
     },
   });
 
@@ -615,14 +539,8 @@ export function StaffAndDictionariesPage() {
         case "staffPositions":
           await deleteStaffPosition(id);
           break;
-        case "employmentTypes":
-          await deleteEmploymentType(id);
-          break;
         case "bellSchedules":
           await deleteBellSchedule(id);
-          break;
-        case "journalSpecialSymbols":
-          await deleteJournalSpecialSymbol(id);
           break;
         case "contactTypes":
           await deleteContactType(id);
@@ -766,41 +684,6 @@ export function StaffAndDictionariesPage() {
         />
 
         <DictionaryTableCard
-          title="Занятость преподавателей"
-          items={employmentTypes.data ?? []}
-          isLoading={employmentTypes.isLoading}
-          columns={[
-            {
-              key: "code",
-              header: "Код",
-              widthClass: "w-[90px] shrink-0 font-medium",
-              render: (row) => row.code,
-            },
-            {
-              key: "name",
-              header: "Название",
-              widthClass: "min-w-0 flex-1",
-              render: (row) => row.name,
-            },
-            {
-              key: "hours_per_week",
-              header: "Часов/нед.",
-              widthClass: "w-[72px] shrink-0",
-              render: (row) => row.hours_per_week,
-            },
-          ]}
-          onAddClick={() => setEmploymentModal({ mode: "create" })}
-          onEditClick={(item) => setEmploymentModal({ mode: "edit", item })}
-          onDeleteClick={(item) =>
-            setDeleteModal({
-              kind: "employmentTypes",
-              id: item.id,
-              label: `${item.code} · ${item.name}`,
-            })
-          }
-        />
-
-        <DictionaryTableCard
           title="Расписание звонков"
           items={bellSchedules.data ?? []}
           isLoading={bellSchedules.isLoading}
@@ -831,41 +714,6 @@ export function StaffAndDictionariesPage() {
               kind: "bellSchedules",
               id: item.id,
               label: `Урок ${item.lesson_number} (${item.start_time}–${item.end_time})`,
-            })
-          }
-        />
-
-        <DictionaryTableCard
-          title="Специальные символы журнала"
-          items={journalSpecialSymbols.data ?? []}
-          isLoading={journalSpecialSymbols.isLoading}
-          columns={[
-            {
-              key: "symbol",
-              header: "Символ",
-              widthClass: "w-[76px] shrink-0 font-semibold",
-              render: (row) => row.symbol,
-            },
-            {
-              key: "name",
-              header: "Название",
-              widthClass: "w-[160px] shrink-0",
-              render: (row) => row.name,
-            },
-            {
-              key: "comment",
-              header: "Комментарий",
-              widthClass: "min-w-0 flex-1 text-[var(--text-secondary,#4a5568)]",
-              render: (row) => row.comment || "—",
-            },
-          ]}
-          onAddClick={() => setSymbolModal({ mode: "create" })}
-          onEditClick={(item) => setSymbolModal({ mode: "edit", item })}
-          onDeleteClick={(item) =>
-            setDeleteModal({
-              kind: "journalSpecialSymbols",
-              id: item.id,
-              label: `${item.symbol} · ${item.name}`,
             })
           }
         />
@@ -971,40 +819,6 @@ export function StaffAndDictionariesPage() {
         />
       )}
 
-      {employmentModal && (
-        <EmploymentTypeModal
-          open
-          onOpenChange={(open) => {
-            if (!open) setEmploymentModal(null);
-          }}
-          title={
-            employmentModal.mode === "create"
-              ? "Добавить график занятости"
-              : "Редактировать график занятости"
-          }
-          initialValues={
-            employmentModal.item
-              ? {
-                  code: employmentModal.item.code,
-                  name: employmentModal.item.name,
-                  hours_per_week: employmentModal.item.hours_per_week,
-                }
-              : undefined
-          }
-          submitLabel={
-            employmentModal.mode === "create" ? "Добавить" : "Сохранить"
-          }
-          loading={saveEmploymentMutation.isPending}
-          onSubmit={(values) =>
-            saveEmploymentMutation.mutate({
-              mode: employmentModal.mode,
-              id: employmentModal.item?.id,
-              values,
-            })
-          }
-        />
-      )}
-
       {bellModal && (
         <BellScheduleModal
           open
@@ -1031,38 +845,6 @@ export function StaffAndDictionariesPage() {
             saveBellMutation.mutate({
               mode: bellModal.mode,
               id: bellModal.item?.id,
-              values,
-            })
-          }
-        />
-      )}
-
-      {symbolModal && (
-        <JournalSpecialSymbolModal
-          open
-          onOpenChange={(open) => {
-            if (!open) setSymbolModal(null);
-          }}
-          title={
-            symbolModal.mode === "create"
-              ? "Добавить специальный символ журнала"
-              : "Редактировать специальный символ журнала"
-          }
-          initialValues={
-            symbolModal.item
-              ? {
-                  symbol: symbolModal.item.symbol,
-                  name: symbolModal.item.name,
-                  comment: symbolModal.item.comment,
-                }
-              : undefined
-          }
-          submitLabel={symbolModal.mode === "create" ? "Добавить" : "Сохранить"}
-          loading={saveSymbolMutation.isPending}
-          onSubmit={(values) =>
-            saveSymbolMutation.mutate({
-              mode: symbolModal.mode,
-              id: symbolModal.item?.id,
               values,
             })
           }

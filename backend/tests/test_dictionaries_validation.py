@@ -455,60 +455,6 @@ def test_standard_code_name_dictionaries_duplicates_return_400(
 
 
 # ---------------------------------------------------------------------------
-# 8. Employment Types (/api/dictionaries/employment-types/)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("code", "name", "expected_status"),
-    [
-        ("   ", "Ставка", 400),
-        (None, "Ставка", 400),
-        ("A" * 32, "Ставка", 201),
-        ("A" * 33, "Ставка", 400),
-        ("full", "   ", 400),
-        ("full", None, 400),
-        ("full", "Б" * 150, 201),
-        ("full", "Б" * 151, 400),
-    ],
-)
-def test_employment_types_code_name_validation(
-    api_client: APIClient,
-    user_factory: Callable[..., User],
-    code: str | None,
-    name: str | None,
-    expected_status: int,
-) -> None:
-    """Validate code and name for employment types."""
-    client = _auth_admin_client(api_client, user_factory)
-    payload: dict = {"hours_per_week": 40}
-    if code is not None:
-        payload["code"] = code
-    if name is not None:
-        payload["name"] = name
-    resp = client.post("/api/dictionaries/employment-types/", payload, format="json")
-    assert resp.status_code == expected_status
-
-
-@pytest.mark.parametrize(
-    "weekly_hours",
-    [None, -1, "10a", "1-3", "1+4", "1*4", "1/4", "3.2", "   "],
-)
-def test_employment_types_invalid_weekly_hours_return_400(
-    api_client: APIClient,
-    user_factory: Callable[..., User],
-    weekly_hours: int | str | None,
-) -> None:
-    """Invalid or missing weekly_hours returns 400."""
-    client = _auth_admin_client(api_client, user_factory)
-    payload: dict = {"code": "emp", "name": "Занятость"}
-    if weekly_hours is not None:
-        payload["hours_per_week"] = weekly_hours
-    resp = client.post("/api/dictionaries/employment-types/", payload, format="json")
-    assert resp.status_code == 400
-
-
-# ---------------------------------------------------------------------------
 # 9. Bell Schedules (/api/dictionaries/bell-schedules/)
 # ---------------------------------------------------------------------------
 
@@ -609,68 +555,6 @@ def test_bell_schedules_overlapping_ranges_return_400(
         {"lesson_number": 2, "start_time": "09:15", "end_time": "10:00"},
         format="json",
     ).status_code == 400
-
-
-# ---------------------------------------------------------------------------
-# 10. Journal Special Symbols (/api/dictionaries/journal-special-symbols/)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("symbol", "name", "expected_status"),
-    [
-        ("   ", "Болел", 400),
-        (None, "Болел", 400),
-        ("A" * 16, "Болел", 201),
-        ("A" * 17, "Болел", 400),
-        ("sick", "   ", 400),
-        ("sick", None, 400),
-        ("sick", "Б" * 150, 201),
-        ("sick", "Б" * 151, 400),
-    ],
-)
-def test_journal_special_symbols_field_validation(
-    api_client: APIClient,
-    user_factory: Callable[..., User],
-    symbol: str | None,
-    name: str | None,
-    expected_status: int,
-) -> None:
-    """Validate symbol (max 16) and name (max 150) for journal special symbols."""
-    client = _auth_admin_client(api_client, user_factory)
-    payload: dict = {}
-    if symbol is not None:
-        payload["symbol"] = symbol
-    if name is not None:
-        payload["name"] = name
-    resp = client.post("/api/dictionaries/journal-special-symbols/", payload, format="json")
-    assert resp.status_code == expected_status
-
-
-def test_journal_special_symbols_comment_handling(
-    api_client: APIClient,
-    user_factory: Callable[..., User],
-) -> None:
-    """Comment is optional and whitespace-only comment is accepted."""
-    client = _auth_admin_client(api_client, user_factory)
-    assert client.post(
-        "/api/dictionaries/journal-special-symbols/",
-        {"symbol": "s1", "name": "Символ 1"},
-        format="json",
-    ).status_code == 201
-
-    assert client.post(
-        "/api/dictionaries/journal-special-symbols/",
-        {"symbol": "s2", "name": "Символ 2", "comment": "Пояснение"},
-        format="json",
-    ).status_code == 201
-
-    resp = client.post(
-        "/api/dictionaries/journal-special-symbols/",
-        {"symbol": "s3", "name": "Символ 3", "comment": "   "},
-        format="json",
-    )
-    assert resp.status_code == 201
 
 
 # ---------------------------------------------------------------------------

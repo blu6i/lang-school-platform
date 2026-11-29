@@ -299,16 +299,6 @@ export function ClientDetailPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          {!isEditing && activeTab === "general" && (
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => setIsEditing(true)}
-              leadingIcon={<Edit3 className="size-4" />}
-            >
-              Редактировать
-            </Button>
-          )}
           <Button
             variant="tertiary"
             size="sm"
@@ -372,6 +362,17 @@ export function ClientDetailPage() {
               <h2 className="text-[17px] font-semibold leading-[22px] text-[var(--text-primary,#1a202c)]">
                 Персональные и контактные данные
               </h2>
+              {!isEditing && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIsEditing(true)}
+                  leadingIcon={<Edit3 className="size-3.5" />}
+                >
+                  Редактировать
+                </Button>
+              )}
             </div>
 
             {isEditing ? (
