@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from src.dictionaries.models import AgeCategory, ClassroomEquipment, Language, Level
 from src.education.models import StudyGroup, StudyGroupLifecycleStatus, StudyPlan
-from src.users.models import EmployeeProfile, EmployeeRole
+from src.users.models import ClientProfile, EmployeeProfile, EmployeeRole
 
 User = get_user_model()
 
@@ -777,3 +777,256 @@ def test_study_plan_list_filters_tabs_and_attached_groups(
     ).json()
     assert groups_active["count"] == 1
     assert groups_active["results"][0]["name"] == "ENG-START-1"
+
+
+# ---------------------------------------------------------------------------
+# Additional DB boundary tests (nested links, copy payload, 404 handling)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("section", ["homeworks", "checkpoints"])
+@pytest.mark.parametrize(
+    ("title_len", "url_len", "expected_status"),
+    [
+        (255, 2048, 201),
+        (256, 2048, 400),
+        (255, 2049, 400),
+    ],
+)
+def test_nested_task_link_db_length_boundaries(
+    api_client: APIClient,
+    user_factory: Callable[..., Any],
+    section: str,
+    title_len: int,
+    url_len: int,
+    expected_status: int,
+) -> None:
+    """Enforce CharField(255) and URLField(2048) boundaries on homework and checkpoint links."""
+    client = _auth_manager_client(api_client, user_factory)
+    dicts = _create_dictionaries()
+    payload = _base_payload(dicts)
+    prefix = "https://example.com/"
+    payload["lessons"][0][section][0]["links"][0] = {
+        "title": "A" * title_len,
+        "url": prefix + "x" * (url_len - len(prefix)),
+    }
+
+    response = client.post(STUDY_PLANS_URL, payload, format="json")
+    assert response.status_code == expected_status
+
+
+@pytest.mark.parametrize(
+    ("name_value", "code_value", "expected_status"),
+    [
+        ("А" * 255, "C" * 64, 201),
+        ("А" * 256, "UP-COPY-OK-1", 400),
+        ("Копия плана", "C" * 65, 400),
+        ("   ", "UP-COPY-OK-2", 400),
+        ("Копия плана", "   ", 400),
+    ],
+)
+def test_study_plan_copy_boundary_validation(
+    api_client: APIClient,
+    user_factory: Callable[..., Any],
+    name_value: str,
+    code_value: str,
+    expected_status: int,
+) -> None:
+    """Enforce name(255), code(64), and non-blank boundaries on study plan copy endpoint."""
+    client = _auth_manager_client(api_client, user_factory)
+    dicts = _create_dictionaries()
+    plan_id = client.post(STUDY_PLANS_URL, _base_payload(dicts), format="json").json()["id"]
+
+    response = client.post(
+        f"{STUDY_PLANS_URL}{plan_id}/copy/",
+        {"name": name_value, "code": code_value},
+        format="json",
+    )
+    assert response.status_code == expected_status
+
+
+def test_study_plan_nonexistent_id_returns_404(
+    api_client: APIClient,
+    user_factory: Callable[..., Any],
+) -> None:
+    """Nonexistent study plan ID returns 404 across detail, archive, copy, and groups endpoints."""
+    client = _auth_manager_client(api_client, user_factory)
+    missing_id = 999999
+
+    assert client.get(f"{STUDY_PLANS_URL}{missing_id}/").status_code == 404
+    assert client.post(f"{STUDY_PLANS_URL}{missing_id}/archive/", format="json").status_code == 404
+    assert (
+        client.post(
+            f"{STUDY_PLANS_URL}{missing_id}/copy/",
+            {"name": "Copy", "code": "UP-404"},
+            format="json",
+        ).status_code
+        == 404
+    )
+    assert client.get(f"{STUDY_PLANS_URL}{missing_id}/groups/").status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Access control (RBAC, unauthenticated, portal isolation)
+# ---------------------------------------------------------------------------
+
+
+def _login_client_with_role(
+    user_factory: Callable[..., Any],
+    *,
+    email: str,
+    portal: str,
+    role: str | None = None,
+    is_student: bool = False,
+) -> APIClient:
+    """Create a user with the requested profile and return an authenticated APIClient."""
+    user = user_factory(email=email, password="StrongPassword99!")
+    if role is not None:
+        EmployeeProfile.objects.create(user=user, role=role, is_active=True)
+    if is_student:
+        ClientProfile.objects.create(user=user)
+
+    client = APIClient()
+    tokens = client.post(
+        "/api/auth/login",
+        {"email": user.email, "password": "StrongPassword99!", "portal": portal},
+        format="json",
+    ).json()
+    client.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {tokens['access']}",
+        HTTP_X_PORTAL="crm",
+    )
+    return client
+
+
+def test_study_plans_unauthenticated_access_returns_401(
+    user_factory: Callable[..., Any],
+) -> None:
+    """Unauthenticated requests are rejected with 401 on all study plan endpoints."""
+    manager_client = _auth_manager_client(APIClient(), user_factory)
+    dicts = _create_dictionaries()
+    plan_id = manager_client.post(
+        STUDY_PLANS_URL,
+        _base_payload(dicts),
+        format="json",
+    ).json()["id"]
+
+    anon = APIClient()
+    assert anon.get(STUDY_PLANS_URL).status_code == 401
+    assert anon.post(STUDY_PLANS_URL, _base_payload(dicts, code="UP-ANON"), format="json").status_code == 401
+    assert anon.get(f"{STUDY_PLANS_URL}{plan_id}/").status_code == 401
+    assert anon.post(f"{STUDY_PLANS_URL}{plan_id}/archive/", format="json").status_code == 401
+    assert (
+        anon.post(
+            f"{STUDY_PLANS_URL}{plan_id}/copy/",
+            {"name": "Copy", "code": "UP-ANON-COPY"},
+            format="json",
+        ).status_code
+        == 401
+    )
+    assert anon.get(f"{STUDY_PLANS_URL}{plan_id}/groups/").status_code == 401
+
+
+def test_study_plans_teacher_access_forbidden_returns_403(
+    user_factory: Callable[..., Any],
+) -> None:
+    """Teachers on the CRM portal are denied access (403) to study plan management endpoints."""
+    manager_client = _auth_manager_client(APIClient(), user_factory)
+    dicts = _create_dictionaries()
+    plan_id = manager_client.post(
+        STUDY_PLANS_URL,
+        _base_payload(dicts),
+        format="json",
+    ).json()["id"]
+
+    teacher_client = _login_client_with_role(
+        user_factory,
+        email="study-plan-teacher@example.com",
+        portal="crm",
+        role=EmployeeRole.TEACHER,
+    )
+    assert teacher_client.get(STUDY_PLANS_URL).status_code == 403
+    assert (
+        teacher_client.post(
+            STUDY_PLANS_URL,
+            _base_payload(dicts, code="UP-TEACH"),
+            format="json",
+        ).status_code
+        == 403
+    )
+    assert teacher_client.get(f"{STUDY_PLANS_URL}{plan_id}/").status_code == 403
+    assert (
+        teacher_client.post(f"{STUDY_PLANS_URL}{plan_id}/archive/", format="json").status_code
+        == 403
+    )
+    assert (
+        teacher_client.post(
+            f"{STUDY_PLANS_URL}{plan_id}/copy/",
+            {"name": "Copy", "code": "UP-TEACH-COPY"},
+            format="json",
+        ).status_code
+        == 403
+    )
+    assert teacher_client.get(f"{STUDY_PLANS_URL}{plan_id}/groups/").status_code == 403
+
+
+def test_study_plans_student_cabinet_token_rejected_on_crm_endpoints(
+    user_factory: Callable[..., Any],
+) -> None:
+    """Student token issued for cabinet portal is rejected with 401/403 on study plan endpoints."""
+    manager_client = _auth_manager_client(APIClient(), user_factory)
+    dicts = _create_dictionaries()
+    plan_id = manager_client.post(
+        STUDY_PLANS_URL,
+        _base_payload(dicts),
+        format="json",
+    ).json()["id"]
+
+    student_client = _login_client_with_role(
+        user_factory,
+        email="study-plan-student@example.com",
+        portal="cabinet",
+        is_student=True,
+    )
+    assert student_client.get(STUDY_PLANS_URL).status_code in (401, 403)
+    assert student_client.get(f"{STUDY_PLANS_URL}{plan_id}/").status_code in (401, 403)
+    assert (
+        student_client.post(
+            STUDY_PLANS_URL,
+            _base_payload(dicts, code="UP-STUD"),
+            format="json",
+        ).status_code
+        in (401, 403)
+    )
+
+
+def test_study_plans_admin_access_allowed(
+    user_factory: Callable[..., Any],
+) -> None:
+    """Admins on the CRM portal have full access to study plan management endpoints."""
+    dicts = _create_dictionaries()
+    admin_client = _login_client_with_role(
+        user_factory,
+        email="study-plan-admin@example.com",
+        portal="crm",
+        role=EmployeeRole.ADMIN,
+    )
+    created = admin_client.post(
+        STUDY_PLANS_URL,
+        _base_payload(dicts, code="UP-ADMIN-01"),
+        format="json",
+    )
+    assert created.status_code == 201
+    plan_id = created.json()["id"]
+    assert admin_client.get(STUDY_PLANS_URL).status_code == 200
+    assert admin_client.get(f"{STUDY_PLANS_URL}{plan_id}/").status_code == 200
+    assert admin_client.get(f"{STUDY_PLANS_URL}{plan_id}/groups/").status_code == 200
+    assert (
+        admin_client.post(
+            f"{STUDY_PLANS_URL}{plan_id}/copy/",
+            {"name": "Admin Copy", "code": "UP-ADMIN-02"},
+            format="json",
+        ).status_code
+        == 201
+    )
+    assert admin_client.post(f"{STUDY_PLANS_URL}{plan_id}/archive/", format="json").status_code == 200
