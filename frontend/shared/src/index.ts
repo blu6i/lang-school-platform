@@ -9,6 +9,8 @@ export {
 } from "./shared/api/axios";
 export { figmaIcons } from "./shared/assets/icons";
 export {
+  useAgeCategories,
+  useClassroomEquipment,
   useClassrooms,
   useContactTypes,
   useDictionaries,
@@ -18,6 +20,7 @@ export {
   useSchoolInfo,
   useStudyFormats,
 } from "./shared/hooks/useDictionaries";
+export { extractApiError } from "./shared/lib/apiError";
 export { cn } from "./shared/lib/utils";
 export {
   extractPhoneDigits,
@@ -55,6 +58,10 @@ export {
 } from "./shared/ui/calendar";
 export { Checkbox, type CheckboxProps } from "./shared/ui/checkbox";
 export {
+  ConfirmDialog,
+  type ConfirmDialogProps,
+} from "./shared/ui/confirm-dialog";
+export {
   DataTable,
   type DataTableColumn,
   type DataTableFilterTab,
@@ -85,6 +92,10 @@ export {
   DialogTitle,
   type DialogProps,
 } from "./shared/ui/dialog";
+export {
+  EquipmentPickerModal,
+  type EquipmentPickerModalProps,
+} from "./shared/ui/equipment-picker-modal";
 export { FilterChip, type FilterChipProps } from "./shared/ui/filter-chip";
 export {
   AnchoredDropdown,
@@ -160,6 +171,8 @@ export * from "./entities/group/api";
 export * from "./entities/group/types";
 export * from "./entities/lesson/api";
 export * from "./entities/lesson/types";
+export * from "./entities/study-plan/api";
+export * from "./entities/study-plan/types";
 export * from "./entities/user/api";
 export * from "./entities/user/types";
 export {

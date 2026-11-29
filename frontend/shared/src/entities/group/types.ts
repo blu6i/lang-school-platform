@@ -32,10 +32,13 @@ export interface StudyGroupItem {
   teacher_name: string | null;
   default_classroom: number | null;
   classroom_name: string | null;
+  study_plan?: number | null;
+  study_plan_name?: string | null;
   schedule_summary: string;
   capacity: number;
   enrolled_count: number;
   lifecycle_status: string;
+  created_at?: string;
 }
 
 export interface StudyGroupListParams {
