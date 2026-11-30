@@ -55,7 +55,7 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
 
   const [screen, setScreen] = useState<AuthScreen>("login");
   const [loginMethod, setLoginMethod] = useState<LoginMethod>("email");
-  const [resetMethod, setResetMethod] = useState<ResetMethod>("phone");
+  const [resetMethod, setResetMethod] = useState<ResetMethod>("email");
 
   // Поля входа
   const [identifier, setIdentifier] = useState("");
@@ -333,7 +333,7 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
                 type="button"
                 onClick={() => {
                   resetLoginErrors();
-                  setScreen("reset-password");
+                  setGeneralError("Восстановление пароля пока недоступно. Обратитесь к администратору.");
                 }}
                 className="flex h-[32px] cursor-pointer items-center justify-center rounded-[8px] px-[8px] text-[13px] font-medium leading-[18px] text-[#2d5a4c] hover:underline"
               >
@@ -353,10 +353,10 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
           <div className="flex w-full justify-center">
             <button
               type="button"
-              onClick={() => {
-                resetLoginErrors();
-                setScreen("account-recovery");
-              }}
+                onClick={() => {
+                  resetLoginErrors();
+                  setGeneralError("Восстановление аккаунта пока недоступно. Обратитесь к администратору.");
+                }}
               className="flex h-[32px] cursor-pointer items-center justify-center rounded-[8px] px-[8px] text-[13px] font-medium leading-[18px] text-[#2d5a4c] hover:underline"
             >
               Восстановить аккаунт
