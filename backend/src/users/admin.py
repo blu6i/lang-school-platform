@@ -2,7 +2,13 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from src.users.models import ClientProfile, EmployeeProfile, User
+from src.users.models import (
+    ClientProfile,
+    EmployeeProfile,
+    TeacherQualification,
+    TeacherUnavailabilityAudit,
+    User,
+)
 
 
 @admin.register(User)
@@ -46,3 +52,5 @@ class UserAdmin(BaseUserAdmin):
 
 admin.site.register(ClientProfile)
 admin.site.register(EmployeeProfile)
+admin.site.register(TeacherQualification)
+admin.site.register(TeacherUnavailabilityAudit)

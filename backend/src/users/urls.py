@@ -1,6 +1,15 @@
 """Маршруты модуля пользователей и клиентов."""
 from django.urls import path
 
+from src.users.teacher_views import (
+    TeacherAvailabilityView,
+    TeacherDetailView,
+    TeacherGroupsListView,
+    TeacherListCreateView,
+    TeacherQualificationDetailView,
+    TeacherQualificationListCreateView,
+    TeacherStatusView,
+)
 from src.users.views import (
     ClientArchiveView,
     ClientChildrenCreateView,
@@ -35,4 +44,27 @@ urlpatterns = [
     ),
     path("clients/<int:pk>/archive/", ClientArchiveView.as_view(), name="client-archive"),
     path("clients/<int:pk>/groups/", ClientGroupsView.as_view(), name="client-groups"),
+    path("teachers/", TeacherListCreateView.as_view(), name="teacher-list-create"),
+    path("teachers/<int:pk>/", TeacherDetailView.as_view(), name="teacher-detail"),
+    path("teachers/<int:pk>/status/", TeacherStatusView.as_view(), name="teacher-status"),
+    path(
+        "teachers/<int:pk>/qualifications/",
+        TeacherQualificationListCreateView.as_view(),
+        name="teacher-qualification-create",
+    ),
+    path(
+        "teachers/<int:pk>/qualifications/<int:qid>/",
+        TeacherQualificationDetailView.as_view(),
+        name="teacher-qualification-detail",
+    ),
+    path(
+        "teachers/<int:pk>/availability/",
+        TeacherAvailabilityView.as_view(),
+        name="teacher-availability",
+    ),
+    path(
+        "teachers/<int:pk>/groups/",
+        TeacherGroupsListView.as_view(),
+        name="teacher-groups",
+    ),
 ]

@@ -440,3 +440,80 @@ class EmployeeProfile(TimestampedModel):
     def __str__(self) -> str:
         """Возвращает строковое представление профиля сотрудника."""
         return f"{self.get_role_display()}: {self.user}"
+
+
+class TeacherUnavailabilityType(models.TextChoices):
+    """Причины временной недоступности преподавателя."""
+
+    VACATION = "vacation", "В отпуске"
+    SICK_LEAVE = "sick_leave", "На больничном"
+
+
+class TeacherQualification(TimestampedModel):
+    """Языковая компетенция преподавателя (`teacher_qualifications`)."""
+
+    employee = models.ForeignKey(
+        EmployeeProfile,
+        on_delete=models.CASCADE,
+        related_name="qualifications",
+    )
+    language = models.ForeignKey(
+        "dictionaries.Language",
+        on_delete=models.PROTECT,
+        related_name="teacher_qualifications",
+    )
+    level = models.ForeignKey(
+        "dictionaries.Level",
+        on_delete=models.PROTECT,
+        related_name="teacher_qualifications",
+    )
+
+    class Meta:
+        db_table = "teacher_qualifications"
+        ordering = ("language__name", "id")
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["employee", "language"],
+                name="uq_teacher_qualification_employee_language",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Возвращает преподавателя, язык и уровень компетенции."""
+        return f"{self.employee}: {self.language.name} ({self.level.code})"
+
+
+class TeacherUnavailabilityAudit(TimestampedModel):
+    """Аудит периодов отсутствия преподавателя (`teacher_unavailability_audits`)."""
+
+    teacher_employee = models.ForeignKey(
+        EmployeeProfile,
+        on_delete=models.CASCADE,
+        related_name="unavailability_audits",
+    )
+    unavailability_type = models.CharField(
+        max_length=32,
+        choices=TeacherUnavailabilityType.choices,
+        default=TeacherUnavailabilityType.VACATION,
+    )
+    unavailable_from = models.DateTimeField()
+    unavailable_to = models.DateTimeField()
+    description = models.TextField(blank=True, default="")
+    registered_employee = models.ForeignKey(
+        EmployeeProfile,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="registered_teacher_unavailability_audits",
+    )
+
+    class Meta:
+        db_table = "teacher_unavailability_audits"
+        ordering = ("-unavailable_from", "-id")
+
+    def __str__(self) -> str:
+        """Возвращает преподавателя, тип отсутствия и период."""
+        return (
+            f"{self.teacher_employee} ({self.get_unavailability_type_display()}): "
+            f"{self.unavailable_from:%d.%m.%Y}–{self.unavailable_to:%d.%m.%Y}"
+        )
