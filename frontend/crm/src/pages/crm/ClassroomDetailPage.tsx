@@ -4,6 +4,7 @@ import { ArrowLeft, Edit3, Plus, Trash2, X } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import {
   addClassroomEquipmentLink,
+  ArchiveButton,
   Button,
   type Classroom,
   type ClassroomGroupItem,
@@ -503,20 +504,27 @@ export function ClassroomDetailPage() {
             >
               Закрыть на ремонт
             </Button>
-            <Button
-              variant="tertiary"
-              size="sm"
-              loading={archiveMutation.isPending}
-              onClick={() => {
-                if (classroom.is_active && (classroom.groups_count ?? 0) > 0) {
-                  setBlockedModalAction("архивировать кабинет");
-                } else {
-                  archiveMutation.mutate(!classroom.is_active);
-                }
-              }}
-            >
-              {classroom.is_active ? "Архивировать" : "Восстановить"}
-            </Button>
+            {classroom.is_active ? (
+              <ArchiveButton
+                loading={archiveMutation.isPending}
+                onClick={() => {
+                  if ((classroom.groups_count ?? 0) > 0) {
+                    setBlockedModalAction("архивировать кабинет");
+                  } else {
+                    archiveMutation.mutate(false);
+                  }
+                }}
+              />
+            ) : (
+              <Button
+                variant="tertiary"
+                size="md"
+                loading={archiveMutation.isPending}
+                onClick={() => archiveMutation.mutate(true)}
+              >
+                Восстановить
+              </Button>
+            )}
           </div>
         </div>
       </div>

@@ -15,6 +15,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import {
   archiveClient,
+  ArchiveButton,
   Button,
   type ClientContract,
   cn,
@@ -299,15 +300,11 @@ export function ClientDetailPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="tertiary"
-            size="sm"
+          <ArchiveButton
             disabled={client.lifecycle_status === "archived"}
             loading={archiveMutation.isPending}
             onClick={() => archiveMutation.mutate()}
-          >
-            Архивировать
-          </Button>
+          />
         </div>
       </div>
 

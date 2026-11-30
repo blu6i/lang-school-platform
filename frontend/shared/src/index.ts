@@ -36,6 +36,10 @@ export {
   type ActivityLevel,
 } from "./shared/ui/activity-calendar";
 export {
+  ArchiveButton,
+  type ArchiveButtonProps,
+} from "./shared/ui/archive-button";
+export {
   Button,
   buttonVariants,
   IconButton,

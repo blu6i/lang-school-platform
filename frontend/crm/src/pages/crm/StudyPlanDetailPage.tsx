@@ -1,9 +1,10 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowLeft, Copy, ExternalLink, Filter } from "lucide-react";
+import { ArrowLeft, Copy, ExternalLink, Filter } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AnchoredDropdown,
+  ArchiveButton,
   archiveStudyPlan,
   Button,
   copyStudyPlan,
@@ -222,15 +223,7 @@ export function StudyPlanDetailPage() {
               Сделать копию
             </Button>
             {plan.is_active && (
-              <Button
-                type="button"
-                variant="tertiary"
-                size="md"
-                leadingIcon={<Archive className="size-4" />}
-                onClick={() => setArchiveModalOpen(true)}
-              >
-                Архивировать
-              </Button>
+              <ArchiveButton onClick={() => setArchiveModalOpen(true)} />
             )}
           </div>
         </div>

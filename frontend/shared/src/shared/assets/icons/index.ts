@@ -1,4 +1,5 @@
 import alertIcon from "./alert.svg";
+import archiveIcon from "./archive.svg";
 import bellIcon from "./bell.svg";
 import bookIcon from "./book.svg";
 import calendarIcon from "./calendar.svg";
@@ -25,6 +26,7 @@ import usersIcon from "./users.svg";
 
 export const figmaIcons = {
   alert: alertIcon,
+  archive: archiveIcon,
   bell: bellIcon,
   book: bookIcon,
   calendar: calendarIcon,
