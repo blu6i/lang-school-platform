@@ -22,6 +22,7 @@ import {
   getClassroomUnavailability,
   IconButton,
   Input,
+  MultiSelectFilterField,
   removeClassroomEquipmentLink,
   StatusBadge,
   TableFilterMenu,
@@ -137,9 +138,9 @@ export function ClassroomDetailPage() {
   const [dateTo, setDateTo] = React.useState(defaultWeek.to);
   const [groupsSearch, setGroupsSearch] = React.useState("");
   const [groupsFilterOpen, setGroupsFilterOpen] = React.useState(false);
-  const [groupsStatusFilter, setGroupsStatusFilter] = React.useState<
-    "" | "open_set" | "active" | "archived"
-  >("");
+  const [groupsStatusFilters, setGroupsStatusFilters] = React.useState<
+    string[]
+  >([]);
   const [historySearch, setHistorySearch] = React.useState("");
   const [hoveredCell, setHoveredCell] = React.useState<{
     slotId: number;
@@ -198,7 +199,10 @@ export function ClassroomDetailPage() {
     const items = groupsQuery.data ?? [];
     const q = groupsSearch.trim().toLowerCase();
     return items.filter((g) => {
-      if (groupsStatusFilter && g.lifecycle_status !== groupsStatusFilter) {
+      if (
+        groupsStatusFilters.length > 0 &&
+        !groupsStatusFilters.includes(g.lifecycle_status)
+      ) {
         return false;
       }
       if (
@@ -210,7 +214,7 @@ export function ClassroomDetailPage() {
       }
       return true;
     });
-  }, [groupsQuery.data, groupsSearch, groupsStatusFilter]);
+  }, [groupsQuery.data, groupsSearch, groupsStatusFilters]);
 
   const unavailabilityQuery = useQuery({
     queryKey: ["dictionaries", "classroom-unavailability", classroomId],
@@ -1107,20 +1111,16 @@ export function ClassroomDetailPage() {
           filterMenu={
             <TableFilterMenu
               onClose={() => setGroupsFilterOpen(false)}
-              onReset={() => setGroupsStatusFilter("")}
+              onReset={() => setGroupsStatusFilters([])}
               onApply={() => setGroupsFilterOpen(false)}
             >
-              <Input
+              <MultiSelectFilterField
                 label="Статус группы"
-                fieldType="select"
-                value={groupsStatusFilter}
-                onChange={(e) =>
-                  setGroupsStatusFilter(
-                    e.target.value as "" | "open_set" | "active" | "archived",
-                  )
-                }
+                placeholder="Все статусы"
+                selectAllLabel="Выбрать все статусы"
+                selectedValues={groupsStatusFilters}
+                onChange={setGroupsStatusFilters}
                 options={[
-                  { value: "", label: "Все" },
                   { value: "open_set", label: "Открыт набор" },
                   { value: "active", label: "Активные" },
                   { value: "archived", label: "В архиве" },
@@ -1129,17 +1129,19 @@ export function ClassroomDetailPage() {
             </TableFilterMenu>
           }
           filterChips={
-            groupsStatusFilter ? (
+            groupsStatusFilters.length > 0 ? (
               <FilterChip
                 label="Статус"
-                value={
-                  groupsStatusFilter === "open_set"
-                    ? "Открыт набор"
-                    : groupsStatusFilter === "active"
-                      ? "Активные"
-                      : "В архиве"
-                }
-                onRemove={() => setGroupsStatusFilter("")}
+                value={groupsStatusFilters
+                  .map((st) =>
+                    st === "open_set"
+                      ? "Открыт набор"
+                      : st === "active"
+                        ? "Активные"
+                        : "В архиве",
+                  )
+                  .join(", ")}
+                onRemove={() => setGroupsStatusFilters([])}
               />
             ) : undefined
           }

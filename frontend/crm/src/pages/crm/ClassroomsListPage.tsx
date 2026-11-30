@@ -23,7 +23,7 @@ import {
   deleteClassroom,
   FilterChip,
   getClassrooms,
-  Input,
+  MultiSelectFilterField,
   removeClassroomEquipmentLink,
   RowActionsMenu,
   StatusBadge,
@@ -71,9 +71,9 @@ export function ClassroomsListPage() {
   const [statusTab, setStatusTab] = React.useState<ClassroomStatusTab>("all");
   const [search, setSearch] = React.useState("");
   const [filterOpen, setFilterOpen] = React.useState(false);
-  const [floorFilter, setFloorFilter] = React.useState("");
-  const [minCapacity, setMinCapacity] = React.useState("");
-  const [equipmentFilter, setEquipmentFilter] = React.useState("");
+  const [floorFilters, setFloorFilters] = React.useState<string[]>([]);
+  const [capacityFilters, setCapacityFilters] = React.useState<string[]>([]);
+  const [equipmentFilters, setEquipmentFilters] = React.useState<string[]>([]);
 
   const [inventoryClassroom, setInventoryClassroom] =
     React.useState<Classroom | null>(null);
@@ -272,8 +272,11 @@ export function ClassroomsListPage() {
 
   const filteredItems = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    const minCapNum = minCapacity ? Number(minCapacity) : 0;
-    const eqIdNum = equipmentFilter ? Number(equipmentFilter) : 0;
+    const minCapNum =
+      capacityFilters.length > 0
+        ? Math.min(...capacityFilters.map(Number).filter(Number.isFinite))
+        : 0;
+    const eqIds = equipmentFilters.map(Number).filter(Number.isFinite);
 
     return allItems.filter((c) => {
       if (statusTab === "free" && (!c.is_active || c.is_under_repair)) {
@@ -288,49 +291,63 @@ export function ClassroomsListPage() {
       if (q && !c.name.toLowerCase().includes(q)) {
         return false;
       }
-      if (floorFilter && String(c.floor ?? "") !== floorFilter) {
+      if (
+        floorFilters.length > 0 &&
+        !floorFilters.includes(String(c.floor ?? ""))
+      ) {
         return false;
       }
       if (minCapNum > 0 && (c.capacity ?? 0) < minCapNum) {
         return false;
       }
       if (
-        eqIdNum > 0 &&
-        !(c.equipment_items ?? []).some((e) => e.equipment_type === eqIdNum)
+        eqIds.length > 0 &&
+        !eqIds.every((eqId) =>
+          (c.equipment_items ?? []).some((e) => e.equipment_type === eqId),
+        )
       ) {
         return false;
       }
       return true;
     });
-  }, [allItems, statusTab, search, floorFilter, minCapacity, equipmentFilter]);
+  }, [
+    allItems,
+    statusTab,
+    search,
+    floorFilters,
+    capacityFilters,
+    equipmentFilters,
+  ]);
 
   const equipmentList = classroomEquipment.data ?? [];
-  const selectedEquipmentName = equipmentList.find(
-    (e) => String(e.id) === equipmentFilter,
-  )?.name;
+  const selectedEquipmentNames = equipmentList
+    .filter((e) => equipmentFilters.includes(String(e.id)))
+    .map((e) => e.name);
 
   const filterChips =
-    floorFilter || minCapacity || equipmentFilter ? (
+    floorFilters.length > 0 ||
+    capacityFilters.length > 0 ||
+    equipmentFilters.length > 0 ? (
       <>
-        {floorFilter && (
+        {floorFilters.length > 0 && (
           <FilterChip
             label="Этаж"
-            value={`${floorFilter} этаж`}
-            onRemove={() => setFloorFilter("")}
+            value={floorFilters.map((f) => `${f} этаж`).join(", ")}
+            onRemove={() => setFloorFilters([])}
           />
         )}
-        {minCapacity && (
+        {capacityFilters.length > 0 && (
           <FilterChip
             label="Вместимость"
-            value={`от ${minCapacity} мест`}
-            onRemove={() => setMinCapacity("")}
+            value={capacityFilters.map((c) => `от ${c} мест`).join(", ")}
+            onRemove={() => setCapacityFilters([])}
           />
         )}
-        {equipmentFilter && selectedEquipmentName && (
+        {selectedEquipmentNames.length > 0 && (
           <FilterChip
             label="Оборудование"
-            value={selectedEquipmentName}
-            onRemove={() => setEquipmentFilter("")}
+            value={selectedEquipmentNames.join(", ")}
+            onRemove={() => setEquipmentFilters([])}
           />
         )}
       </>
@@ -492,50 +509,46 @@ export function ClassroomsListPage() {
           <TableFilterMenu
             onClose={() => setFilterOpen(false)}
             onReset={() => {
-              setFloorFilter("");
-              setMinCapacity("");
-              setEquipmentFilter("");
+              setFloorFilters([]);
+              setCapacityFilters([]);
+              setEquipmentFilters([]);
             }}
             onApply={() => setFilterOpen(false)}
           >
-            <Input
+            <MultiSelectFilterField
               label="Этаж"
-              fieldType="select"
-              value={floorFilter}
-              onChange={(e) => setFloorFilter(e.target.value)}
-              options={[
-                { value: "", label: "Все этажи" },
-                ...floorOptions.map((f) => ({
-                  value: String(f),
-                  label: `${f} этаж`,
-                })),
-              ]}
+              placeholder="Все этажи"
+              selectAllLabel="Выбрать все этажи"
+              selectedValues={floorFilters}
+              onChange={setFloorFilters}
+              options={floorOptions.map((f) => ({
+                value: String(f),
+                label: `${f} этаж`,
+              }))}
             />
-            <Input
+            <MultiSelectFilterField
               label="Вместимость"
-              fieldType="select"
-              value={minCapacity}
-              onChange={(e) => setMinCapacity(e.target.value)}
+              placeholder="Любая"
+              selectAllLabel="Выбрать все"
+              selectedValues={capacityFilters}
+              onChange={setCapacityFilters}
               options={[
-                { value: "", label: "Любая" },
                 { value: "6", label: "от 6 мест" },
                 { value: "8", label: "от 8 мест" },
                 { value: "12", label: "от 12 мест" },
                 { value: "16", label: "от 16 мест" },
               ]}
             />
-            <Input
+            <MultiSelectFilterField
               label="Оборудование"
-              fieldType="select"
-              value={equipmentFilter}
-              onChange={(e) => setEquipmentFilter(e.target.value)}
-              options={[
-                { value: "", label: "Любое" },
-                ...equipmentList.map((eq) => ({
-                  value: String(eq.id),
-                  label: eq.name,
-                })),
-              ]}
+              placeholder="Любое"
+              selectAllLabel="Выбрать всё оборудование"
+              selectedValues={equipmentFilters}
+              onChange={setEquipmentFilters}
+              options={equipmentList.map((eq) => ({
+                value: String(eq.id),
+                label: eq.name,
+              }))}
             />
           </TableFilterMenu>
         }
