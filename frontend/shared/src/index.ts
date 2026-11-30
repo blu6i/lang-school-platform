@@ -24,9 +24,11 @@ export { extractApiError } from "./shared/lib/apiError";
 export { cn } from "./shared/lib/utils";
 export {
   extractPhoneDigits,
+  formatPhoneDisplay,
   formatPhoneMask,
   normalizePhone,
 } from "./shared/lib/phone";
+export { parseRuDateToIso } from "./shared/lib/date";
 export {
   ActivityCalendar,
   ActivityDayCell,
@@ -190,6 +192,7 @@ export {
   formatUserFullName,
   type FullNameSource,
 } from "./entities/user/lib/formatUserName";
+export { formatUserRole, USER_ROLE_LABELS } from "./entities/user/lib/labels";
 export {
   UserWelcomeCard,
   type UserWelcomeCardProps,

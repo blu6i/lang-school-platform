@@ -27,6 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
   formatUserFullName,
+  formatPhoneDisplay,
   getClientById,
   getClientContracts,
   IconButton,
@@ -98,16 +99,6 @@ function toIsoDateTimeFromRu(raw: string): string | null {
     return null;
   }
   return `${y}-${m}-${d}T12:00:00Z`;
-}
-
-function formatPhoneDisplay(raw: string | null | undefined): string {
-  if (!raw) return "Не указан";
-  let digits = raw.replace(/\D/g, "");
-  if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
-    digits = digits.slice(1);
-  }
-  if (digits.length !== 10) return raw;
-  return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 8)}-${digits.slice(8, 10)}`;
 }
 
 function formatContactsCountLabel(count: number): string {

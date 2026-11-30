@@ -8,6 +8,7 @@ import {
   LogoutButton,
   type User,
   type UserRole,
+  USER_ROLE_LABELS,
   useAuth,
 } from "@lang-school/shared";
 
@@ -80,14 +81,6 @@ function formatShortName(user: User | null): string {
   }
   return user.email ?? user.primary_phone ?? "Пользователь";
 }
-
-const ROLE_LABELS: Record<string, string> = {
-  admin: "Старший администратор",
-  manager: "Менеджер",
-  teacher: "Преподаватель",
-  student: "Ученик",
-  user: "Пользователь",
-};
 
 export interface CrmLayoutProps {
   children: ReactNode;
@@ -207,7 +200,7 @@ export function CrmLayout({ children }: CrmLayoutProps) {
                 {formatShortName(user)}
               </span>
               <span className="text-[11px] leading-[14px] text-[var(--text-muted,#718096)]">
-                {(user?.role && ROLE_LABELS[user.role]) || "Сотрудник"}
+                {(user?.role && USER_ROLE_LABELS[user.role]) || "Сотрудник"}
               </span>
             </div>
 

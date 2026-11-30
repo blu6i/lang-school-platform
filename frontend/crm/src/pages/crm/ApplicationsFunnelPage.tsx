@@ -10,6 +10,7 @@ import {
   type DataTableColumn,
   duplicateApplication,
   extractApiError,
+  formatPhoneDisplay,
   getApplicationsList,
   type GroupApplication,
   RowActionsMenu,
@@ -58,16 +59,6 @@ function formatDateTimeRu(iso: string | null | undefined): string {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function formatPhoneDisplay(raw: string | null | undefined): string {
-  if (!raw) return "—";
-  let digits = raw.replace(/\D/g, "");
-  if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
-    digits = digits.slice(1);
-  }
-  if (digits.length !== 10) return raw;
-  return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 8)}-${digits.slice(8, 10)}`;
 }
 
 export function ApplicationsFunnelPage() {
