@@ -89,7 +89,7 @@ class ClassroomViewSet(BaseDictionaryViewSet):
 
     def get_queryset(self):
         """Фильтрует кабинеты по активности, поиску и статусу ремонта."""
-        qs = self.queryset
+        qs = self.queryset.all()
         if self.action != "list":
             return qs
 
