@@ -50,7 +50,7 @@ class BaseDictionaryViewSet(viewsets.ModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        """Return active values publicly and all values to managers."""
+        """Возвращает активные записи для чтения и все записи для менеджеров."""
         queryset = super().get_queryset()
         if self.action in ("list", "retrieve"):
             return queryset

@@ -1,4 +1,4 @@
-"""Safe API exception responses for production clients."""
+"""Безопасные ответы об ошибках API для клиентов."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def api_exception_handler(exc: Exception, context: dict[str, object]) -> Response | None:
-    """Return a stable public response while keeping unexpected details in logs."""
+    """Возвращает стабильный публичный ответ, оставляя неожиданные детали в логах."""
     response = exception_handler(exc, context)
     if response is not None:
         return response

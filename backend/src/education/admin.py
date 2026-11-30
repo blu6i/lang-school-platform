@@ -1,4 +1,4 @@
-"""Django admin registrations for the education module."""
+"""Регистрация моделей учебного процесса в админ-панели Django."""
 from django.contrib import admin
 
 from src.education.models import (

@@ -15,7 +15,7 @@ from src.users.models import ClientProfile, EmployeeProfile
 
 
 class StudyPlan(TimestampedModel):
-    """Immutable study plan / curriculum (`study_plans`)."""
+    """Неизменяемый учебный план / УМК (`study_plans`)."""
 
     name = models.CharField(max_length=255)
     code = models.CharField(max_length=64, unique=True)
@@ -44,12 +44,12 @@ class StudyPlan(TimestampedModel):
         ordering = ("-created_at", "-id")
 
     def __str__(self) -> str:
-        """Return display name and code of the study plan."""
+        """Возвращает название и код учебного плана."""
         return f"{self.name} ({self.code})"
 
 
 class StudyPlanEquipment(TimestampedModel):
-    """Required classroom equipment item for a study plan (`study_plan_equipments`)."""
+    """Требуемое оснащение кабинета для учебного плана (`study_plan_equipments`)."""
 
     study_plan = models.ForeignKey(
         StudyPlan,
@@ -74,12 +74,12 @@ class StudyPlanEquipment(TimestampedModel):
         ]
 
     def __str__(self) -> str:
-        """Return study plan and equipment name."""
+        """Возвращает код учебного плана и название оснащения."""
         return f"{self.study_plan.code} — {self.equipment_type.name}"
 
 
 class StudyPlanLesson(TimestampedModel):
-    """Lesson inside a study plan (`study_plan_lessons`)."""
+    """Урок в составе учебного плана (`study_plan_lessons`)."""
 
     study_plan = models.ForeignKey(
         StudyPlan,
@@ -101,12 +101,12 @@ class StudyPlanLesson(TimestampedModel):
         ]
 
     def __str__(self) -> str:
-        """Return lesson number and topic."""
+        """Возвращает номер урока и тему."""
         return f"Lesson {self.lesson_number}: {self.topic}"
 
 
 class StudyPlanLessonLink(TimestampedModel):
-    """Material link attached to a study plan lesson (`study_plan_lesson_links`)."""
+    """Ссылка на учебный материал урока (`study_plan_lesson_links`)."""
 
     lesson = models.ForeignKey(
         StudyPlanLesson,
@@ -122,12 +122,12 @@ class StudyPlanLessonLink(TimestampedModel):
         ordering = ("order", "id")
 
     def __str__(self) -> str:
-        """Return material link title."""
+        """Возвращает название ссылки на материал."""
         return self.title
 
 
 class StudyPlanHomework(TimestampedModel):
-    """Homework task attached to a study plan lesson (`study_plan_homeworks`)."""
+    """Домашнее задание урока учебного плана (`study_plan_homeworks`)."""
 
     lesson = models.ForeignKey(
         StudyPlanLesson,
@@ -143,12 +143,12 @@ class StudyPlanHomework(TimestampedModel):
         ordering = ("order", "id")
 
     def __str__(self) -> str:
-        """Return homework title."""
+        """Возвращает название домашнего задания."""
         return self.title
 
 
 class StudyPlanHomeworkLink(TimestampedModel):
-    """Reference link attached to a homework task (`study_plan_homework_links`)."""
+    """Ссылка на материалы домашнего задания (`study_plan_homework_links`)."""
 
     homework = models.ForeignKey(
         StudyPlanHomework,
@@ -164,12 +164,12 @@ class StudyPlanHomeworkLink(TimestampedModel):
         ordering = ("order", "id")
 
     def __str__(self) -> str:
-        """Return homework link title."""
+        """Возвращает название ссылки на домашнее задание."""
         return self.title
 
 
 class StudyPlanCheckpoint(TimestampedModel):
-    """Checkpoint task attached to a study plan lesson (`study_plan_checkpoints`)."""
+    """Контрольная точка урока учебного плана (`study_plan_checkpoints`)."""
 
     lesson = models.ForeignKey(
         StudyPlanLesson,
@@ -185,12 +185,12 @@ class StudyPlanCheckpoint(TimestampedModel):
         ordering = ("order", "id")
 
     def __str__(self) -> str:
-        """Return checkpoint title."""
+        """Возвращает название контрольной точки."""
         return self.title
 
 
 class StudyPlanCheckpointLink(TimestampedModel):
-    """Reference link attached to a checkpoint (`study_plan_checkpoint_links`)."""
+    """Ссылка на материалы контрольной точки (`study_plan_checkpoint_links`)."""
 
     checkpoint = models.ForeignKey(
         StudyPlanCheckpoint,
@@ -206,7 +206,7 @@ class StudyPlanCheckpointLink(TimestampedModel):
         ordering = ("order", "id")
 
     def __str__(self) -> str:
-        """Return checkpoint link title."""
+        """Возвращает название ссылки на контрольную точку."""
         return self.title
 
 
