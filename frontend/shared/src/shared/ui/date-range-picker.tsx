@@ -1,15 +1,14 @@
 import * as React from "react";
 import {
   AlertCircle,
-  Calendar as CalendarIcon,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   X,
 } from "lucide-react";
 
+import { figmaIcons } from "../assets/icons";
 import { cn } from "../lib/utils";
-import { Button, IconButton } from "./button";
+import { Button, type ButtonProps, IconButton } from "./button";
 import {
   CalendarDay,
   type CalendarDayState,
@@ -83,6 +82,54 @@ export const DEFAULT_DATE_PRESETS: DateRangePresetOption[] = [
   },
 ];
 
+export function getCurrentWeekDateRange(): DateRangeValue {
+  const now = new Date();
+  const dayOffset = (now.getDay() + 6) % 7;
+  const start = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - dayOffset,
+  );
+  const end = new Date(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate() + 6,
+  );
+  return { start, end };
+}
+
+export interface CurrentWeekButtonProps
+  extends Omit<ButtonProps, "onClick" | "children"> {
+  label?: string;
+  onSelectRange?: (range: DateRangeValue) => void;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
+}
+
+export function CurrentWeekButton({
+  label = "Текущая неделя",
+  onSelectRange,
+  onClick,
+  variant = "secondary",
+  size = "md",
+  type = "button",
+  ...props
+}: CurrentWeekButtonProps) {
+  return (
+    <Button
+      type={type}
+      variant={variant}
+      size={size}
+      onClick={(e) => {
+        onSelectRange?.(getCurrentWeekDateRange());
+        onClick?.(e);
+      }}
+      {...props}
+    >
+      {label}
+    </Button>
+  );
+}
+
 export interface DateRangePickerProps {
   label?: string;
   value?: DateRangeValue;
@@ -92,6 +139,7 @@ export interface DateRangePickerProps {
   error?: string;
   disabled?: boolean;
   readOnly?: boolean;
+  showClear?: boolean;
   className?: string;
 }
 
@@ -104,6 +152,7 @@ export function DateRangePicker({
   error,
   disabled = false,
   readOnly = false,
+  showClear = true,
   className,
 }: DateRangePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
@@ -171,7 +220,7 @@ export function DateRangePicker({
   };
 
   const triggerClasses = cn(
-    "flex h-[40px] w-[150px] items-center justify-between gap-2 rounded-[var(--radius-md,8px)] px-3 text-[14px] leading-[20px] transition-all",
+    "flex h-[40px] w-[178px] items-center justify-between gap-2 rounded-[8px] px-[12px] text-[14px] leading-normal transition-all",
     disabled
       ? "bg-[var(--status-completed-bg,#f3f4f6)] border border-[var(--border-subtle,#ebe8df)] text-[var(--text-muted,#718096)] opacity-85 cursor-not-allowed"
       : readOnly
@@ -185,76 +234,98 @@ export function DateRangePicker({
 
   return (
     <div ref={containerRef} className={cn("relative inline-flex flex-col gap-1.5", className)}>
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-[12px]">
         {label && (
-          <span className="text-[13px] font-medium text-[var(--text-secondary,#4a5568)]">
+          <span className="text-[13px] font-medium leading-normal text-[var(--text-secondary,#4a5568)] whitespace-nowrap">
             {label}
           </span>
         )}
 
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => isInteractive && setIsOpen((prev) => !prev)}
-          className={triggerClasses}
-        >
-          <span className="flex items-center gap-2 truncate">
-            <CalendarIcon className="size-4 shrink-0 text-[var(--text-muted,#718096)]" />
-            <span
-              className={
-                value.start
-                  ? "text-[var(--text-primary,#1a202c)]"
-                  : "text-[var(--text-muted,#718096)]"
-              }
-            >
-              {value.start ? formatRuDate(value.start) : "Дата начала"}
+        <div className="flex flex-wrap items-center gap-[8px]">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => isInteractive && setIsOpen((prev) => !prev)}
+            className={triggerClasses}
+          >
+            <span className="flex min-w-0 flex-1 items-center gap-[6px] overflow-hidden">
+              <img
+                src={figmaIcons.inputDate}
+                alt=""
+                className="size-[15px] shrink-0"
+                aria-hidden="true"
+              />
+              <span
+                className={cn(
+                  "truncate text-[14px] font-normal",
+                  value.start
+                    ? "text-[var(--text-primary,#1a202c)]"
+                    : "text-[var(--text-muted,#718096)]",
+                )}
+              >
+                {value.start ? formatRuDate(value.start) : "Дата начала"}
+              </span>
             </span>
+            <img
+              src={figmaIcons.chevronDown}
+              alt=""
+              className={cn(
+                "size-[14px] shrink-0 transition-transform",
+                isOpen && "rotate-180",
+              )}
+              aria-hidden="true"
+            />
+          </button>
+
+          <span className="text-[13px] font-medium leading-normal text-[var(--text-muted,#718096)] whitespace-nowrap">
+            —
           </span>
-          <ChevronDown
-            className={cn(
-              "size-4 shrink-0 text-[var(--text-secondary,#4a5568)] transition-transform",
-              isOpen && "rotate-180",
-            )}
-          />
-        </button>
 
-        <span className="text-[14px] text-[var(--text-muted,#718096)]">—</span>
-
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => isInteractive && setIsOpen((prev) => !prev)}
-          className={triggerClasses}
-        >
-          <span className="flex items-center gap-2 truncate">
-            <CalendarIcon className="size-4 shrink-0 text-[var(--text-muted,#718096)]" />
-            <span
-              className={
-                value.end
-                  ? "text-[var(--text-primary,#1a202c)]"
-                  : "text-[var(--text-muted,#718096)]"
-              }
-            >
-              {value.end ? formatRuDate(value.end) : "Дата окончания"}
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => isInteractive && setIsOpen((prev) => !prev)}
+            className={triggerClasses}
+          >
+            <span className="flex min-w-0 flex-1 items-center gap-[6px] overflow-hidden">
+              <img
+                src={figmaIcons.inputDate}
+                alt=""
+                className="size-[15px] shrink-0"
+                aria-hidden="true"
+              />
+              <span
+                className={cn(
+                  "truncate text-[14px] font-normal",
+                  value.end
+                    ? "text-[var(--text-primary,#1a202c)]"
+                    : "text-[var(--text-muted,#718096)]",
+                )}
+              >
+                {value.end ? formatRuDate(value.end) : "Дата окончания"}
+              </span>
             </span>
-          </span>
-          <ChevronDown
-            className={cn(
-              "size-4 shrink-0 text-[var(--text-secondary,#4a5568)] transition-transform",
-              isOpen && "rotate-180",
-            )}
-          />
-        </button>
+            <img
+              src={figmaIcons.chevronDown}
+              alt=""
+              className={cn(
+                "size-[14px] shrink-0 transition-transform",
+                isOpen && "rotate-180",
+              )}
+              aria-hidden="true"
+            />
+          </button>
 
-        {hasSelection && isInteractive && (
-          <IconButton
-            variant="secondary"
-            size="sm"
-            aria-label="Сбросить период"
-            onClick={handleClear}
-            icon={<X className="size-3.5" />}
-          />
-        )}
+          {showClear && hasSelection && isInteractive && (
+            <IconButton
+              variant="secondary"
+              size="sm"
+              aria-label="Сбросить период"
+              onClick={handleClear}
+              icon={<X className="size-3.5" />}
+            />
+          )}
+        </div>
       </div>
 
       {(error || helperText) && (

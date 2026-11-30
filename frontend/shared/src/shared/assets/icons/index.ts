@@ -5,6 +5,7 @@ import bookIcon from "./book.svg";
 import calendarIcon from "./calendar.svg";
 import certificateIcon from "./certificate.svg";
 import checkIcon from "./check.svg";
+import chevronDownIcon from "./chevron-down.svg";
 import collapseIcon from "./collapse.svg";
 import contactsIcon from "./contacts.svg";
 import dashboardIcon from "./dashboard.svg";
@@ -14,6 +15,7 @@ import errorSmallIcon from "./error-small.svg";
 import eyeIcon from "./eye.svg";
 import historyIcon from "./history.svg";
 import inboxIcon from "./inbox.svg";
+import inputDateIcon from "./input-date.svg";
 import loginIcon from "./login.svg";
 import logoutIcon from "./logout.svg";
 import passwordIcon from "./password.svg";
@@ -32,6 +34,7 @@ export const figmaIcons = {
   calendar: calendarIcon,
   certificate: certificateIcon,
   check: checkIcon,
+  chevronDown: chevronDownIcon,
   collapse: collapseIcon,
   contacts: contactsIcon,
   dashboard: dashboardIcon,
@@ -41,6 +44,7 @@ export const figmaIcons = {
   eye: eyeIcon,
   history: historyIcon,
   inbox: inboxIcon,
+  inputDate: inputDateIcon,
   login: loginIcon,
   logout: logoutIcon,
   password: passwordIcon,

@@ -72,9 +72,12 @@ export {
   type DataTableProps,
 } from "./shared/ui/data-table";
 export {
+  CurrentWeekButton,
   DateRangePicker,
   DEFAULT_DATE_PRESETS,
   formatRuDate,
+  getCurrentWeekDateRange,
+  type CurrentWeekButtonProps,
   type DateRangePresetOption,
   type DateRangePickerProps,
   type DateRangeValue,

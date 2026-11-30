@@ -10,8 +10,10 @@ import {
   type ClassroomGroupItem,
   type ClassroomUnavailabilityAudit,
   createClassroomUnavailability,
+  CurrentWeekButton,
   DataTable,
   type DataTableColumn,
+  DateRangePicker,
   deleteClassroomUnavailability,
   FilterChip,
   getClassroomAvailability,
@@ -82,6 +84,14 @@ function formatDateTimeRu(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function parseIsoDateLocal(iso: string): Date | null {
+  const parts = iso.split("-");
+  if (parts.length !== 3) return null;
+  const [y, m, d] = parts.map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
 }
 
 function toIsoDateLocal(d: Date): string {
@@ -857,33 +867,29 @@ export function ClassroomDetailPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-end gap-2.5">
-              <Input
-                label="С"
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                containerClassName="w-[155px]"
-              />
-              <Input
-                label="По"
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                containerClassName="w-[155px]"
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={() => {
-                  const week = getCurrentWeekRange();
-                  setDateFrom(week.from);
-                  setDateTo(week.to);
+            <div className="flex flex-wrap items-center gap-2.5">
+              <DateRangePicker
+                label="Период:"
+                showClear={false}
+                value={{
+                  start: parseIsoDateLocal(dateFrom),
+                  end: parseIsoDateLocal(dateTo),
                 }}
-              >
-                Текущая неделя
-              </Button>
+                onChange={(range) => {
+                  if (range.start) {
+                    setDateFrom(toIsoDateLocal(range.start));
+                    setDateTo(toIsoDateLocal(range.end ?? range.start));
+                  }
+                }}
+              />
+              <CurrentWeekButton
+                onSelectRange={(range) => {
+                  if (range.start && range.end) {
+                    setDateFrom(toIsoDateLocal(range.start));
+                    setDateTo(toIsoDateLocal(range.end));
+                  }
+                }}
+              />
             </div>
           </div>
 

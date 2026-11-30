@@ -6,6 +6,8 @@ import {
   type Classroom,
   type ClassroomEquipment,
   cn,
+  DateRangePicker,
+  type DateRangeValue,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -411,8 +413,10 @@ export function ClassroomRepairConfirmModal({
   loading = false,
   onSubmit,
 }: ClassroomRepairConfirmModalProps) {
-  const [dateFrom, setDateFrom] = React.useState("");
-  const [dateTo, setDateTo] = React.useState("");
+  const [dateRange, setDateRange] = React.useState<DateRangeValue>({
+    start: null,
+    end: null,
+  });
   const [description, setDescription] = React.useState("");
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
@@ -424,8 +428,7 @@ export function ClassroomRepairConfirmModal({
         today.getMonth(),
         today.getDate() + 7,
       );
-      setDateFrom(formatLocalDateRu(today));
-      setDateTo(formatLocalDateRu(nextWeek));
+      setDateRange({ start: today, end: nextWeek });
       setDescription("");
       setErrorMsg(null);
     }
@@ -433,16 +436,28 @@ export function ClassroomRepairConfirmModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!dateFrom.trim() || !dateTo.trim()) {
+    if (!dateRange.start || !dateRange.end) {
       setErrorMsg("Укажите период недоступности.");
       return;
     }
-    const startDate = parseRuDateToLocalBounds(dateFrom, false);
-    const endDate = parseRuDateToLocalBounds(dateTo, true);
-    if (!startDate || !endDate) {
-      setErrorMsg("Укажите корректные даты в формате ДД.ММ.ГГГГ.");
-      return;
-    }
+    const startDate = new Date(
+      dateRange.start.getFullYear(),
+      dateRange.start.getMonth(),
+      dateRange.start.getDate(),
+      0,
+      0,
+      0,
+      0,
+    );
+    const endDate = new Date(
+      dateRange.end.getFullYear(),
+      dateRange.end.getMonth(),
+      dateRange.end.getDate(),
+      23,
+      59,
+      59,
+      999,
+    );
     if (endDate <= startDate) {
       setErrorMsg("Дата окончания должна быть не раньше даты начала.");
       return;
@@ -456,7 +471,7 @@ export function ClassroomRepairConfirmModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex w-[min(520px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
+      <DialogContent className="flex w-[min(540px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
         <div className="flex items-center justify-between gap-3">
           <DialogTitle className="text-[18px] font-semibold leading-6 text-[var(--text-primary,#1a202c)]">
             Вывод кабинета на ремонт / ТО
@@ -477,28 +492,15 @@ export function ClassroomRepairConfirmModal({
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              label="Дата начала"
-              required
-              fieldType="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setErrorMsg(null);
-              }}
-            />
-            <Input
-              label="Дата окончания"
-              required
-              fieldType="date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
-                setErrorMsg(null);
-              }}
-            />
-          </div>
+          <DateRangePicker
+            label="Период:"
+            showClear={false}
+            value={dateRange}
+            onChange={(next) => {
+              setDateRange(next);
+              setErrorMsg(null);
+            }}
+          />
           <Textarea
             label="Причина / комментарий"
             rows={2}
