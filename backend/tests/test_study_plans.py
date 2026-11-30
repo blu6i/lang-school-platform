@@ -764,13 +764,22 @@ def test_study_plan_list_filters_tabs_and_attached_groups(
     search_resp = client.get(f"{STUDY_PLANS_URL}?search=UP-ZH").json()
     assert search_resp["count"] == 1
 
-    # Filter by language
+    # Filter by single and multiple languages
     lang_resp = client.get(f"{STUDY_PLANS_URL}?language={lang_zh.id}").json()
     assert lang_resp["count"] == 1
+    multi_lang_resp = client.get(
+        f"{STUDY_PLANS_URL}?language={dicts['language'].id},{lang_zh.id}"
+    ).json()
+    assert multi_lang_resp["count"] == 2
 
-    # Attached groups endpoint with status & search
+    # Attached groups endpoint with status (single & multiple) & search
     groups_all = client.get(f"{STUDY_PLANS_URL}{plan1['id']}/groups/").json()
     assert groups_all["count"] == 2
+
+    groups_multi_status = client.get(
+        f"{STUDY_PLANS_URL}{plan1['id']}/groups/?status=active,archived"
+    ).json()
+    assert groups_multi_status["count"] == 2
 
     groups_active = client.get(
         f"{STUDY_PLANS_URL}{plan1['id']}/groups/?status=active&search=START"

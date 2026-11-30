@@ -100,11 +100,13 @@ export { FilterChip, type FilterChipProps } from "./shared/ui/filter-chip";
 export {
   AnchoredDropdown,
   FilterSelectDropdown,
+  MultiSelectFilterField,
   RowActionsMenu,
   TableFilterMenu,
   type AnchoredDropdownProps,
   type FilterSelectDropdownProps,
   type FilterSelectOption,
+  type MultiSelectFilterFieldProps,
   type RowActionItem,
   type RowActionsMenuProps,
   type TableFilterMenuProps,

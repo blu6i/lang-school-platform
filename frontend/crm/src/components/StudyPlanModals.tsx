@@ -12,6 +12,7 @@ import {
   Input,
   type Language,
   type Level,
+  MultiSelectFilterField,
   type StudyPlanListItem,
 } from "@lang-school/shared";
 
@@ -198,13 +199,13 @@ export interface StudyPlanFiltersDropdownProps {
   languages: Language[];
   levels: Level[];
   ageCategories: AgeCategory[];
-  languageId: string;
-  levelId: string;
-  ageCategoryId: string;
+  languageIds: string[];
+  levelIds: string[];
+  ageCategoryIds: string[];
   onApply: (next: {
-    languageId: string;
-    levelId: string;
-    ageCategoryId: string;
+    languageIds: string[];
+    levelIds: string[];
+    ageCategoryIds: string[];
   }) => void;
   onReset: () => void;
   onClose: () => void;
@@ -214,22 +215,24 @@ export function StudyPlanFiltersDropdown({
   languages,
   levels,
   ageCategories,
-  languageId,
-  levelId,
-  ageCategoryId,
+  languageIds,
+  levelIds,
+  ageCategoryIds,
   onApply,
   onReset,
   onClose,
 }: StudyPlanFiltersDropdownProps) {
-  const [draftLanguage, setDraftLanguage] = React.useState(languageId);
-  const [draftLevel, setDraftLevel] = React.useState(levelId);
-  const [draftAgeCategory, setDraftAgeCategory] = React.useState(ageCategoryId);
+  const [draftLanguages, setDraftLanguages] =
+    React.useState<string[]>(languageIds);
+  const [draftLevels, setDraftLevels] = React.useState<string[]>(levelIds);
+  const [draftAgeCategories, setDraftAgeCategories] =
+    React.useState<string[]>(ageCategoryIds);
 
   React.useEffect(() => {
-    setDraftLanguage(languageId);
-    setDraftLevel(levelId);
-    setDraftAgeCategory(ageCategoryId);
-  }, [languageId, levelId, ageCategoryId]);
+    setDraftLanguages(languageIds);
+    setDraftLevels(levelIds);
+    setDraftAgeCategories(ageCategoryIds);
+  }, [languageIds, levelIds, ageCategoryIds]);
 
   return (
     <div className="flex w-[min(380px,calc(100vw-2rem))] flex-col gap-4 rounded-[14px] border border-[#e5e5e3] bg-white p-6 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
@@ -247,49 +250,40 @@ export function StudyPlanFiltersDropdown({
         </IconButton>
       </div>
 
-      <Input
-        fieldType="select"
+      <MultiSelectFilterField
         label="Язык"
-        value={draftLanguage}
-        onChange={(e) => setDraftLanguage(e.target.value)}
-        placeholder=""
-        options={[
-          { value: "", label: "Все языки" },
-          ...languages.map((lang) => ({
-            value: String(lang.id),
-            label: lang.name,
-          })),
-        ]}
+        placeholder="Все языки"
+        selectAllLabel="Выбрать все языки"
+        selectedValues={draftLanguages}
+        onChange={setDraftLanguages}
+        options={languages.map((lang) => ({
+          value: String(lang.id),
+          label: lang.name,
+        }))}
       />
 
-      <Input
-        fieldType="select"
+      <MultiSelectFilterField
         label="Уровень"
-        value={draftLevel}
-        onChange={(e) => setDraftLevel(e.target.value)}
-        placeholder=""
-        options={[
-          { value: "", label: "Все уровни" },
-          ...levels.map((lvl) => ({
-            value: String(lvl.id),
-            label: `${lvl.name} (${lvl.code})`,
-          })),
-        ]}
+        placeholder="Все уровни"
+        selectAllLabel="Выбрать все уровни"
+        selectedValues={draftLevels}
+        onChange={setDraftLevels}
+        options={levels.map((lvl) => ({
+          value: String(lvl.id),
+          label: `${lvl.name} (${lvl.code})`,
+        }))}
       />
 
-      <Input
-        fieldType="select"
+      <MultiSelectFilterField
         label="Возрастная категория"
-        value={draftAgeCategory}
-        onChange={(e) => setDraftAgeCategory(e.target.value)}
-        placeholder=""
-        options={[
-          { value: "", label: "Все категории" },
-          ...ageCategories.map((cat) => ({
-            value: String(cat.id),
-            label: `${cat.name} (${cat.age_from}–${cat.age_to})`,
-          })),
-        ]}
+        placeholder="Все категории"
+        selectAllLabel="Выбрать все категории"
+        selectedValues={draftAgeCategories}
+        onChange={setDraftAgeCategories}
+        options={ageCategories.map((cat) => ({
+          value: String(cat.id),
+          label: `${cat.name} (${cat.age_from}–${cat.age_to})`,
+        }))}
       />
 
       <div className="flex items-center justify-end gap-2 pt-1">
@@ -298,9 +292,9 @@ export function StudyPlanFiltersDropdown({
           variant="secondary"
           size="md"
           onClick={() => {
-            setDraftLanguage("");
-            setDraftLevel("");
-            setDraftAgeCategory("");
+            setDraftLanguages([]);
+            setDraftLevels([]);
+            setDraftAgeCategories([]);
             onReset();
             onClose();
           }}
@@ -313,9 +307,9 @@ export function StudyPlanFiltersDropdown({
           size="md"
           onClick={() => {
             onApply({
-              languageId: draftLanguage,
-              levelId: draftLevel,
-              ageCategoryId: draftAgeCategory,
+              languageIds: draftLanguages,
+              levelIds: draftLevels,
+              ageCategoryIds: draftAgeCategories,
             });
             onClose();
           }}

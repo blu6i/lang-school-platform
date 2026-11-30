@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Check, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 
 import { cn } from "../lib/utils";
 import { Button, IconButton } from "./button";
@@ -335,6 +335,116 @@ export function FilterSelectDropdown({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+
+export interface MultiSelectFilterFieldProps {
+  label?: string;
+  placeholder?: string;
+  selectAllLabel?: string;
+  options: FilterSelectOption[];
+  selectedValues: string[];
+  onChange: (values: string[]) => void;
+  className?: string;
+}
+
+export function MultiSelectFilterField({
+  label,
+  placeholder = "Все",
+  selectAllLabel = "Выбрать все",
+  options,
+  selectedValues,
+  onChange,
+  className,
+}: MultiSelectFilterFieldProps) {
+  const [open, setOpen] = React.useState(false);
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [open]);
+
+  const summaryText = React.useMemo(() => {
+    if (selectedValues.length === 0) return placeholder;
+    const labelByValue = new Map(options.map((opt) => [opt.value, opt.label]));
+    const selectedLabels = selectedValues
+      .map((val) => labelByValue.get(val))
+      .filter((item): item is string => Boolean(item));
+    if (selectedLabels.length === 0) return placeholder;
+    if (selectedLabels.length <= 2) return selectedLabels.join(", ");
+    return `${selectedLabels[0]} и ещё ${selectedLabels.length - 1}`;
+  }, [options, placeholder, selectedValues]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={cn("relative flex w-full flex-col gap-[6px]", className)}
+    >
+      {label && (
+        <span className="text-[13px] font-medium leading-[18px] text-[var(--text-secondary,#4a5568)]">
+          {label}
+        </span>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className={cn(
+          "flex h-[40px] w-full items-center justify-between gap-2 rounded-[var(--radius-md,8px)] border bg-[var(--surface-input,white)] px-[var(--space-sm,12px)] text-left text-[14px] leading-[20px] transition-all cursor-pointer",
+          open
+            ? "border-2 border-[var(--border-focus,#2d5a4c)] shadow-[0px_0px_0px_3px_rgba(45,90,76,0.16)]"
+            : "border-[var(--border-input,#d9d5ca)] hover:border-[var(--text-muted,#718096)]",
+        )}
+      >
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate",
+            selectedValues.length === 0
+              ? "text-[var(--text-muted,#718096)]"
+              : "text-[var(--text-primary,#1a202c)]",
+          )}
+        >
+          {summaryText}
+        </span>
+        <ChevronDown
+          className={cn(
+            "size-5 shrink-0 text-[var(--text-secondary,#4a5568)] transition-transform",
+            open && "rotate-180",
+          )}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 top-full z-50 mt-1.5 w-full">
+          <FilterSelectDropdown
+            options={options}
+            selectedValues={selectedValues}
+            onChange={onChange}
+            selectAllLabel={selectAllLabel}
+            className="w-full"
+          />
+        </div>
+      )}
     </div>
   );
 }

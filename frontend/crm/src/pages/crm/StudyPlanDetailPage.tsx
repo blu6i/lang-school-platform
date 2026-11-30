@@ -12,6 +12,7 @@ import {
   getStudyPlanById,
   getStudyPlanGroups,
   Input,
+  MultiSelectFilterField,
   StatusBadge,
   type StudyGroupItem,
   TableFilterMenu,
@@ -66,8 +67,10 @@ export function StudyPlanDetailPage() {
 
   // Groups tab filters
   const [groupSearch, setGroupSearch] = React.useState("");
-  const [groupStatusFilter, setGroupStatusFilter] = React.useState("all");
-  const [draftGroupStatus, setDraftGroupStatus] = React.useState("all");
+  const [groupStatusFilter, setGroupStatusFilter] = React.useState<string[]>(
+    [],
+  );
+  const [draftGroupStatus, setDraftGroupStatus] = React.useState<string[]>([]);
   const [groupFilterAnchor, setGroupFilterAnchor] =
     React.useState<HTMLElement | null>(null);
 
@@ -91,7 +94,9 @@ export function StudyPlanDetailPage() {
     queryFn: () =>
       getStudyPlanGroups(planId, {
         search: groupSearch.trim() || undefined,
-        status: groupStatusFilter !== "all" ? groupStatusFilter : undefined,
+        status: groupStatusFilter.length
+          ? groupStatusFilter.join(",")
+          : undefined,
       }),
     enabled:
       Number.isFinite(planId) && planId > 0 && activeTab === "groups",
@@ -553,12 +558,13 @@ export function StudyPlanDetailPage() {
             <FilterChip
               label="Статус"
               value={
-                groupStatusFilter === "all"
+                groupStatusFilter.length === 0
                   ? "Все"
-                  : (GROUP_STATUS_LABELS[groupStatusFilter] ??
-                    groupStatusFilter)
+                  : groupStatusFilter
+                      .map((st) => GROUP_STATUS_LABELS[st] ?? st)
+                      .join(", ")
               }
-              onRemove={() => setGroupStatusFilter("all")}
+              onRemove={() => setGroupStatusFilter([])}
             />
           </div>
 
@@ -640,8 +646,8 @@ export function StudyPlanDetailPage() {
               title="Фильтры групп"
               onClose={() => setGroupFilterAnchor(null)}
               onReset={() => {
-                setDraftGroupStatus("all");
-                setGroupStatusFilter("all");
+                setDraftGroupStatus([]);
+                setGroupStatusFilter([]);
                 setGroupFilterAnchor(null);
               }}
               onApply={() => {
@@ -649,14 +655,13 @@ export function StudyPlanDetailPage() {
                 setGroupFilterAnchor(null);
               }}
             >
-              <Input
-                fieldType="select"
+              <MultiSelectFilterField
                 label="Статус группы"
-                placeholder=""
-                value={draftGroupStatus}
-                onChange={(e) => setDraftGroupStatus(e.target.value)}
+                placeholder="Все статусы"
+                selectAllLabel="Выбрать все статусы"
+                selectedValues={draftGroupStatus}
+                onChange={setDraftGroupStatus}
                 options={[
-                  { value: "all", label: "Все статусы" },
                   { value: "open_set", label: "Набор открыт" },
                   { value: "active", label: "Активна" },
                   { value: "archived", label: "В архиве" },

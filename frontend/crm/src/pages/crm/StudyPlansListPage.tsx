@@ -47,9 +47,9 @@ export function StudyPlansListPage() {
   const [search, setSearch] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [filterOpen, setFilterOpen] = React.useState(false);
-  const [languageId, setLanguageId] = React.useState("");
-  const [levelId, setLevelId] = React.useState("");
-  const [ageCategoryId, setAgeCategoryId] = React.useState("");
+  const [languageIds, setLanguageIds] = React.useState<string[]>([]);
+  const [levelIds, setLevelIds] = React.useState<string[]>([]);
+  const [ageCategoryIds, setAgeCategoryIds] = React.useState<string[]>([]);
 
   const [archiveTarget, setArchiveTarget] =
     React.useState<StudyPlanListItem | null>(null);
@@ -65,16 +65,18 @@ export function StudyPlansListPage() {
     queryKey: [
       "education",
       "study-plans",
-      { statusTab, search, page, languageId, levelId, ageCategoryId },
+      { statusTab, search, page, languageIds, levelIds, ageCategoryIds },
     ],
     queryFn: () =>
       getStudyPlans({
         page,
         status: statusTab,
         search: search.trim() || undefined,
-        language: languageId ? Number(languageId) : undefined,
-        level: levelId ? Number(levelId) : undefined,
-        age_category: ageCategoryId ? Number(ageCategoryId) : undefined,
+        language: languageIds.length ? languageIds.join(",") : undefined,
+        level: levelIds.length ? levelIds.join(",") : undefined,
+        age_category: ageCategoryIds.length
+          ? ageCategoryIds.join(",")
+          : undefined,
       }),
   });
 
@@ -123,17 +125,26 @@ export function StudyPlansListPage() {
   const levelList = levels.data ?? [];
   const ageCategoryList = ageCategories.data ?? [];
 
-  const selectedLanguageLabel =
-    languageList.find((item) => String(item.id) === languageId)?.name ?? "Все";
+  const selectedLanguageLabel = (() => {
+    if (languageIds.length === 0) return "Все";
+    const names = languageList
+      .filter((item) => languageIds.includes(String(item.id)))
+      .map((item) => item.name);
+    return names.length ? names.join(", ") : "Все";
+  })();
   const selectedLevelLabel = (() => {
-    const found = levelList.find((item) => String(item.id) === levelId);
-    return found ? `${found.name} (${found.code})` : "Все";
+    if (levelIds.length === 0) return "Все";
+    const names = levelList
+      .filter((item) => levelIds.includes(String(item.id)))
+      .map((item) => `${item.name} (${item.code})`);
+    return names.length ? names.join(", ") : "Все";
   })();
   const selectedAgeLabel = (() => {
-    const found = ageCategoryList.find(
-      (item) => String(item.id) === ageCategoryId,
-    );
-    return found ? `${found.name} (${found.age_from}–${found.age_to})` : "Все";
+    if (ageCategoryIds.length === 0) return "Все";
+    const names = ageCategoryList
+      .filter((item) => ageCategoryIds.includes(String(item.id)))
+      .map((item) => `${item.name} (${item.age_from}–${item.age_to})`);
+    return names.length ? names.join(", ") : "Все";
   })();
 
   const items = studyPlansQuery.data?.results ?? [];
@@ -276,19 +287,19 @@ export function StudyPlansListPage() {
             languages={languageList}
             levels={levelList}
             ageCategories={ageCategoryList}
-            languageId={languageId}
-            levelId={levelId}
-            ageCategoryId={ageCategoryId}
+            languageIds={languageIds}
+            levelIds={levelIds}
+            ageCategoryIds={ageCategoryIds}
             onApply={(next) => {
-              setLanguageId(next.languageId);
-              setLevelId(next.levelId);
-              setAgeCategoryId(next.ageCategoryId);
+              setLanguageIds(next.languageIds);
+              setLevelIds(next.levelIds);
+              setAgeCategoryIds(next.ageCategoryIds);
               setPage(1);
             }}
             onReset={() => {
-              setLanguageId("");
-              setLevelId("");
-              setAgeCategoryId("");
+              setLanguageIds([]);
+              setLevelIds([]);
+              setAgeCategoryIds([]);
               setPage(1);
             }}
             onClose={() => setFilterOpen(false)}
@@ -300,7 +311,7 @@ export function StudyPlansListPage() {
               label="Язык"
               value={selectedLanguageLabel}
               onRemove={() => {
-                setLanguageId("");
+                setLanguageIds([]);
                 setPage(1);
               }}
             />
@@ -308,7 +319,7 @@ export function StudyPlansListPage() {
               label="Уровень"
               value={selectedLevelLabel}
               onRemove={() => {
-                setLevelId("");
+                setLevelIds([]);
                 setPage(1);
               }}
             />
@@ -316,7 +327,7 @@ export function StudyPlansListPage() {
               label="Возраст"
               value={selectedAgeLabel}
               onRemove={() => {
-                setAgeCategoryId("");
+                setAgeCategoryIds([]);
                 setPage(1);
               }}
             />

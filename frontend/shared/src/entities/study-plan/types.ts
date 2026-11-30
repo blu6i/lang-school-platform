@@ -117,9 +117,9 @@ export interface StudyPlanListParams {
   page?: number;
   page_size?: number;
   status?: StudyPlanStatusTab;
-  language?: number;
-  level?: number;
-  age_category?: number;
+  language?: number | string;
+  level?: number | string;
+  age_category?: number | string;
   search?: string;
 }
 

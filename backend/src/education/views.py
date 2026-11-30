@@ -1,4 +1,6 @@
 """API views for academic process entities (study groups and study plans)."""
+from typing import Any
+
 from django.db.models import Count, Q, QuerySet
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -17,6 +19,50 @@ from src.education.serializers import (
     StudyPlanListSerializer,
 )
 from src.education.services import archive_study_plan, copy_study_plan, create_study_plan
+
+
+def _parse_int_list(params: Any, key: str) -> list[int]:
+    """Parse single, repeated, or comma-separated integer query params.
+
+    Args:
+        params (Any): DRF query_params QueryDict.
+        key (str): Query parameter name.
+
+    Returns:
+        list[int]: Parsed positive integer IDs.
+    """
+    raw_values = params.getlist(key) if hasattr(params, "getlist") else []
+    if not raw_values and (single := params.get(key)):
+        raw_values = [single]
+    result: list[int] = []
+    for raw in raw_values:
+        for part in str(raw).split(","):
+            token = part.strip()
+            if token.isdigit():
+                result.append(int(token))
+    return result
+
+
+def _parse_str_list(params: Any, key: str) -> list[str]:
+    """Parse single, repeated, or comma-separated string query params.
+
+    Args:
+        params (Any): DRF query_params QueryDict.
+        key (str): Query parameter name.
+
+    Returns:
+        list[str]: Parsed non-empty tokens excluding 'all'.
+    """
+    raw_values = params.getlist(key) if hasattr(params, "getlist") else []
+    if not raw_values and (single := params.get(key)):
+        raw_values = [single]
+    result: list[str] = []
+    for raw in raw_values:
+        for part in str(raw).split(","):
+            token = part.strip()
+            if token and token.lower() != "all":
+                result.append(token)
+    return result
 
 
 def _annotated_study_plans_queryset() -> QuerySet[StudyPlan]:
@@ -121,12 +167,12 @@ class StudyPlanListCreateView(APIView):
         base_qs = _annotated_study_plans_queryset()
         params = request.query_params
 
-        if language_id := params.get("language"):
-            base_qs = base_qs.filter(language_id=language_id)
-        if level_id := params.get("level"):
-            base_qs = base_qs.filter(level_id=level_id)
-        if age_category_id := params.get("age_category"):
-            base_qs = base_qs.filter(age_category_id=age_category_id)
+        if language_ids := _parse_int_list(params, "language"):
+            base_qs = base_qs.filter(language_id__in=language_ids)
+        if level_ids := _parse_int_list(params, "level"):
+            base_qs = base_qs.filter(level_id__in=level_ids)
+        if age_category_ids := _parse_int_list(params, "age_category"):
+            base_qs = base_qs.filter(age_category_id__in=age_category_ids)
         if search := params.get("search"):
             s = search.strip()
             if s:
@@ -273,9 +319,11 @@ class StudyPlanGroupsListView(APIView):
         )
 
         params = request.query_params
-        lifecycle_status = params.get("status") or params.get("lifecycle_status")
-        if lifecycle_status and lifecycle_status != "all":
-            qs = qs.filter(lifecycle_status=lifecycle_status)
+        statuses = _parse_str_list(params, "status") or _parse_str_list(
+            params, "lifecycle_status"
+        )
+        if statuses:
+            qs = qs.filter(lifecycle_status__in=statuses)
         if search := params.get("search"):
             s = search.strip()
             if s:
