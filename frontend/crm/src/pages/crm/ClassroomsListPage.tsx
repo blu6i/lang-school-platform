@@ -4,7 +4,6 @@ import {
   Archive,
   Edit3,
   Eye,
-  Menu,
   Plus,
   RotateCcw,
   Trash2,
@@ -26,6 +25,7 @@ import {
   MultiSelectFilterField,
   removeClassroomEquipmentLink,
   RowActionsMenu,
+  RowActionsTrigger,
   StatusBadge,
   TableFilterMenu,
   updateClassroom,
@@ -452,8 +452,9 @@ export function ClassroomsListPage() {
       width: "80px",
       align: "right",
       render: (row) => (
-        <button
-          type="button"
+        <RowActionsTrigger
+          active={actionsMenu?.classroom.id === row.id}
+          aria-label={`Действия для ${row.name}`}
           onClick={(e) => {
             const anchorEl = e.currentTarget;
             setActionsMenu((prev) =>
@@ -462,11 +463,7 @@ export function ClassroomsListPage() {
                 : { classroom: row, anchorEl },
             );
           }}
-          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] text-[var(--text-secondary,#4a5568)] transition-colors hover:bg-[var(--surface-hover,#f1efea)]"
-          aria-label={`Действия для ${row.name}`}
-        >
-          <Menu className="size-4" />
-        </button>
+        />
       ),
     },
   ];

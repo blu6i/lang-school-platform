@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Copy, Eye, Menu, Plus } from "lucide-react";
+import { Archive, Copy, Eye, Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AnchoredDropdown,
@@ -13,6 +13,7 @@ import {
   FilterChip,
   getStudyPlans,
   RowActionsMenu,
+  RowActionsTrigger,
   StatusBadge,
   type StudyPlanListItem,
   type StudyPlanStatusTab,
@@ -221,26 +222,20 @@ export function StudyPlansListPage() {
     },
     {
       key: "actions",
-      header: "",
-      widthMode: "fixed",
-      width: "64px",
+      header: "Действия",
+      widthMode: "hug",
       align: "right",
       render: (row) => (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            aria-label={`Действия для плана ${row.name}`}
-            onClick={(e) => {
-              const anchorEl = e.currentTarget;
-              setActionsMenu((prev) =>
-                prev?.plan.id === row.id ? null : { plan: row, anchorEl },
-              );
-            }}
-            className="inline-flex size-7 items-center justify-center rounded-[6px] text-[var(--text-secondary,#4a5568)] transition-colors hover:bg-[var(--surface-hover,#f1efea)]"
-          >
-            <Menu className="size-4" />
-          </button>
-        </div>
+        <RowActionsTrigger
+          aria-label={`Действия для плана ${row.name}`}
+          active={actionsMenu?.plan.id === row.id}
+          onClick={(e) => {
+            const anchorEl = e.currentTarget;
+            setActionsMenu((prev) =>
+              prev?.plan.id === row.id ? null : { plan: row, anchorEl },
+            );
+          }}
+        />
       ),
     },
   ];

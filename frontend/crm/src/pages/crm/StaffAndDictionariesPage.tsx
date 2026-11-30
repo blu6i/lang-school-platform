@@ -4,7 +4,6 @@ import {
   ChevronDown,
   ChevronUp,
   Edit3,
-  Menu,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -32,6 +31,7 @@ import {
   deleteLevel,
   deleteStaffPosition,
   RowActionsMenu,
+  RowActionsTrigger,
   updateAgeCategory,
   updateBellSchedule,
   updateCheckpointType,
@@ -279,9 +279,9 @@ function DictionaryTableCard<TRow extends { id: number }>({
                   </span>
                 ))}
                 <div className="flex w-[56px] shrink-0 items-center justify-end">
-                  <button
-                    type="button"
+                  <RowActionsTrigger
                     aria-label="Действия с записью"
+                    active={menuState?.item.id === item.id}
                     onClick={(e) => {
                       const anchorEl = e.currentTarget;
                       setMenuState((prev) =>
@@ -290,10 +290,7 @@ function DictionaryTableCard<TRow extends { id: number }>({
                           : { item, anchorEl },
                       );
                     }}
-                    className="inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] text-[var(--text-secondary,#4a5568)] transition-colors hover:bg-[var(--surface-card-subtle,#faf9f5)] hover:text-[var(--text-primary,#1a202c)]"
-                  >
-                    <Menu className="size-4" />
-                  </button>
+                  />
                 </div>
               </div>
             ))

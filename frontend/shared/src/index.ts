@@ -109,6 +109,7 @@ export {
   FilterSelectDropdown,
   MultiSelectFilterField,
   RowActionsMenu,
+  RowActionsTrigger,
   TableFilterMenu,
   type AnchoredDropdownProps,
   type FilterSelectDropdownProps,
@@ -116,6 +117,7 @@ export {
   type MultiSelectFilterFieldProps,
   type RowActionItem,
   type RowActionsMenuProps,
+  type RowActionsTriggerProps,
   type TableFilterMenuProps,
 } from "./shared/ui/filter-menus";
 export {

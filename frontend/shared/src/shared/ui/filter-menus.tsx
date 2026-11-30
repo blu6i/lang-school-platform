@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, Menu, X } from "lucide-react";
 
 import { cn } from "../lib/utils";
 import { Button, IconButton } from "./button";
@@ -131,6 +131,31 @@ export interface RowActionsMenuProps {
   onClose?: () => void;
   className?: string;
 }
+
+export interface RowActionsTriggerProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  active?: boolean;
+}
+
+export const RowActionsTrigger = React.forwardRef<
+  HTMLButtonElement,
+  RowActionsTriggerProps
+>(({ active = false, className, type = "button", ...props }, ref) => (
+  <button
+    ref={ref}
+    type={type}
+    className={cn(
+      "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[var(--text-secondary,#4a5568)] transition-colors hover:bg-[var(--surface-hover,#f1efea)] hover:text-[var(--text-primary,#1a202c)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#2d5a4c)]",
+      active &&
+        "bg-[var(--surface-hover,#f1efea)] text-[var(--text-primary,#1a202c)]",
+      className,
+    )}
+    {...props}
+  >
+    <Menu className="size-4" aria-hidden="true" />
+  </button>
+));
+RowActionsTrigger.displayName = "RowActionsTrigger";
 
 export function RowActionsMenu({
   title = "Действия",

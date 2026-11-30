@@ -4,7 +4,6 @@ import {
   Archive,
   Edit3,
   Eye,
-  MoreHorizontal,
   Plus,
   X,
 } from "lucide-react";
@@ -30,6 +29,7 @@ import {
   MultiSelectFilterField,
   PropertyItem,
   RowActionsMenu,
+  RowActionsTrigger,
   StatusBadge,
   TableFilterMenu,
 } from "@lang-school/shared";
@@ -201,21 +201,19 @@ export function ClientsListPage() {
     },
     {
       key: "actions",
-      header: "",
+      header: "Действия",
       align: "right",
       widthMode: "hug",
       render: (row) => (
-        <IconButton
-          variant="ghost"
-          size="sm"
+        <RowActionsTrigger
           aria-label="Действия с клиентом"
+          active={actionsMenu?.client.id === row.id}
           onClick={(e) => {
             const anchorEl = e.currentTarget;
             setActionsMenu((prev) =>
               prev?.client.id === row.id ? null : { client: row, anchorEl },
             );
           }}
-          icon={<MoreHorizontal className="size-4" />}
         />
       ),
     },

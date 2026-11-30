@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, Copy, Eye, MoreHorizontal } from "lucide-react";
+import { Clock, Copy, Eye } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -11,8 +11,8 @@ import {
   duplicateApplication,
   getApplicationsList,
   type GroupApplication,
-  IconButton,
   RowActionsMenu,
+  RowActionsTrigger,
   StatusBadge,
   type StatusBadgeStatus,
   takeApplicationInWork,
@@ -235,17 +235,15 @@ export function ApplicationsFunnelPage() {
       align: "right",
       widthMode: "hug",
       render: (row) => (
-        <IconButton
-          variant="ghost"
-          size="sm"
+        <RowActionsTrigger
           aria-label="Действия с заявкой"
+          active={actionsMenu?.app.id === row.id}
           onClick={(e) => {
             const anchorEl = e.currentTarget;
             setActionsMenu((prev) =>
               prev?.app.id === row.id ? null : { app: row, anchorEl },
             );
           }}
-          icon={<MoreHorizontal className="size-4" />}
         />
       ),
     },
