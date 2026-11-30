@@ -141,6 +141,10 @@ export function ClassroomDetailPage() {
     "" | "open_set" | "active" | "archived"
   >("");
   const [historySearch, setHistorySearch] = React.useState("");
+  const [hoveredCell, setHoveredCell] = React.useState<{
+    slotId: number;
+    date: string;
+  } | null>(null);
   const [isEditingParams, setIsEditingParams] = React.useState(false);
   const [isEditingEquipment, setIsEditingEquipment] = React.useState(false);
   const [editName, setEditName] = React.useState("");
@@ -959,14 +963,14 @@ export function ClassroomDetailPage() {
                       Время
                     </th>
                     {availabilityQuery.data.dates.map((iso) => {
-                      const isToday = iso === toIsoDateLocal(new Date());
+                      const isHoveredCol = hoveredCell?.date === iso;
                       return (
                         <th
                           key={iso}
                           className={
-                            isToday
-                              ? "border-b-2 border-r border-[var(--border-subtle,#ebe8df)] border-b-[#2d5a4c] bg-[#eaf7f0] px-2 py-2.5 text-center text-[12px] font-semibold text-[#1e6b47] last:border-r-0"
-                              : "border-r border-[var(--border-subtle,#ebe8df)] px-2 py-2.5 text-center text-[12px] font-medium text-[var(--text-secondary,#4a5568)] last:border-r-0"
+                            isHoveredCol
+                              ? "border-b-2 border-r border-[var(--border-subtle,#ebe8df)] border-b-[#2d5a4c] bg-[#eaf7f0] px-2 py-2.5 text-center text-[12px] font-semibold text-[#1e6b47] transition-colors last:border-r-0"
+                              : "border-r border-[var(--border-subtle,#ebe8df)] px-2 py-2.5 text-center text-[12px] font-medium text-[var(--text-secondary,#4a5568)] transition-colors last:border-r-0"
                           }
                         >
                           {formatDayHeaderRu(iso)}
@@ -975,34 +979,61 @@ export function ClassroomDetailPage() {
                     })}
                   </tr>
                 </thead>
-                <tbody>
-                  {availabilityQuery.data.rows.map((row) => (
-                    <tr
-                      key={row.slot_id}
-                      className="border-b border-[var(--border-subtle,#ebe8df)] last:border-b-0"
-                    >
-                      <td className="border-r border-[var(--border-subtle,#ebe8df)] bg-[#fdfcfb] px-2 py-3 text-center">
-                        <div className="text-[12px] font-medium text-[var(--text-secondary,#4a5568)]">
-                          {row.start_time} – {row.end_time}
-                        </div>
-                        <div className="text-[11px] text-[var(--text-muted,#718096)]">
-                          Урок {row.lesson_number}
-                        </div>
-                      </td>
-                      {row.cells.map((cell) => (
+                <tbody onMouseLeave={() => setHoveredCell(null)}>
+                  {availabilityQuery.data.rows.map((row) => {
+                    const isHoveredRow = hoveredCell?.slotId === row.slot_id;
+                    return (
+                      <tr
+                        key={row.slot_id}
+                        className="border-b border-[var(--border-subtle,#ebe8df)] last:border-b-0"
+                      >
                         <td
-                          key={cell.date}
-                          className="border-r border-[var(--border-subtle,#ebe8df)] p-1.5 last:border-r-0"
+                          className={
+                            isHoveredRow
+                              ? "border-r-2 border-r-[#2d5a4c] bg-[#eaf7f0] px-2 py-3 text-center transition-colors"
+                              : "border-r border-[var(--border-subtle,#ebe8df)] bg-[#fdfcfb] px-2 py-3 text-center transition-colors"
+                          }
                         >
-                          <div className="flex h-[72px] items-center justify-center rounded-[8px] border border-[#d1cdc3] bg-[#efece6] px-2 text-center text-[12px] font-medium text-[var(--text-secondary,#4a5568)]">
-                            {cell.status === "repair"
-                              ? "Ремонт / ТО"
-                              : "Недоступно"}
+                          <div
+                            className={
+                              isHoveredRow
+                                ? "text-[12px] font-semibold text-[#1e6b47]"
+                                : "text-[12px] font-medium text-[var(--text-secondary,#4a5568)]"
+                            }
+                          >
+                            {row.start_time} – {row.end_time}
+                          </div>
+                          <div
+                            className={
+                              isHoveredRow
+                                ? "text-[11px] font-medium text-[#1e6b47]"
+                                : "text-[11px] text-[var(--text-muted,#718096)]"
+                            }
+                          >
+                            Урок {row.lesson_number}
                           </div>
                         </td>
-                      ))}
-                    </tr>
-                  ))}
+                        {row.cells.map((cell) => (
+                          <td
+                            key={cell.date}
+                            onMouseEnter={() =>
+                              setHoveredCell({
+                                slotId: row.slot_id,
+                                date: cell.date,
+                              })
+                            }
+                            className="border-r border-[var(--border-subtle,#ebe8df)] p-1.5 last:border-r-0"
+                          >
+                            <div className="flex h-[72px] items-center justify-center rounded-[8px] border border-[#d1cdc3] bg-[#efece6] px-2 text-center text-[12px] font-medium text-[var(--text-secondary,#4a5568)] transition-colors hover:border-[#2d5a4c]">
+                              {cell.status === "repair"
+                                ? "Ремонт / ТО"
+                                : "Недоступно"}
+                            </div>
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
