@@ -342,7 +342,7 @@ export function ClassroomsListPage() {
       render: (row) => (
         <Link
           to={`/classrooms/${row.id}`}
-          className="font-semibold text-[var(--brand-primary,#2d5a4c)] hover:underline"
+          className="font-medium text-[var(--text-primary,#1a202c)] hover:text-[var(--brand-primary,#2d5a4c)] hover:underline"
         >
           {row.name}
         </Link>

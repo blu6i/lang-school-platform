@@ -6,11 +6,11 @@ import { useNavigate } from "react-router-dom";
 import {
   AnchoredDropdown,
   type ApplicationStatus,
+  ContactInfo,
   DataTable,
   type DataTableColumn,
   duplicateApplication,
   extractApiError,
-  formatPhoneDisplay,
   getApplicationsList,
   type GroupApplication,
   RowActionsMenu,
@@ -176,16 +176,7 @@ export function ApplicationsFunnelPage() {
       header: "Контакты",
       render: (row) => {
         const g = row.guest_applicant;
-        return (
-          <div className="flex flex-col">
-            <span className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
-              {formatPhoneDisplay(g?.phone)}
-            </span>
-            <span className="text-[12px] text-[var(--text-muted,#718096)]">
-              {g?.email || "—"}
-            </span>
-          </div>
-        );
+        return <ContactInfo phone={g?.phone} email={g?.email} />;
       },
     },
     {
@@ -199,7 +190,7 @@ export function ApplicationsFunnelPage() {
 
         return (
           <div className="flex flex-col">
-            <span className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
+            <span className="font-medium text-[var(--text-primary,#1a202c)]">
               {typeInfo.title}
             </span>
             <span className="text-[12px] text-[var(--text-muted,#718096)]">

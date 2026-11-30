@@ -23,6 +23,7 @@ export interface User {
   primary_phone: string;
   phone: string;
   role: UserRole;
+  employee_id?: number | null;
 }
 
 export interface ClientProfile {

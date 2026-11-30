@@ -23,6 +23,7 @@ class UserSerializer(serializers.ModelSerializer):
     """Сериализатор базовой информации о пользователе и его эффективной роли."""
 
     role = serializers.SerializerMethodField()
+    employee_id = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -37,8 +38,16 @@ class UserSerializer(serializers.ModelSerializer):
             "primary_phone",
             "phone",
             "role",
+            "employee_id",
         )
         read_only_fields = fields
+
+    def get_employee_id(self, obj: User) -> int | None:
+        """Возвращает ID профиля сотрудника, если он есть у пользователя."""
+        employee_profile = getattr(obj, "employee_profile", None)
+        if employee_profile is not None:
+            return employee_profile.id
+        return None
 
     def get_role(self, obj: User) -> str:
         """

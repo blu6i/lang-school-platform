@@ -5,15 +5,14 @@ import { Link, useParams } from "react-router-dom";
 import {
   addClassroomEquipmentLink,
   ArchiveButton,
+  AvailabilityMatrix,
   Button,
   type Classroom,
   type ClassroomGroupItem,
   type ClassroomUnavailabilityAudit,
   createClassroomUnavailability,
-  CurrentWeekButton,
   DataTable,
   type DataTableColumn,
-  DateRangePicker,
   deleteClassroomUnavailability,
   extractApiError,
   FilterChip,
@@ -881,150 +880,45 @@ export function ClassroomDetailPage() {
       )}
 
       {activeTab === "availability" && (
-        <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-white p-5 shadow-[0px_1px_1.5px_rgba(26,32,44,0.02)]">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-4 text-[13px] text-[var(--text-secondary,#4a5568)]">
-              <div className="flex items-center gap-2">
-                <span className="size-3 rounded-[3px] bg-[#2d5a4c]" />
-                <span>Занятие</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="size-3 rounded-[3px] border border-[#63b88c] bg-[#eaf7f0]" />
-                <span>Свободное окно</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="size-3 rounded-[3px] border border-[#c7c2b8] bg-[#efece6]" />
-                <span>Недоступно / Ремонт</span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <DateRangePicker
-                label="Период:"
-                showClear={false}
-                value={{
-                  start: parseIsoDateLocal(dateFrom),
-                  end: parseIsoDateLocal(dateTo),
-                }}
-                onChange={(range) => {
-                  if (range.start) {
-                    setDateFrom(toIsoDateLocal(range.start));
-                    setDateTo(toIsoDateLocal(range.end ?? range.start));
-                  }
-                }}
-              />
-              <CurrentWeekButton
-                onSelectRange={(range) => {
-                  if (range.start && range.end) {
-                    setDateFrom(toIsoDateLocal(range.start));
-                    setDateTo(toIsoDateLocal(range.end));
-                  }
-                }}
-              />
-            </div>
-          </div>
-
-          {!isDateRangeValid ? (
-            <p className="rounded-[10px] border border-[var(--status-canceled-fg,#c0392b)]/30 bg-[var(--status-canceled-bg,#fdf2f2)] px-4 py-3 text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
-              Дата начала диапазона не может быть позже даты окончания.
-            </p>
-          ) : availabilityQuery.isLoading ? (
-            <p className="py-6 text-center text-[13px] text-[var(--text-muted,#718096)]">
-              Загрузка матрицы доступности...
-            </p>
-          ) : availabilityQuery.isError || !availabilityQuery.data ? (
-            <p className="py-6 text-center text-[13px] text-[var(--status-canceled-fg,#c0392b)]">
-              Не удалось загрузить матрицу доступности (проверьте диапазон дат, максимум 31 день).
-            </p>
-          ) : availabilityQuery.data.rows.length === 0 ? (
-            <p className="rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-6 text-center text-[13px] text-[var(--text-muted,#718096)]">
-              В справочнике «Расписание звонков» пока не настроены слоты уроков.
-            </p>
-          ) : (
-            <div className="overflow-x-auto rounded-[12px] border border-[var(--border-subtle,#ebe8df)]">
-              <table className="w-full min-w-[780px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)]">
-                    <th className="w-[120px] border-r border-[var(--border-subtle,#ebe8df)] px-3 py-2.5 text-center text-[12px] font-medium text-[var(--text-muted,#718096)]">
-                      Время
-                    </th>
-                    {availabilityQuery.data.dates.map((iso) => {
-                      const isHoveredCol = hoveredCell?.date === iso;
-                      return (
-                        <th
-                          key={iso}
-                          className={
-                            isHoveredCol
-                              ? "border-b-2 border-r border-[var(--border-subtle,#ebe8df)] border-b-[#2d5a4c] bg-[#eaf7f0] px-2 py-2.5 text-center text-[12px] font-semibold text-[#1e6b47] transition-colors last:border-r-0"
-                              : "border-r border-[var(--border-subtle,#ebe8df)] px-2 py-2.5 text-center text-[12px] font-medium text-[var(--text-secondary,#4a5568)] transition-colors last:border-r-0"
-                          }
-                        >
-                          {formatDayHeaderRu(iso)}
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody onMouseLeave={() => setHoveredCell(null)}>
-                  {availabilityQuery.data.rows.map((row) => {
-                    const isHoveredRow = hoveredCell?.slotId === row.slot_id;
-                    return (
-                      <tr
-                        key={row.slot_id}
-                        className="border-b border-[var(--border-subtle,#ebe8df)] last:border-b-0"
-                      >
-                        <td
-                          className={
-                            isHoveredRow
-                              ? "border-r-2 border-r-[#2d5a4c] bg-[#eaf7f0] px-2 py-3 text-center transition-colors"
-                              : "border-r border-[var(--border-subtle,#ebe8df)] bg-[#fdfcfb] px-2 py-3 text-center transition-colors"
-                          }
-                        >
-                          <div
-                            className={
-                              isHoveredRow
-                                ? "text-[12px] font-semibold text-[#1e6b47]"
-                                : "text-[12px] font-medium text-[var(--text-secondary,#4a5568)]"
-                            }
-                          >
-                            {row.start_time} – {row.end_time}
-                          </div>
-                          <div
-                            className={
-                              isHoveredRow
-                                ? "text-[11px] font-medium text-[#1e6b47]"
-                                : "text-[11px] text-[var(--text-muted,#718096)]"
-                            }
-                          >
-                            Урок {row.lesson_number}
-                          </div>
-                        </td>
-                        {row.cells.map((cell) => (
-                          <td
-                            key={cell.date}
-                            onMouseEnter={() =>
-                              setHoveredCell({
-                                slotId: row.slot_id,
-                                date: cell.date,
-                              })
-                            }
-                            className="border-r border-[var(--border-subtle,#ebe8df)] p-1.5 last:border-r-0"
-                          >
-                            <div className="flex h-[72px] items-center justify-center rounded-[8px] border border-[#d1cdc3] bg-[#efece6] px-2 text-center text-[12px] font-medium text-[var(--text-secondary,#4a5568)] transition-colors hover:border-[#2d5a4c]">
-                              {cell.status === "repair"
-                                ? "Ремонт / ТО"
-                                : "Недоступно"}
-                            </div>
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <AvailabilityMatrix
+          dates={availabilityQuery.data?.dates ?? []}
+          rows={availabilityQuery.data?.rows ?? []}
+          legendItems={[
+            {
+              label: "Занятие",
+              swatchClassName: "size-3 rounded-[3px] bg-[#2d5a4c]",
+            },
+            {
+              label: "Свободное окно",
+              swatchClassName:
+                "size-3 rounded-[3px] border border-[#63b88c] bg-[#eaf7f0]",
+            },
+            {
+              label: "Недоступно / Ремонт",
+              swatchClassName:
+                "size-3 rounded-[3px] border border-[#c7c2b8] bg-[#efece6]",
+            },
+          ]}
+          dateRange={{
+            start: parseIsoDateLocal(dateFrom),
+            end: parseIsoDateLocal(dateTo),
+          }}
+          onDateRangeChange={(range) => {
+            if (range.start) {
+              setDateFrom(toIsoDateLocal(range.start));
+              setDateTo(toIsoDateLocal(range.end ?? range.start));
+            }
+          }}
+          onSelectCurrentWeek={(range) => {
+            if (range.start && range.end) {
+              setDateFrom(toIsoDateLocal(range.start));
+              setDateTo(toIsoDateLocal(range.end));
+            }
+          }}
+          isDateRangeValid={isDateRangeValid}
+          isLoading={availabilityQuery.isLoading}
+          isError={availabilityQuery.isError}
+        />
       )}
 
       {activeTab === "groups" && (
@@ -1084,6 +978,7 @@ export function ClassroomDetailPage() {
             ] satisfies DataTableColumn<ClassroomGroupItem>[]
           }
           getRowKey={(row) => String(row.id)}
+          headerTitle={`Прикрепленные учебные группы (${filteredGroups.length})`}
           searchValue={groupsSearch}
           onSearchChange={setGroupsSearch}
           searchPlaceholder="Поиск по названию группы или преподавателю..."

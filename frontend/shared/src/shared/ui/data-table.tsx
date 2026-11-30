@@ -25,6 +25,7 @@ export interface DataTableProps<T> {
   data: T[];
   columns: DataTableColumn<T>[];
   getRowKey: (row: T, index: number) => string;
+  headerTitle?: React.ReactNode;
   tabs?: DataTableFilterTab[];
   activeTabId?: string;
   onTabChange?: (tabId: string) => void;
@@ -48,6 +49,7 @@ export function DataTable<T>({
   data,
   columns,
   getRowKey,
+  headerTitle,
   tabs,
   activeTabId,
   onTabChange,
@@ -110,44 +112,56 @@ export function DataTable<T>({
         </div>
       )}
 
-      {(onSearchChange || onFilterClick || filterChips) && (
+      {(headerTitle || onSearchChange || onFilterClick || filterChips) && (
         <div className="flex flex-col gap-2.5 border-b border-[var(--border-subtle,#ebe8df)] px-5 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {onSearchChange && (
-              <div className="min-w-[240px] flex-1 max-w-[380px]">
-                <Input
-                  value={searchValue ?? ""}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  leadingIcon={
-                    <Search className="size-4 text-[var(--text-muted,#718096)]" />
-                  }
-                />
+            {headerTitle && (
+              <div className="text-[15px] font-semibold text-[var(--text-primary,#1a202c)]">
+                {headerTitle}
               </div>
             )}
-            {onFilterClick && (
-              <>
-                <Button
-                  ref={filterButtonRef}
-                  variant="secondary"
-                  size="md"
-                  onClick={onFilterClick}
-                  leadingIcon={<Filter className="size-4" />}
-                >
-                  Фильтры
-                </Button>
-                {filterMenu && (
-                  <AnchoredDropdown
-                    open={filterOpen}
-                    anchorEl={filterButtonRef.current}
-                    onClose={() => onFilterClose?.()}
-                    align="right"
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-2.5",
+                !headerTitle && "flex-1 justify-between",
+              )}
+            >
+              {onSearchChange && (
+                <div className="min-w-[240px] flex-1 max-w-[380px]">
+                  <Input
+                    value={searchValue ?? ""}
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    placeholder={searchPlaceholder}
+                    leadingIcon={
+                      <Search className="size-4 text-[var(--text-muted,#718096)]" />
+                    }
+                  />
+                </div>
+              )}
+              {onFilterClick && (
+                <>
+                  <Button
+                    ref={filterButtonRef}
+                    variant="secondary"
+                    size="md"
+                    onClick={onFilterClick}
+                    leadingIcon={<Filter className="size-4" />}
                   >
-                    {filterMenu}
-                  </AnchoredDropdown>
-                )}
-              </>
-            )}
+                    Фильтры
+                  </Button>
+                  {filterMenu && (
+                    <AnchoredDropdown
+                      open={filterOpen}
+                      anchorEl={filterButtonRef.current}
+                      onClose={() => onFilterClose?.()}
+                      align="right"
+                    >
+                      {filterMenu}
+                    </AnchoredDropdown>
+                  )}
+                </>
+              )}
+            </div>
           </div>
           {filterChips && (
             <div className="flex flex-wrap items-center gap-2">{filterChips}</div>

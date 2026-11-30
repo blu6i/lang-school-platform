@@ -21,6 +21,7 @@ export const UserSchema = z.object({
   primary_phone: z.string(),
   phone: z.string(),
   role: UserRoleSchema,
+  employee_id: z.number().nullable().optional(),
 });
 
 export const ClientProfileSchema = z.object({

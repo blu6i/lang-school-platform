@@ -16,6 +16,7 @@ import {
   type ClientGroupMembership,
   type ClientLifecycleStatus,
   type ClientListItem,
+  ContactInfo,
   DataTable,
   type DataTableColumn,
   Dialog,
@@ -145,14 +146,9 @@ export function ClientsListPage() {
         <button
           type="button"
           onClick={() => setContactsClient(row)}
-          className="flex flex-col text-left cursor-pointer hover:text-[var(--brand-primary,#2d5a4c)]"
+          className="cursor-pointer text-left hover:opacity-80"
         >
-          <span className="text-[13px] font-medium">
-            {row.user.primary_phone || "Телефон не указан"}
-          </span>
-          <span className="text-[12px] text-[var(--text-muted,#718096)]">
-            {row.user.email || "—"}
-          </span>
+          <ContactInfo phone={row.user.primary_phone} email={row.user.email} />
         </button>
       ),
     },
@@ -172,7 +168,7 @@ export function ClientsListPage() {
               label={`${row.groups_count} групп(ы)`}
             />
           ) : (
-            <span className="text-[13px] text-[var(--text-muted,#718096)]">
+            <span className="text-[var(--text-muted,#718096)]">
               Группа не назначена
             </span>
           )}

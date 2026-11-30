@@ -43,6 +43,18 @@ export {
   type ArchiveButtonProps,
 } from "./shared/ui/archive-button";
 export {
+  AvailabilityMatrix,
+  type AvailabilityCellKind,
+  type AvailabilityLegendItem,
+  type AvailabilityMatrixCell,
+  type AvailabilityMatrixProps,
+  type AvailabilityMatrixRow,
+} from "./shared/ui/availability-matrix";
+export {
+  BackBreadcrumb,
+  type BackBreadcrumbProps,
+} from "./shared/ui/back-breadcrumb";
+export {
   Button,
   buttonVariants,
   IconButton,
@@ -68,6 +80,10 @@ export {
   ConfirmDialog,
   type ConfirmDialogProps,
 } from "./shared/ui/confirm-dialog";
+export {
+  ContactInfo,
+  type ContactInfoProps,
+} from "./shared/ui/contact-info";
 export {
   DataTable,
   type DataTableColumn,
@@ -187,6 +203,8 @@ export * from "./entities/lesson/api";
 export * from "./entities/lesson/types";
 export * from "./entities/study-plan/api";
 export * from "./entities/study-plan/types";
+export * from "./entities/teacher/api";
+export * from "./entities/teacher/types";
 export * from "./entities/user/api";
 export * from "./entities/user/types";
 export {

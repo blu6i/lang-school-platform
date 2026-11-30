@@ -158,11 +158,11 @@ export function StudyPlansListPage() {
         <div className="flex flex-col gap-0.5 min-w-0">
           <Link
             to={`/study-plans/${row.id}`}
-            className="truncate text-[14px] font-semibold text-[#2d5a4c] transition-colors hover:underline"
+            className="truncate font-medium text-[var(--text-primary,#1a202c)] transition-colors hover:text-[var(--brand-primary,#2d5a4c)] hover:underline"
           >
             {row.name}
           </Link>
-          <span className="text-[11px] text-[#737875]">{row.code}</span>
+          <span className="text-[12px] text-[var(--text-muted,#718096)]">{row.code}</span>
         </div>
       ),
     },
@@ -172,10 +172,10 @@ export function StudyPlansListPage() {
       widthMode: "fill",
       render: (row) => (
         <div className="flex flex-col gap-0.5">
-          <span className="text-[13px] text-[#1c211f]">
+          <span className="text-[var(--text-primary,#1a202c)]">
             {row.language_name}
           </span>
-          <span className="text-[11px] text-[#737875]">
+          <span className="text-[12px] text-[var(--text-muted,#718096)]">
             {row.level_name} ({row.level_code})
           </span>
         </div>
@@ -186,7 +186,7 @@ export function StudyPlansListPage() {
       header: "Возрастная категория",
       widthMode: "fill",
       render: (row) => (
-        <span className="text-[13px] text-[#1c211f]">
+        <span className="text-[var(--text-primary,#1a202c)]">
           {row.age_category_name} ({row.age_category_from}–{row.age_category_to})
         </span>
       ),
@@ -196,7 +196,7 @@ export function StudyPlansListPage() {
       header: "Количество уроков",
       widthMode: "fill",
       render: (row) => (
-        <span className="text-[13px] text-[#1c211f]">
+        <span className="text-[var(--text-primary,#1a202c)]">
           {formatLessonsCount(row.lessons_count)}
         </span>
       ),

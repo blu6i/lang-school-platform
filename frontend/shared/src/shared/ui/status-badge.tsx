@@ -18,6 +18,8 @@ export type StatusBadgeStatus =
   | "in_progress"
   | "on_hold"
   | "open_set"
+  | "vacation"
+  | "sick_leave"
   | "archived"
   | "error"
   | "draft"
@@ -63,6 +65,20 @@ const STATUS_CONFIG: Record<StatusBadgeStatus, StatusConfig> = {
     textClass: "text-[var(--status-planned-fg,#205ca3)]",
     hoverBorderClass: "hover:border-[var(--status-planned-fg,#205ca3)]",
     icon: LockOpen,
+  },
+  vacation: {
+    defaultLabel: "В отпуске",
+    bgClass: "bg-[var(--status-warning-bg,#fdf6ed)]",
+    textClass: "text-[var(--status-warning-fg,#b86b1b)]",
+    hoverBorderClass: "hover:border-[var(--status-warning-fg,#b86b1b)]",
+    icon: Clock,
+  },
+  sick_leave: {
+    defaultLabel: "На больничном",
+    bgClass: "bg-[var(--status-canceled-bg,#fdf0ed)]",
+    textClass: "text-[var(--status-canceled-fg,#c0392b)]",
+    hoverBorderClass: "hover:border-[var(--status-canceled-fg,#c0392b)]",
+    icon: AlertCircle,
   },
   archived: {
     defaultLabel: "В архиве",

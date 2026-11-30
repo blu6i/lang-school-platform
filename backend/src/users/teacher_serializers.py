@@ -80,6 +80,7 @@ class TeacherListSerializer(serializers.ModelSerializer):
     first_name = serializers.CharField(source="user.first_name", read_only=True)
     last_name = serializers.CharField(source="user.last_name", read_only=True)
     middle_name = serializers.CharField(source="user.middle_name", read_only=True)
+    full_name = serializers.SerializerMethodField()
     birth_date = serializers.DateField(source="user.birth_date", read_only=True)
     age = serializers.SerializerMethodField()
     phone = serializers.CharField(source="user.primary_phone", read_only=True)
@@ -96,6 +97,7 @@ class TeacherListSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "middle_name",
+            "full_name",
             "birth_date",
             "age",
             "phone",
@@ -106,6 +108,11 @@ class TeacherListSerializer(serializers.ModelSerializer):
             "qualifications",
             "created_at",
         )
+
+    def get_full_name(self, obj: EmployeeProfile) -> str:
+        """Возвращает полное ФИО преподавателя."""
+        u = obj.user
+        return " ".join(part for part in (u.last_name, u.first_name, u.middle_name) if part).strip()
 
     def get_age(self, obj: EmployeeProfile) -> int | None:
         """Возвращает возраст преподавателя в полных годах."""

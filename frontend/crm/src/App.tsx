@@ -25,6 +25,9 @@ import { StaffAndDictionariesPage } from "./pages/crm/StaffAndDictionariesPage";
 import { StudyPlanCreatePage } from "./pages/crm/StudyPlanCreatePage";
 import { StudyPlanDetailPage } from "./pages/crm/StudyPlanDetailPage";
 import { StudyPlansListPage } from "./pages/crm/StudyPlansListPage";
+import { TeacherCreatePage } from "./pages/crm/TeacherCreatePage";
+import { TeacherDetailPage } from "./pages/crm/TeacherDetailPage";
+import { TeachersListPage } from "./pages/crm/TeachersListPage";
 import { WelcomePage } from "./pages/crm/WelcomePage";
 
 const queryClient = new QueryClient();
@@ -67,6 +70,18 @@ function CrmAppShell() {
         <Route path="/study-plans" element={managerRoute(<StudyPlansListPage />)} />
         <Route path="/study-plans/new" element={managerRoute(<StudyPlanCreatePage />)} />
         <Route path="/study-plans/:id" element={managerRoute(<StudyPlanDetailPage />)} />
+        <Route path="/teachers" element={managerRoute(<TeachersListPage />)} />
+        <Route path="/teachers/new" element={managerRoute(<TeacherCreatePage />)} />
+        <Route
+          path="/teachers/:id"
+          element={
+            hasRole(["admin", "manager", "teacher"]) ? (
+              <TeacherDetailPage />
+            ) : (
+              <CrmAccessDenied />
+            )
+          }
+        />
         <Route path="/classrooms" element={managerRoute(<ClassroomsListPage />)} />
         <Route path="/classrooms/new" element={managerRoute(<ClassroomCreatePage />)} />
         <Route path="/classrooms/:id" element={managerRoute(<ClassroomDetailPage />)} />

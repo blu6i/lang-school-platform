@@ -44,6 +44,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Учебный процесс",
     items: [
       { label: "Учебные группы", to: "/groups", icon: figmaIcons.users, roles: MANAGER_ROLES },
+      { label: "Преподаватели", to: "/teachers", icon: figmaIcons.teacher, roles: MANAGER_ROLES },
       { label: "Учебные планы", to: "/study-plans", icon: figmaIcons.book, roles: MANAGER_ROLES },
       { label: "Кабинеты", to: "/classrooms", icon: figmaIcons.door, roles: MANAGER_ROLES },
     ],
@@ -134,9 +135,20 @@ export function CrmLayout({ children }: CrmLayoutProps) {
         {/* Navigation */}
         <nav className="flex flex-1 flex-col overflow-y-auto">
           {NAV_GROUPS.map((group, groupIndex) => {
-            const items = group.items.filter(
+            const baseItems = group.items.filter(
               (item) => !item.roles || hasRole(item.roles),
             );
+            const items =
+              groupIndex === 0 && user?.role === "teacher" && user.employee_id
+                ? [
+                    ...baseItems,
+                    {
+                      label: "Мой профиль",
+                      to: `/teachers/${user.employee_id}`,
+                      icon: figmaIcons.teacher,
+                    },
+                  ]
+                : baseItems;
             if (items.length === 0) return null;
             return (
             <div key={group.title}>
