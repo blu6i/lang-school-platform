@@ -9,9 +9,10 @@ import {
   createClient,
   createClientChild,
   extractApiError,
-  formatPhoneMask,
+  formatPhoneDisplay,
   Input,
   normalizePhone,
+  parseRuDateToIso,
   StatusBadge,
   useRelationTypes,
   type ClientListItem,
@@ -21,19 +22,6 @@ import {
   CancelCreateModal,
   RepresentativeSelectModal,
 } from "../../components/ClientCreateModals";
-
-function toIsoDate(ruDate: string): string | null {
-  if (!ruDate.trim()) return null;
-  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(ruDate.trim());
-  if (!match) return null;
-  const [, d, m, y] = match;
-  return `${y}-${m}-${d}`;
-}
-
-function formatRepresentativePhone(raw: string): string {
-  const masked = formatPhoneMask(raw);
-  return masked ? `+7 ${masked}` : "Телефон не указан";
-}
 
 function getRepresentativeBadge(status: ClientListItem["lifecycle_status"]) {
   if (status === "active") {
@@ -132,7 +120,7 @@ export function ClientCreatePage() {
       return;
     }
 
-    const isoBirth = toIsoDate(birthDate);
+    const isoBirth = parseRuDateToIso(birthDate);
     if (!isoBirth) {
       setErrorMsg("Укажите дату рождения клиента (ДД.ММ.ГГГГ).");
       return;
@@ -194,9 +182,10 @@ export function ClientCreatePage() {
 
   const repMeta = selectedRepresentative
     ? (() => {
-        const phoneText = formatRepresentativePhone(
+        const phoneText = formatPhoneDisplay(
           selectedRepresentative.user.primary_phone ||
             selectedRepresentative.user.phone,
+          "Телефон не указан",
         );
         return selectedRepresentative.user.email
           ? `${phoneText}  ·  ${selectedRepresentative.user.email}`

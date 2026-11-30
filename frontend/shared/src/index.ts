@@ -29,6 +29,7 @@ export {
   normalizePhone,
 } from "./shared/lib/phone";
 export { parseRuDateToIso } from "./shared/lib/date";
+export { formatLessonsCount } from "./shared/lib/plural";
 export {
   ActivityCalendar,
   ActivityDayCell,
