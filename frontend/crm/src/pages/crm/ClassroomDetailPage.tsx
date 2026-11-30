@@ -892,7 +892,7 @@ export function ClassroomDetailPage() {
 
       {activeTab === "availability" && (
         <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-white p-5 shadow-[0px_1px_1.5px_rgba(26,32,44,0.02)]">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-4 text-[13px] text-[var(--text-secondary,#4a5568)]">
               <div className="flex items-center gap-2">
                 <span className="size-3 rounded-[3px] bg-[#2d5a4c]" />

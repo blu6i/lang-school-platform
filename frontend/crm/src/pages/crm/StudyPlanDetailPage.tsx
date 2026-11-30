@@ -216,8 +216,8 @@ export function StudyPlanDetailPage() {
             <Button
               type="button"
               variant="secondary"
-              size="md"
-              leadingIcon={<Copy className="size-4" />}
+              size="sm"
+              leadingIcon={<Copy className="size-3.5" />}
               onClick={() => setCopyModalOpen(true)}
             >
               Сделать копию
