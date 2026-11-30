@@ -23,6 +23,7 @@ import {
   createClientFromApplication,
   duplicateApplication,
   enrollApplication,
+  extractApiError,
   formatPhoneMask,
   getApplicationById,
   Input,
@@ -110,22 +111,6 @@ function calculateAgeFromIso(isoDate: string | null): number | null {
     age -= 1;
   }
   return age >= 0 ? age : null;
-}
-
-function extractApiError(err: unknown, fallback: string): string {
-  const data = (err as { response?: { data?: unknown } })?.response?.data;
-  if (!data || typeof data !== "object") return fallback;
-  const record = data as Record<string, unknown>;
-  if (typeof record.detail === "string") return record.detail;
-  const messages: string[] = [];
-  for (const [field, val] of Object.entries(record)) {
-    if (Array.isArray(val)) {
-      messages.push(`${field}: ${val.join(", ")}`);
-    } else if (typeof val === "string") {
-      messages.push(`${field}: ${val}`);
-    }
-  }
-  return messages.length > 0 ? messages.join("; ") : fallback;
 }
 
 export function ApplicationDetailPage() {

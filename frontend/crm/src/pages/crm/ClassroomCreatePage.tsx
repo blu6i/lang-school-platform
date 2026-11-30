@@ -6,6 +6,7 @@ import {
   addClassroomEquipmentLink,
   Button,
   createClassroom,
+  extractApiError,
   IconButton,
   Input,
   StatusBadge,
@@ -17,25 +18,6 @@ import {
   ClassroomEquipmentSelectModal,
   type SelectedEquipmentItem,
 } from "../../components/ClassroomModals";
-
-function extractApiError(err: unknown, fallback: string): string {
-  const data = (
-    err as {
-      response?: {
-        data?: Record<string, unknown>;
-      };
-    }
-  )?.response?.data;
-  if (!data || typeof data !== "object") return fallback;
-  if (typeof data.detail === "string" && data.detail) return data.detail;
-  for (const val of Object.values(data)) {
-    if (typeof val === "string" && val) return val;
-    if (Array.isArray(val) && typeof val[0] === "string" && val[0]) {
-      return val[0];
-    }
-  }
-  return fallback;
-}
 
 export function ClassroomCreatePage() {
   const navigate = useNavigate();

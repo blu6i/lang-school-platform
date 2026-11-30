@@ -15,6 +15,7 @@ import {
   type DataTableColumn,
   DateRangePicker,
   deleteClassroomUnavailability,
+  extractApiError,
   FilterChip,
   getClassroomAvailability,
   getClassroomById,
@@ -40,25 +41,6 @@ import {
 } from "../../components/ClassroomModals";
 
 type DetailTabId = "passport" | "availability" | "groups" | "history";
-
-function extractApiError(err: unknown, fallback: string): string {
-  const data = (
-    err as {
-      response?: {
-        data?: Record<string, unknown>;
-      };
-    }
-  )?.response?.data;
-  if (!data || typeof data !== "object") return fallback;
-  if (typeof data.detail === "string" && data.detail) return data.detail;
-  for (const val of Object.values(data)) {
-    if (typeof val === "string" && val) return val;
-    if (Array.isArray(val) && typeof val[0] === "string" && val[0]) {
-      return val[0];
-    }
-  }
-  return fallback;
-}
 
 const SANPIN_NORM_SQM_PER_PERSON = 2.5;
 

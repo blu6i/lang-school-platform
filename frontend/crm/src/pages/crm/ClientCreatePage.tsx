@@ -8,6 +8,7 @@ import {
   cn,
   createClient,
   createClientChild,
+  extractApiError,
   formatPhoneMask,
   Input,
   normalizePhone,
@@ -42,14 +43,6 @@ function getRepresentativeBadge(status: ClientListItem["lifecycle_status"]) {
     return { status: "archived" as const, label: "В архиве" };
   }
   return { status: "draft" as const, label: "Черновик" };
-}
-
-function extractMutationError(err: unknown): string {
-  return (
-    (err as { response?: { data?: { detail?: string } } })?.response?.data
-      ?.detail ??
-    "Не удалось создать профиль клиента. Проверьте заполненные поля."
-  );
 }
 
 export function ClientCreatePage() {
@@ -103,7 +96,9 @@ export function ClientCreatePage() {
       navigate(`/clients/${data.client.id}`);
     },
     onError: (err: unknown) => {
-      setErrorMsg(extractMutationError(err));
+      setErrorMsg(
+        extractApiError(err, "Не удалось создать профиль клиента. Проверьте заполненные поля."),
+      );
     },
   });
 
@@ -120,7 +115,9 @@ export function ClientCreatePage() {
       navigate(`/clients/${childProfile.id}`);
     },
     onError: (err: unknown) => {
-      setErrorMsg(extractMutationError(err));
+      setErrorMsg(
+        extractApiError(err, "Не удалось создать профиль ребёнка. Проверьте заполненные поля."),
+      );
     },
   });
 

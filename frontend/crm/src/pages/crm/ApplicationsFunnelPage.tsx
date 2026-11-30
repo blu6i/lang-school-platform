@@ -9,6 +9,7 @@ import {
   DataTable,
   type DataTableColumn,
   duplicateApplication,
+  extractApiError,
   getApplicationsList,
   type GroupApplication,
   RowActionsMenu,
@@ -103,9 +104,7 @@ export function ApplicationsFunnelPage() {
     },
     onError: (err: unknown) => {
       setActionsMenu(null);
-      const detail = (err as { response?: { data?: { detail?: string } } })
-        ?.response?.data?.detail;
-      toast.error(detail || "Не удалось взять заявку в работу.");
+      toast.error(extractApiError(err, "Не удалось взять заявку в работу."));
     },
   });
 
