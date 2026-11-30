@@ -7,15 +7,10 @@ import {
   DialogContent,
   Input,
   StatusBadge,
-  formatPhoneMask,
+  formatPhoneDisplay,
   getClients,
   type ClientListItem,
 } from "@lang-school/shared";
-
-function formatRepresentativePhone(raw: string): string {
-  const masked = formatPhoneMask(raw);
-  return masked ? `+7 ${masked}` : "Телефон не указан";
-}
 
 function getClientStatusBadge(status: ClientListItem["lifecycle_status"]) {
   if (status === "active") {
@@ -109,8 +104,9 @@ export function RepresentativeSelectModal({
                 ]
                   .filter(Boolean)
                   .join(" ") || `Клиент #${client.id}`;
-              const phoneText = formatRepresentativePhone(
+              const phoneText = formatPhoneDisplay(
                 client.user.primary_phone || client.user.phone,
+                "Телефон не указан",
               );
               const metaText = client.user.email
                 ? `${phoneText}  ·  ${client.user.email}`

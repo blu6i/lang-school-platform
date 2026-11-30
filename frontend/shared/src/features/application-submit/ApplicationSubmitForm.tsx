@@ -1,12 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Controller, useForm } from "react-hook-form";
+import * as React from "react";
 import { z } from "zod";
 
-import { createApplication } from "../../entities/application/api";
+import {
+  createPublicApplication,
+} from "../../entities/application/api";
+import { getLegalDocuments } from "../../entities/user/api";
 import { useDictionaries } from "../../shared/hooks/useDictionaries";
 import { normalizePhone } from "../../shared/lib/phone";
 import { Button } from "../../shared/ui/button";
+import { Checkbox } from "../../shared/ui/checkbox";
 import { Input } from "../../shared/ui/input";
 
 const applicationSchema = z.object({
@@ -21,15 +26,25 @@ const applicationSchema = z.object({
     ),
   language_id: z.coerce.number().min(1, "Выберите язык"),
   comment: z.string().optional(),
+  consent_accepted: z.literal(true, {
+    errorMap: () => ({ message: "Необходимо согласие на обработку персональных данных" }),
+  }),
 });
 
 type ApplicationFormValues = z.infer<typeof applicationSchema>;
 
 export function ApplicationSubmitForm() {
   const { languages } = useDictionaries();
-  const mutation = useMutation({ mutationFn: createApplication });
+  const legalDocuments = useQuery({
+    queryKey: ["users", "legal-documents"],
+    queryFn: () => getLegalDocuments("guest_pdn"),
+    staleTime: 5 * 60 * 1000,
+  });
+  const mutation = useMutation({ mutationFn: createPublicApplication });
+  const [formError, setFormError] = React.useState<string | null>(null);
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -39,13 +54,31 @@ export function ApplicationSubmitForm() {
   });
 
   const onSubmit = async (values: ApplicationFormValues) => {
+    setFormError(null);
     const normalizedPhone = normalizePhone(values.phone);
     if (!normalizedPhone) return;
-    await mutation.mutateAsync({
-      ...values,
-      phone: normalizedPhone,
-    });
-    reset();
+    const document = legalDocuments.data?.[0];
+    if (!document) {
+      setFormError("Не удалось загрузить политику конфиденциальности.");
+      return;
+    }
+    const [firstName, ...lastNameParts] = values.full_name.trim().split(/\s+/);
+    try {
+      await mutation.mutateAsync({
+        first_name: firstName,
+        last_name: lastNameParts.join(" ") || undefined,
+        email: values.email,
+        phone: normalizedPhone,
+        target_language_id: values.language_id,
+        client_description: values.comment,
+        consent_accepted: true,
+        sign_method: "checkbox",
+        document_version: document.version,
+      });
+      reset();
+    } catch {
+      setFormError("Не удалось отправить заявку. Попробуйте позже.");
+    }
   };
 
   return (
@@ -97,8 +130,28 @@ export function ApplicationSubmitForm() {
         <Input {...register("comment")} placeholder="Удобное время занятий" />
       </div>
 
-      <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Отправка..." : "Подать заявку"}
+      <Controller
+        name="consent_accepted"
+        control={control}
+        render={({ field }) => (
+          <Checkbox
+            checked={field.value}
+            onCheckedChange={field.onChange}
+            onBlur={field.onBlur}
+            label="Я даю согласие на обработку персональных данных"
+          />
+        )}
+      />
+      {errors.consent_accepted && (
+        <p className="mt-1 text-xs text-red-600">{errors.consent_accepted.message}</p>
+      )}
+      {formError && <p className="text-xs text-red-600">{formError}</p>}
+
+      <Button
+        type="submit"
+        disabled={isSubmitting || mutation.isPending || legalDocuments.isLoading}
+      >
+        {isSubmitting || mutation.isPending ? "Отправка..." : "Подать заявку"}
       </Button>
     </form>
   );

@@ -7,12 +7,7 @@ export function parseApiResponse<T>(
 ): T {
   const result = schema.safeParse(data);
   if (!result.success) {
-    console.error(
-      `[API Contract Error] ${endpoint}`,
-      result.error.flatten(),
-      data,
-    );
-    throw new Error(`Invalid API response contract at ${endpoint}`);
+    throw new Error(`Invalid API response contract: ${endpoint}`);
   }
   return result.data;
 }

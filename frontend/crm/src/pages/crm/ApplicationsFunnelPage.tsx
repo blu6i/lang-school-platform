@@ -9,6 +9,8 @@ import {
   DataTable,
   type DataTableColumn,
   duplicateApplication,
+  extractApiError,
+  formatPhoneDisplay,
   getApplicationsList,
   type GroupApplication,
   RowActionsMenu,
@@ -59,16 +61,6 @@ function formatDateTimeRu(iso: string | null | undefined): string {
   });
 }
 
-function formatPhoneDisplay(raw: string | null | undefined): string {
-  if (!raw) return "—";
-  let digits = raw.replace(/\D/g, "");
-  if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
-    digits = digits.slice(1);
-  }
-  if (digits.length !== 10) return raw;
-  return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 8)}-${digits.slice(8, 10)}`;
-}
-
 export function ApplicationsFunnelPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -103,9 +95,7 @@ export function ApplicationsFunnelPage() {
     },
     onError: (err: unknown) => {
       setActionsMenu(null);
-      const detail = (err as { response?: { data?: { detail?: string } } })
-        ?.response?.data?.detail;
-      toast.error(detail || "Не удалось взять заявку в работу.");
+      toast.error(extractApiError(err, "Не удалось взять заявку в работу."));
     },
   });
 

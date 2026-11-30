@@ -1,4 +1,4 @@
-"""Serializers for academic process entities (study groups and study plans)."""
+"""Сериализаторы сущностей учебного процесса (учебные группы и учебные планы)."""
 from rest_framework import serializers
 
 from src.dictionaries.models import AgeCategory, ClassroomEquipment, Language, Level
@@ -16,7 +16,7 @@ from src.education.models import (
 
 
 class StudyGroupListSerializer(serializers.ModelSerializer):
-    """Serializer for study group list with occupancy and dictionary metadata."""
+    """Сериализатор списка учебных групп с заполняемостью и данными справочников."""
 
     language_name = serializers.CharField(source="language.name", read_only=True, default=None)
     level_code = serializers.CharField(source="level.code", read_only=True, default=None)
@@ -57,13 +57,13 @@ class StudyGroupListSerializer(serializers.ModelSerializer):
         )
 
     def get_teacher_name(self, obj: StudyGroup) -> str | None:
-        """Return full display name of the group's default teacher.
+        """Возвращает полное отображаемое имя основного преподавателя группы.
 
         Args:
-            obj (StudyGroup): StudyGroup instance.
+            obj (StudyGroup): Экземпляр учебной группы.
 
         Returns:
-            str | None: Teacher full name or email, or None if unassigned.
+            str | None: ФИО или email преподавателя, либо None если не назначен.
         """
         teacher = obj.default_teacher
         if teacher is None:
@@ -74,19 +74,19 @@ class StudyGroupListSerializer(serializers.ModelSerializer):
 
 
 # ---------------------------------------------------------------------------
-# Study plan input serializers
+# Входные сериализаторы учебного плана
 # ---------------------------------------------------------------------------
 
 
 class StudyPlanLinkInputSerializer(serializers.Serializer):
-    """Input serializer for a titled reference link."""
+    """Входной сериализатор ссылки с названием."""
 
     title = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
     url = serializers.URLField(max_length=2048, allow_blank=False)
 
 
 class StudyPlanHomeworkInputSerializer(serializers.Serializer):
-    """Input serializer for a lesson homework task."""
+    """Входной сериализатор домашнего задания урока."""
 
     title = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
     description = serializers.CharField(
@@ -98,19 +98,19 @@ class StudyPlanHomeworkInputSerializer(serializers.Serializer):
     links = StudyPlanLinkInputSerializer(many=True, required=False, default=list)
 
     def validate_description(self, value: str | None) -> str:
-        """Normalize null description to an empty string.
+        """Преобразует пустое или null-описание в очищенную строку.
 
         Args:
-            value (str | None): Raw description value.
+            value (str | None): Исходное значение описания.
 
         Returns:
-            str: Trimmed description string.
+            str: Очищенная строка описания.
         """
         return (value or "").strip()
 
 
 class StudyPlanCheckpointInputSerializer(serializers.Serializer):
-    """Input serializer for a lesson checkpoint."""
+    """Входной сериализатор контрольной точки урока."""
 
     title = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
     description = serializers.CharField(
@@ -122,19 +122,19 @@ class StudyPlanCheckpointInputSerializer(serializers.Serializer):
     links = StudyPlanLinkInputSerializer(many=True, required=False, default=list)
 
     def validate_description(self, value: str | None) -> str:
-        """Normalize null description to an empty string.
+        """Преобразует пустое или null-описание в очищенную строку.
 
         Args:
-            value (str | None): Raw description value.
+            value (str | None): Исходное значение описания.
 
         Returns:
-            str: Trimmed description string.
+            str: Очищенная строка описания.
         """
         return (value or "").strip()
 
 
 class StudyPlanLessonInputSerializer(serializers.Serializer):
-    """Input serializer for a single lesson inside a study plan."""
+    """Входной сериализатор отдельного урока в составе учебного плана."""
 
     topic = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
     description = serializers.CharField(
@@ -148,19 +148,19 @@ class StudyPlanLessonInputSerializer(serializers.Serializer):
     checkpoints = StudyPlanCheckpointInputSerializer(many=True, required=False, default=list)
 
     def validate_description(self, value: str | None) -> str:
-        """Normalize null description to an empty string.
+        """Преобразует пустое или null-описание в очищенную строку.
 
         Args:
-            value (str | None): Raw description value.
+            value (str | None): Исходное значение описания.
 
         Returns:
-            str: Trimmed description string.
+            str: Очищенная строка описания.
         """
         return (value or "").strip()
 
 
 class StudyPlanCreateSerializer(serializers.Serializer):
-    """Input serializer for creating an immutable study plan."""
+    """Входной сериализатор создания неизменяемого учебного плана."""
 
     name = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
     code = serializers.CharField(max_length=64, allow_blank=False, trim_whitespace=True)
@@ -189,16 +189,16 @@ class StudyPlanCreateSerializer(serializers.Serializer):
     lessons = StudyPlanLessonInputSerializer(many=True, required=False, default=list)
 
     def validate_code(self, value: str) -> str:
-        """Ensure study plan code is unique.
+        """Проверяет уникальность кодового названия учебного плана.
 
         Args:
-            value (str): Trimmed study plan code.
+            value (str): Очищенный код учебного плана.
 
         Returns:
-            str: Validated code string.
+            str: Проверенный код.
 
         Raises:
-            serializers.ValidationError: If a study plan with this code already exists.
+            serializers.ValidationError: Если учебный план с таким кодом уже существует.
         """
         if StudyPlan.objects.filter(code=value).exists():
             raise serializers.ValidationError(
@@ -207,13 +207,13 @@ class StudyPlanCreateSerializer(serializers.Serializer):
         return value
 
     def validate_description(self, value: str | None) -> str:
-        """Normalize null description to an empty string.
+        """Преобразует пустое или null-описание в очищенную строку.
 
         Args:
-            value (str | None): Raw description value.
+            value (str | None): Исходное значение описания.
 
         Returns:
-            str: Trimmed description string.
+            str: Очищенная строка описания.
         """
         return (value or "").strip()
 
@@ -221,34 +221,34 @@ class StudyPlanCreateSerializer(serializers.Serializer):
         self,
         value: list[ClassroomEquipment] | None,
     ) -> list[ClassroomEquipment]:
-        """Normalize null equipment list to an empty list.
+        """Преобразует null-список оборудования в пустой список.
 
         Args:
-            value (list[ClassroomEquipment] | None): Equipment objects or None.
+            value (list[ClassroomEquipment] | None): Объекты оборудования или None.
 
         Returns:
-            list[ClassroomEquipment]: Normalized list of equipment objects.
+            list[ClassroomEquipment]: Нормализованный список оборудования.
         """
         return value or []
 
 
 class StudyPlanCopySerializer(serializers.Serializer):
-    """Input serializer for cloning an existing study plan."""
+    """Входной сериализатор клонирования существующего учебного плана."""
 
     name = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
     code = serializers.CharField(max_length=64, allow_blank=False, trim_whitespace=True)
 
     def validate_code(self, value: str) -> str:
-        """Ensure the cloned study plan code is unique.
+        """Проверяет уникальность кодового названия копии учебного плана.
 
         Args:
-            value (str): Trimmed study plan code.
+            value (str): Очищенный код учебного плана.
 
         Returns:
-            str: Validated code string.
+            str: Проверенный код.
 
         Raises:
-            serializers.ValidationError: If a study plan with this code already exists.
+            serializers.ValidationError: Если учебный план с таким кодом уже существует.
         """
         if StudyPlan.objects.filter(code=value).exists():
             raise serializers.ValidationError(
@@ -258,12 +258,12 @@ class StudyPlanCopySerializer(serializers.Serializer):
 
 
 # ---------------------------------------------------------------------------
-# Study plan output serializers
+# Выходные сериализаторы учебного плана
 # ---------------------------------------------------------------------------
 
 
 class StudyPlanEquipmentOutputSerializer(serializers.ModelSerializer):
-    """Output serializer for a study plan's required equipment item."""
+    """Выходной сериализатор требуемого оснащения учебного плана."""
 
     code = serializers.CharField(source="equipment_type.code", read_only=True)
     name = serializers.CharField(source="equipment_type.name", read_only=True)
@@ -274,7 +274,7 @@ class StudyPlanEquipmentOutputSerializer(serializers.ModelSerializer):
 
 
 class StudyPlanLessonLinkOutputSerializer(serializers.ModelSerializer):
-    """Output serializer for a lesson material link."""
+    """Выходной сериализатор ссылки на материал урока."""
 
     class Meta:
         model = StudyPlanLessonLink
@@ -282,7 +282,7 @@ class StudyPlanLessonLinkOutputSerializer(serializers.ModelSerializer):
 
 
 class StudyPlanHomeworkLinkOutputSerializer(serializers.ModelSerializer):
-    """Output serializer for a homework reference link."""
+    """Выходной сериализатор ссылки на материалы домашнего задания."""
 
     class Meta:
         model = StudyPlanHomeworkLink
@@ -290,7 +290,7 @@ class StudyPlanHomeworkLinkOutputSerializer(serializers.ModelSerializer):
 
 
 class StudyPlanCheckpointLinkOutputSerializer(serializers.ModelSerializer):
-    """Output serializer for a checkpoint reference link."""
+    """Выходной сериализатор ссылки на материалы контрольной точки."""
 
     class Meta:
         model = StudyPlanCheckpointLink
@@ -298,7 +298,7 @@ class StudyPlanCheckpointLinkOutputSerializer(serializers.ModelSerializer):
 
 
 class StudyPlanHomeworkOutputSerializer(serializers.ModelSerializer):
-    """Output serializer for a lesson homework task with links."""
+    """Выходной сериализатор домашнего задания урока со ссылками."""
 
     links = StudyPlanHomeworkLinkOutputSerializer(many=True, read_only=True)
 
@@ -308,7 +308,7 @@ class StudyPlanHomeworkOutputSerializer(serializers.ModelSerializer):
 
 
 class StudyPlanCheckpointOutputSerializer(serializers.ModelSerializer):
-    """Output serializer for a lesson checkpoint with links."""
+    """Выходной сериализатор контрольной точки урока со ссылками."""
 
     links = StudyPlanCheckpointLinkOutputSerializer(many=True, read_only=True)
 
@@ -318,7 +318,7 @@ class StudyPlanCheckpointOutputSerializer(serializers.ModelSerializer):
 
 
 class StudyPlanLessonOutputSerializer(serializers.ModelSerializer):
-    """Output serializer for a study plan lesson with links, homeworks, and checkpoints."""
+    """Выходной сериализатор урока учебного плана со ссылками, ДЗ и контрольными точками."""
 
     links = StudyPlanLessonLinkOutputSerializer(many=True, read_only=True)
     homeworks = StudyPlanHomeworkOutputSerializer(many=True, read_only=True)
@@ -338,7 +338,7 @@ class StudyPlanLessonOutputSerializer(serializers.ModelSerializer):
 
 
 class StudyPlanListSerializer(serializers.ModelSerializer):
-    """Output serializer for the study plans list table."""
+    """Выходной сериализатор строки таблицы списка учебных планов."""
 
     language_name = serializers.CharField(source="language.name", read_only=True)
     level_code = serializers.CharField(source="level.code", read_only=True)
@@ -376,7 +376,7 @@ class StudyPlanListSerializer(serializers.ModelSerializer):
 
 
 class StudyPlanDetailSerializer(StudyPlanListSerializer):
-    """Detailed output serializer for a study plan passport and lesson curriculum."""
+    """Детальный выходной сериализатор паспорта и программы уроков учебного плана."""
 
     equipment = StudyPlanEquipmentOutputSerializer(
         source="equipment_links",

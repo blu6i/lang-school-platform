@@ -144,6 +144,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "src.core.pagination.StandardResultsSetPagination",
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "src.core.exceptions.api_exception_handler",
 }
 
 # JWT_SIGNING_KEY отделён от SECRET_KEY для production и задаётся через переменные окружения.

@@ -1,4 +1,4 @@
-"""API views for academic process entities (study groups and study plans)."""
+"""Представления API для учебного процесса (учебные группы и учебные планы)."""
 from typing import Any
 
 from django.db.models import Count, Q, QuerySet
@@ -22,14 +22,14 @@ from src.education.services import archive_study_plan, copy_study_plan, create_s
 
 
 def _parse_int_list(params: Any, key: str) -> list[int]:
-    """Parse single, repeated, or comma-separated integer query params.
+    """Разбирает одиночный, повторяющийся или разделённый запятыми список целых ID.
 
     Args:
-        params (Any): DRF query_params QueryDict.
-        key (str): Query parameter name.
+        params (Any): Словарь query-параметров DRF (QueryDict).
+        key (str): Имя параметра запроса.
 
     Returns:
-        list[int]: Parsed positive integer IDs.
+        list[int]: Список положительных целых идентификаторов.
     """
     raw_values = params.getlist(key) if hasattr(params, "getlist") else []
     if not raw_values and (single := params.get(key)):
@@ -44,14 +44,14 @@ def _parse_int_list(params: Any, key: str) -> list[int]:
 
 
 def _parse_str_list(params: Any, key: str) -> list[str]:
-    """Parse single, repeated, or comma-separated string query params.
+    """Разбирает одиночный, повторяющийся или разделённый запятыми список строковых значений.
 
     Args:
-        params (Any): DRF query_params QueryDict.
-        key (str): Query parameter name.
+        params (Any): Словарь query-параметров DRF (QueryDict).
+        key (str): Имя параметра запроса.
 
     Returns:
-        list[str]: Parsed non-empty tokens excluding 'all'.
+        list[str]: Список непустых токенов (исключая `'all'`).
     """
     raw_values = params.getlist(key) if hasattr(params, "getlist") else []
     if not raw_values and (single := params.get(key)):
@@ -66,10 +66,10 @@ def _parse_str_list(params: Any, key: str) -> list[str]:
 
 
 def _annotated_study_plans_queryset() -> QuerySet[StudyPlan]:
-    """Return base StudyPlan queryset with select_related and count annotations.
+    """Возвращает базовый QuerySet учебных планов с предзагрузкой и счётчиками.
 
     Returns:
-        QuerySet[StudyPlan]: Annotated StudyPlan queryset.
+        QuerySet[StudyPlan]: Аннотированный QuerySet `StudyPlan`.
     """
     return StudyPlan.objects.select_related(
         "language",
@@ -87,10 +87,10 @@ def _annotated_study_plans_queryset() -> QuerySet[StudyPlan]:
 
 
 def _detail_study_plan_queryset() -> QuerySet[StudyPlan]:
-    """Return StudyPlan queryset prefetched for detailed serialization.
+    """Возвращает QuerySet учебных планов с предзагрузкой для детальной сериализации.
 
     Returns:
-        QuerySet[StudyPlan]: Prefetched and annotated StudyPlan queryset.
+        QuerySet[StudyPlan]: Предзагруженный и аннотированный QuerySet `StudyPlan`.
     """
     return _annotated_study_plans_queryset().prefetch_related(
         "equipment_links__equipment_type",
@@ -101,18 +101,18 @@ def _detail_study_plan_queryset() -> QuerySet[StudyPlan]:
 
 
 class StudyGroupListView(APIView):
-    """Return paginated list of study groups with filtering and occupancy."""
+    """Возвращает пагинированный список учебных групп с фильтрацией и заполняемостью."""
 
     permission_classes = (IsManager,)
 
     def get(self, request: Request) -> Response:
-        """Return paginated study groups filtered by query parameters.
+        """Возвращает пагинированный список учебных групп с фильтрацией по параметрам.
 
         Args:
-            request (Request): Authorized HTTP request with optional filter params.
+            request (Request): Авторизованный HTTP-запрос с опциональными фильтрами.
 
         Returns:
-            Response: Paginated study group list response.
+            Response: Пагинированный список учебных групп.
         """
         qs = StudyGroup.objects.select_related(
             "language",
@@ -151,18 +151,18 @@ class StudyGroupListView(APIView):
 
 
 class StudyPlanListCreateView(APIView):
-    """List study plans with filters/tab counts or create a new immutable study plan."""
+    """Возвращает список учебных планов с фильтрами/счётчиками или создаёт новый УМК."""
 
     permission_classes = (IsManager,)
 
     def get(self, request: Request) -> Response:
-        """Return paginated study plans with status counts and filtering.
+        """Возвращает пагинированный список учебных планов со счётчиками статусов.
 
         Args:
-            request (Request): Authorized HTTP request with optional query filters.
+            request (Request): Авторизованный HTTP-запрос с опциональными фильтрами.
 
         Returns:
-            Response: Paginated study plans response including tab counters.
+            Response: Пагинированный список учебных планов со счётчиками вкладок.
         """
         base_qs = _annotated_study_plans_queryset()
         params = request.query_params
@@ -200,13 +200,13 @@ class StudyPlanListCreateView(APIView):
         return response
 
     def post(self, request: Request) -> Response:
-        """Create a new study plan with equipment, lessons, homeworks, and checkpoints.
+        """Создаёт новый учебный план с оснащением, уроками, ДЗ и контрольными точками.
 
         Args:
-            request (Request): Authorized HTTP request containing the study plan payload.
+            request (Request): Авторизованный HTTP-запрос с данными учебного плана.
 
         Returns:
-            Response: Created study plan detail payload with HTTP 201 status.
+            Response: Детальные данные созданного учебного плана со статусом HTTP 201.
         """
         serializer = StudyPlanCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -219,38 +219,38 @@ class StudyPlanListCreateView(APIView):
 
 
 class StudyPlanDetailView(APIView):
-    """Read-only view for a single study plan (editing after creation is forbidden)."""
+    """Представление только для чтения учебного плана (редактирование после создания запрещено)."""
 
     permission_classes = (IsManager,)
 
     def get(self, request: Request, pk: int) -> Response:
-        """Return full details of a study plan including passport and lessons.
+        """Возвращает полную информацию об учебном плане, включая паспорт и уроки.
 
         Args:
-            request (Request): Authorized HTTP request.
-            pk (int): Primary key of the study plan.
+            request (Request): Авторизованный HTTP-запрос.
+            pk (int): Первичный ключ учебного плана.
 
         Returns:
-            Response: Detailed study plan representation.
+            Response: Детальное представление учебного плана.
         """
         plan = get_object_or_404(_detail_study_plan_queryset(), pk=pk)
         return Response(StudyPlanDetailSerializer(plan).data)
 
 
 class StudyPlanArchiveView(APIView):
-    """Archive an active study plan."""
+    """Архивация активного учебного плана."""
 
     permission_classes = (IsManager,)
 
     def post(self, request: Request, pk: int) -> Response:
-        """Mark the target study plan as archived.
+        """Переводит указанный учебный план в архив.
 
         Args:
-            request (Request): Authorized HTTP request.
-            pk (int): Primary key of the study plan.
+            request (Request): Авторизованный HTTP-запрос.
+            pk (int): Первичный ключ учебного плана.
 
         Returns:
-            Response: Updated study plan detail representation.
+            Response: Обновлённое детальное представление учебного плана.
         """
         plan = get_object_or_404(StudyPlan, pk=pk)
         archive_study_plan(plan)
@@ -259,19 +259,19 @@ class StudyPlanArchiveView(APIView):
 
 
 class StudyPlanCopyView(APIView):
-    """Clone an existing study plan under a new name and code."""
+    """Клонирование существующего учебного плана с новым названием и кодом."""
 
     permission_classes = (IsManager,)
 
     def post(self, request: Request, pk: int) -> Response:
-        """Create a deep copy of the target study plan.
+        """Создаёт глубокую копию указанного учебного плана.
 
         Args:
-            request (Request): Authorized HTTP request with `name` and `code`.
-            pk (int): Primary key of the source study plan.
+            request (Request): Авторизованный HTTP-запрос с `name` и `code`.
+            pk (int): Первичный ключ исходного учебного плана.
 
         Returns:
-            Response: Newly created study plan clone with HTTP 201 status.
+            Response: Созданный клон учебного плана со статусом HTTP 201.
         """
         source = get_object_or_404(StudyPlan, pk=pk)
         serializer = StudyPlanCopySerializer(data=request.data)
@@ -289,19 +289,19 @@ class StudyPlanCopyView(APIView):
 
 
 class StudyPlanGroupsListView(APIView):
-    """Return study groups attached to a specific study plan."""
+    """Список учебных групп, привязанных к конкретному учебному плану."""
 
     permission_classes = (IsManager,)
 
     def get(self, request: Request, pk: int) -> Response:
-        """Return paginated study groups attached to the given study plan.
+        """Возвращает пагинированный список учебных групп, привязанных к учебному плану.
 
         Args:
-            request (Request): Authorized HTTP request with optional `search` and `status`.
-            pk (int): Primary key of the study plan.
+            request (Request): Авторизованный HTTP-запрос с опциональными `search` и `status`.
+            pk (int): Первичный ключ учебного плана.
 
         Returns:
-            Response: Paginated list of attached study groups.
+            Response: Пагинированный список привязанных учебных групп.
         """
         get_object_or_404(StudyPlan, pk=pk)
         qs = (

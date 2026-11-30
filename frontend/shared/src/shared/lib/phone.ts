@@ -102,3 +102,11 @@ export function formatPhoneMaskWithSlots(raw: string): string {
   const padded = digits.padEnd(10, "_");
   return `(${padded.slice(0, 3)}) ${padded.slice(3, 6)}-${padded.slice(6, 8)}-${padded.slice(8, 10)}`;
 }
+
+/** Formats a phone number for read-only UI output. */
+export function formatPhoneDisplay(raw: string | null | undefined, fallback = "—"): string {
+  if (!raw) return fallback;
+  const digits = extractPhoneDigits(raw);
+  if (!digits) return raw;
+  return `+7 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 8)}-${digits.slice(8, 10)}`;
+}

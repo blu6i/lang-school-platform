@@ -39,3 +39,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+exclude = ["**/migrations/**"]
+
+[tool.ruff.lint]
+ignore = ["EXE002"]

@@ -1,4 +1,4 @@
-"""Domain services for study plan lifecycle operations."""
+"""Доменные сервисы жизненного цикла учебных планов."""
 from typing import Any
 
 from django.db import IntegrityError, transaction
@@ -19,16 +19,16 @@ from src.education.models import (
 
 @transaction.atomic
 def create_study_plan(validated_data: dict[str, Any]) -> StudyPlan:
-    """Create a study plan with nested equipment, lessons, homeworks, and checkpoints.
+    """Создаёт учебный план с оснащением, уроками, ДЗ и контрольными точками.
 
     Args:
-        validated_data (dict[str, Any]): Validated payload from StudyPlanCreateSerializer.
+        validated_data (dict[str, Any]): Проверенные данные из StudyPlanCreateSerializer.
 
     Returns:
-        StudyPlan: Newly created StudyPlan instance.
+        StudyPlan: Созданный экземпляр StudyPlan.
 
     Raises:
-        ValidationError: If a uniqueness constraint (e.g., duplicate code) is violated.
+        ValidationError: Если нарушено ограничение уникальности (например, дубликат кода).
     """
     equipment_list = validated_data.pop("equipment_ids", [])
     lessons_data = validated_data.pop("lessons", [])
@@ -40,7 +40,7 @@ def create_study_plan(validated_data: dict[str, Any]) -> StudyPlan:
             {"code": ["Учебный план с таким кодовым названием уже существует."]}
         ) from exc
 
-    # Deduplicate equipment items while preserving the user-selected order.
+    # Удаляем дубликаты оснащения, сохраняя выбранный пользователем порядок.
     seen_equipment_ids: set[int] = set()
     equipment_links: list[StudyPlanEquipment] = []
     for eq in equipment_list:
@@ -125,16 +125,16 @@ def create_study_plan(validated_data: dict[str, Any]) -> StudyPlan:
 
 @transaction.atomic
 def archive_study_plan(plan: StudyPlan) -> StudyPlan:
-    """Archive an active study plan so it is unavailable for new groups.
+    """Архивирует активный учебный план, делая его недоступным для новых групп.
 
     Args:
-        plan (StudyPlan): Target StudyPlan instance.
+        plan (StudyPlan): Целевой экземпляр StudyPlan.
 
     Returns:
-        StudyPlan: Updated archived StudyPlan instance.
+        StudyPlan: Обновлённый архивированный экземпляр StudyPlan.
 
     Raises:
-        ValidationError: If the study plan is already archived.
+        ValidationError: Если учебный план уже находится в архиве.
     """
     locked_plan = StudyPlan.objects.select_for_update().get(pk=plan.pk)
     if not locked_plan.is_active:
@@ -148,18 +148,18 @@ def archive_study_plan(plan: StudyPlan) -> StudyPlan:
 
 @transaction.atomic
 def copy_study_plan(source: StudyPlan, *, name: str, code: str) -> StudyPlan:
-    """Create a deep copy of an existing study plan with a new name and code.
+    """Создаёт глубокую копию существующего учебного плана с новым названием и кодом.
 
     Args:
-        source (StudyPlan): Source StudyPlan instance to clone.
-        name (str): Display name for the new study plan.
-        code (str): Unique code for the new study plan.
+        source (StudyPlan): Исходный экземпляр StudyPlan для копирования.
+        name (str): Отображаемое название нового учебного плана.
+        code (str): Уникальный код нового учебного плана.
 
     Returns:
-        StudyPlan: Newly created active StudyPlan clone.
+        StudyPlan: Созданный активный клон StudyPlan.
 
     Raises:
-        ValidationError: If the provided code already exists.
+        ValidationError: Если указанный код уже существует.
     """
     source_full = (
         StudyPlan.objects.select_related("language", "level", "age_category")

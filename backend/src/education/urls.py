@@ -1,4 +1,4 @@
-"""URL routes for academic process endpoints."""
+"""Маршруты API учебного процесса."""
 from django.urls import path
 
 from src.education.views import (

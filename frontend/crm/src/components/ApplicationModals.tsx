@@ -14,6 +14,7 @@ import {
   StatusBadge,
   type StatusBadgeStatus,
   type StudyGroupItem,
+  parseRuDateToIso,
   useRelationTypes,
 } from "@lang-school/shared";
 
@@ -22,13 +23,6 @@ export interface SubjectOption {
   fullName: string;
   isChild: boolean;
   subtitle: string;
-}
-
-function toIsoDate(ruDate: string): string | null {
-  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(ruDate.trim());
-  if (!match) return null;
-  const [, d, m, y] = match;
-  return `${y}-${m}-${d}`;
 }
 
 function getInitials(fullName: string): string {
@@ -161,7 +155,7 @@ export function AddChildModal({
     e.preventDefault();
     setLocalError(null);
 
-    const isoBirth = toIsoDate(birthDate);
+    const isoBirth = parseRuDateToIso(birthDate);
     if (!lastName.trim() || !firstName.trim() || !isoBirth || !relationTypeId) {
       setLocalError(
         "Заполните фамилию, имя, дату рождения (ДД.ММ.ГГГГ) и степень родства.",

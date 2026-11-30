@@ -24,9 +24,12 @@ export { extractApiError } from "./shared/lib/apiError";
 export { cn } from "./shared/lib/utils";
 export {
   extractPhoneDigits,
+  formatPhoneDisplay,
   formatPhoneMask,
   normalizePhone,
 } from "./shared/lib/phone";
+export { parseRuDateToIso } from "./shared/lib/date";
+export { formatLessonsCount } from "./shared/lib/plural";
 export {
   ActivityCalendar,
   ActivityDayCell,
@@ -190,6 +193,7 @@ export {
   formatUserFullName,
   type FullNameSource,
 } from "./entities/user/lib/formatUserName";
+export { formatUserRole, USER_ROLE_LABELS } from "./entities/user/lib/labels";
 export {
   UserWelcomeCard,
   type UserWelcomeCardProps,
@@ -201,6 +205,7 @@ export {
   type AuthLoadingScreenProps,
 } from "./features/auth/AuthLoadingScreen";
 export { AuthFlow, type AuthFlowProps } from "./features/auth/AuthFlow";
+export { AuthErrorScreen, type AuthErrorScreenProps } from "./features/auth/AuthErrorScreen";
 export { LoginForm, type LoginFormProps } from "./features/auth/LoginForm";
 export {
   LogoutButton,

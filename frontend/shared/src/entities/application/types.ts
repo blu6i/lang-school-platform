@@ -8,29 +8,6 @@ export type ApplicationStatus =
   | "rejected"
   | "canceled";
 
-export interface Application {
-  id: number;
-  full_name: string;
-  email: string;
-  phone: string;
-  language_id: number;
-  level_id: number | null;
-  study_format_id: number | null;
-  status: ApplicationStatus;
-  comment: string;
-  created_at: string;
-}
-
-export interface ApplicationCreatePayload {
-  full_name: string;
-  email: string;
-  phone: string;
-  language_id: number;
-  level_id?: number;
-  study_format_id?: number;
-  comment?: string;
-}
-
 export interface GuestApplicant {
   id: number;
   first_name: string;

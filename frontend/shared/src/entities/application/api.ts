@@ -11,10 +11,8 @@ import {
   RelatedApplicationBriefSchema,
 } from "./schemas";
 import type {
-  Application,
   ApplicationCreateClientPayload,
   ApplicationCreateClientResponse,
-  ApplicationCreatePayload,
   ApplicationEnrollPayload,
   ApplicationEnrollResponse,
   ApplicationNotePayload,
@@ -26,21 +24,6 @@ import type {
   PublicApplicationCreatePayload,
   RelatedApplicationBrief,
 } from "./types";
-
-export async function getApplications(): Promise<Application[]> {
-  const { data } = await apiClient.get<Application[]>("/admissions/applications/");
-  return data;
-}
-
-export async function createApplication(
-  payload: ApplicationCreatePayload,
-): Promise<Application> {
-  const { data } = await apiClient.post<Application>(
-    "/admissions/applications/",
-    payload,
-  );
-  return data;
-}
 
 export async function createPublicApplication(
   payload: PublicApplicationCreatePayload,

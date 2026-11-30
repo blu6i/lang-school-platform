@@ -35,11 +35,9 @@ export function GuestApplicationSection() {
   });
 
   const activeGuestPdnVersion =
-    legalDocsQuery.data?.find((doc) => doc.doc_type === "guest_pdn")?.version ??
-    "1.0";
+    legalDocsQuery.data?.find((doc) => doc.doc_type === "guest_pdn");
   const activeGuestMarketingVersion =
-    legalDocsQuery.data?.find((doc) => doc.doc_type === "guest_marketing")
-      ?.version ?? "1.0";
+    legalDocsQuery.data?.find((doc) => doc.doc_type === "guest_marketing");
 
   const mutation = useMutation({
     mutationFn: createPublicApplication,
@@ -62,6 +60,19 @@ export function GuestApplicationSection() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    if (legalDocsQuery.isLoading) {
+      setFormError("Загрузка документов согласия ещё не завершена.");
+      return;
+    }
+    if (legalDocsQuery.isError || !activeGuestPdnVersion) {
+      setFormError("Не удалось загрузить политику конфиденциальности. Повторите попытку позже.");
+      return;
+    }
+    if (marketingConsentAccepted && !activeGuestMarketingVersion) {
+      setFormError("Не удалось загрузить условия информационных рассылок.");
+      return;
+    }
 
     if (!name.trim() || !phone.trim()) {
       setFormError("Пожалуйста, заполните все обязательные поля (*).");
@@ -87,9 +98,9 @@ export function GuestApplicationSection() {
       client_description: comment.trim(),
       consent_accepted: consentAccepted,
       sign_method: "checkbox",
-      document_version: activeGuestPdnVersion,
+      document_version: activeGuestPdnVersion.version,
       marketing_consent_accepted: marketingConsentAccepted,
-      marketing_document_version: activeGuestMarketingVersion,
+      marketing_document_version: activeGuestMarketingVersion?.version ?? "",
     });
   };
 
@@ -141,7 +152,7 @@ export function GuestApplicationSection() {
         </div>
 
         {/* Feedback Form Card (235:2638) */}
-        <form
+          <form
           onSubmit={handleSubmit}
           className="flex w-full flex-col gap-5 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-8 shadow-[0px_10px_28px_0px_rgba(26,31,43,0.06)] lg:max-w-[540px]"
         >
@@ -211,7 +222,8 @@ export function GuestApplicationSection() {
             type="submit"
             variant="primary"
             size="lg"
-            loading={mutation.isPending}
+            loading={mutation.isPending || legalDocsQuery.isLoading}
+            disabled={legalDocsQuery.isLoading || legalDocsQuery.isError}
             className="w-full"
           >
             Отправить

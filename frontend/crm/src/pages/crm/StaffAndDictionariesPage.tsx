@@ -30,6 +30,7 @@ import {
   deleteLanguage,
   deleteLevel,
   deleteStaffPosition,
+  extractApiError,
   RowActionsMenu,
   RowActionsTrigger,
   updateAgeCategory,
@@ -133,25 +134,6 @@ const DICTIONARY_CONFIGS: Record<CodeNameDictionaryKind, DictionaryConfig> = {
     namePlaceholder: "Например, Преподаватель",
   },
 };
-
-function extractApiError(err: unknown, fallback: string): string {
-  const data = (
-    err as {
-      response?: {
-        data?: Record<string, unknown>;
-      };
-    }
-  )?.response?.data;
-  if (!data || typeof data !== "object") return fallback;
-  if (typeof data.detail === "string" && data.detail) return data.detail;
-  for (const val of Object.values(data)) {
-    if (typeof val === "string" && val) return val;
-    if (Array.isArray(val) && typeof val[0] === "string" && val[0]) {
-      return val[0];
-    }
-  }
-  return fallback;
-}
 
 interface DictionaryColumn<TRow> {
   key: string;

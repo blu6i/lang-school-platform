@@ -7,6 +7,8 @@ import {
   IconButton,
   LogoutButton,
   type User,
+  type UserRole,
+  USER_ROLE_LABELS,
   useAuth,
 } from "@lang-school/shared";
 
@@ -14,43 +16,58 @@ interface NavItem {
   label: string;
   to: string;
   icon: string;
+  roles?: UserRole[];
 }
 
 interface NavGroup {
   title: string;
   items: NavItem[];
+  roles?: UserRole[];
 }
+
+const MANAGER_ROLES: UserRole[] = ["admin", "manager"];
 
 const NAV_GROUPS: NavGroup[] = [
   {
     title: "Оперативный блок",
     items: [
       { label: "Рабочий стол", to: "/", icon: figmaIcons.dashboard },
-      { label: "Заявки", to: "/applications", icon: figmaIcons.inbox },
-      { label: "Расписание и календарь", to: "/schedule", icon: figmaIcons.calendar },
+      {
+        label: "Заявки",
+        to: "/applications",
+        icon: figmaIcons.inbox,
+        roles: MANAGER_ROLES,
+      },
     ],
   },
   {
     title: "Учебный процесс",
     items: [
-      { label: "Учебные группы", to: "/groups", icon: figmaIcons.users },
-      { label: "Учебные планы", to: "/study-plans", icon: figmaIcons.book },
-      { label: "Преподаватели", to: "/teachers", icon: figmaIcons.teacher },
-      { label: "Кабинеты", to: "/classrooms", icon: figmaIcons.door },
+      { label: "Учебные группы", to: "/groups", icon: figmaIcons.users, roles: MANAGER_ROLES },
+      { label: "Учебные планы", to: "/study-plans", icon: figmaIcons.book, roles: MANAGER_ROLES },
+      { label: "Кабинеты", to: "/classrooms", icon: figmaIcons.door, roles: MANAGER_ROLES },
     ],
   },
   {
     title: "Клиентская база",
     items: [
-      { label: "Клиенты и представители", to: "/clients", icon: figmaIcons.contacts },
-      { label: "Сертификаты", to: "/certificates", icon: figmaIcons.certificate },
+      {
+        label: "Клиенты и представители",
+        to: "/clients",
+        icon: figmaIcons.contacts,
+        roles: MANAGER_ROLES,
+      },
     ],
   },
   {
     title: "Администрирование",
     items: [
-      { label: "Справочники и настройки", to: "/staff", icon: figmaIcons.settings },
-      { label: "Журнал событий", to: "/gradebook", icon: figmaIcons.history },
+      {
+        label: "Справочники и настройки",
+        to: "/staff",
+        icon: figmaIcons.settings,
+        roles: MANAGER_ROLES,
+      },
     ],
   },
 ];
@@ -65,21 +82,13 @@ function formatShortName(user: User | null): string {
   return user.email ?? user.primary_phone ?? "Пользователь";
 }
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: "Старший администратор",
-  manager: "Менеджер",
-  teacher: "Преподаватель",
-  student: "Ученик",
-  user: "Пользователь",
-};
-
 export interface CrmLayoutProps {
   children: ReactNode;
 }
 
 export function CrmLayout({ children }: CrmLayoutProps) {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -124,7 +133,12 @@ export function CrmLayout({ children }: CrmLayoutProps) {
 
         {/* Navigation */}
         <nav className="flex flex-1 flex-col overflow-y-auto">
-          {NAV_GROUPS.map((group, groupIndex) => (
+          {NAV_GROUPS.map((group, groupIndex) => {
+            const items = group.items.filter(
+              (item) => !item.roles || hasRole(item.roles),
+            );
+            if (items.length === 0) return null;
+            return (
             <div key={group.title}>
               {groupIndex > 0 && (
                 <div className={collapsed ? "py-[6px] px-[10px]" : "px-[8px] py-[10px]"}>
@@ -141,7 +155,7 @@ export function CrmLayout({ children }: CrmLayoutProps) {
                   </div>
                 )}
 
-                {group.items.map((item) => (
+                {items.map((item) => (
                   <NavLink
                     key={item.to}
                     to={item.to}
@@ -159,7 +173,8 @@ export function CrmLayout({ children }: CrmLayoutProps) {
                 ))}
               </div>
             </div>
-          ))}
+            );
+          })}
         </nav>
       </aside>
 
@@ -172,6 +187,7 @@ export function CrmLayout({ children }: CrmLayoutProps) {
               variant="primary"
               size="md"
               onClick={() => navigate("/clients/new")}
+              hidden={!hasRole(MANAGER_ROLES)}
               leadingIcon={<img src={figmaIcons.plus} alt="" className="size-5 shrink-0" />}
             >
               Добавить клиента
@@ -184,7 +200,7 @@ export function CrmLayout({ children }: CrmLayoutProps) {
                 {formatShortName(user)}
               </span>
               <span className="text-[11px] leading-[14px] text-[var(--text-muted,#718096)]">
-                {(user?.role && ROLE_LABELS[user.role]) || "Сотрудник"}
+                {(user?.role && USER_ROLE_LABELS[user.role]) || "Сотрудник"}
               </span>
             </div>
 

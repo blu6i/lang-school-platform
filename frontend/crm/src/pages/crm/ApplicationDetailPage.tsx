@@ -23,10 +23,12 @@ import {
   createClientFromApplication,
   duplicateApplication,
   enrollApplication,
+  extractApiError,
   formatPhoneMask,
   getApplicationById,
   Input,
   normalizePhone,
+  parseRuDateToIso,
   StatusBadge,
   type StatusBadgeStatus,
   type StudyGroupItem,
@@ -76,24 +78,6 @@ function formatAuditDescription(description: string): string {
   );
 }
 
-function toIsoDate(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(trimmed);
-  if (!match) return null;
-  const [, d, m, y] = match;
-  const dt = new Date(Number(y), Number(m) - 1, Number(d));
-  if (
-    dt.getFullYear() !== Number(y) ||
-    dt.getMonth() !== Number(m) - 1 ||
-    dt.getDate() !== Number(d)
-  ) {
-    return null;
-  }
-  return `${y}-${m}-${d}`;
-}
-
 function calculateAgeFromIso(isoDate: string | null): number | null {
   if (!isoDate) return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
@@ -110,22 +94,6 @@ function calculateAgeFromIso(isoDate: string | null): number | null {
     age -= 1;
   }
   return age >= 0 ? age : null;
-}
-
-function extractApiError(err: unknown, fallback: string): string {
-  const data = (err as { response?: { data?: unknown } })?.response?.data;
-  if (!data || typeof data !== "object") return fallback;
-  const record = data as Record<string, unknown>;
-  if (typeof record.detail === "string") return record.detail;
-  const messages: string[] = [];
-  for (const [field, val] of Object.entries(record)) {
-    if (Array.isArray(val)) {
-      messages.push(`${field}: ${val.join(", ")}`);
-    } else if (typeof val === "string") {
-      messages.push(`${field}: ${val}`);
-    }
-  }
-  return messages.length > 0 ? messages.join("; ") : fallback;
 }
 
 export function ApplicationDetailPage() {
@@ -214,7 +182,7 @@ export function ApplicationDetailPage() {
   }, [app]);
 
   const handleBirthDateBlur = () => {
-    const iso = toIsoDate(birthDate);
+    const iso = parseRuDateToIso(birthDate);
     setComputedAge(calculateAgeFromIso(iso));
   };
 
@@ -284,7 +252,7 @@ export function ApplicationDetailPage() {
   const createClientMutation = useMutation({
     mutationFn: () => {
       const trimmedBirth = birthDate.trim();
-      const isoBirth = toIsoDate(trimmedBirth);
+      const isoBirth = parseRuDateToIso(trimmedBirth);
       if (!isoBirth) {
         throw new Error("INVALID_BIRTH_DATE");
       }
@@ -916,7 +884,7 @@ export function ApplicationDetailPage() {
                 value={birthDate}
                 onChange={(e) => {
                   setBirthDate(e.target.value);
-                  const iso = toIsoDate(e.target.value);
+                  const iso = parseRuDateToIso(e.target.value);
                   if (iso) setComputedAge(calculateAgeFromIso(iso));
                 }}
                 onBlur={handleBirthDateBlur}

@@ -20,6 +20,7 @@ import {
   DataTable,
   type DataTableColumn,
   deleteClassroom,
+  extractApiError,
   FilterChip,
   getClassrooms,
   MultiSelectFilterField,
@@ -42,25 +43,6 @@ import {
 } from "../../components/ClassroomModals";
 
 type ClassroomStatusTab = "all" | "free" | "repair" | "archived";
-
-function extractClassroomApiError(err: unknown, fallback: string): string {
-  const data = (
-    err as {
-      response?: {
-        data?: Record<string, unknown>;
-      };
-    }
-  )?.response?.data;
-  if (!data || typeof data !== "object") return fallback;
-  if (typeof data.detail === "string" && data.detail) return data.detail;
-  for (const val of Object.values(data)) {
-    if (typeof val === "string" && val) return val;
-    if (Array.isArray(val) && typeof val[0] === "string" && val[0]) {
-      return val[0];
-    }
-  }
-  return fallback;
-}
 
 export function ClassroomsListPage() {
   const navigate = useNavigate();
@@ -161,7 +143,7 @@ export function ClassroomsListPage() {
     },
     onError: (err) => {
       toast.error(
-        extractClassroomApiError(err, "Не удалось сохранить кабинет."),
+        extractApiError(err, "Не удалось сохранить кабинет."),
       );
     },
   });
@@ -185,7 +167,7 @@ export function ClassroomsListPage() {
     },
     onError: (err) => {
       toast.error(
-        extractClassroomApiError(err, "Не удалось вывести кабинет на ремонт."),
+        extractApiError(err, "Не удалось вывести кабинет на ремонт."),
       );
     },
   });
@@ -215,7 +197,7 @@ export function ClassroomsListPage() {
     },
     onError: (err) => {
       toast.error(
-        extractClassroomApiError(err, "Не удалось изменить статус кабинета."),
+        extractApiError(err, "Не удалось изменить статус кабинета."),
       );
     },
   });
@@ -244,7 +226,7 @@ export function ClassroomsListPage() {
         invalidateClassrooms();
       }
       toast.error(
-        extractClassroomApiError(
+          extractApiError(
           err,
           "Не удалось удалить кабинет (возможно, он используется в группах).",
         ),
