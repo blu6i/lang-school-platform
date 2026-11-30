@@ -45,6 +45,7 @@ downloads/
 eggs/
 .eggs/
 lib/
+!/frontend/shared/src/shared/lib/
 lib64/
 parts/
 sdist/
