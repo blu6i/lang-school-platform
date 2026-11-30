@@ -554,19 +554,17 @@ export function StudyPlanDetailPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <FilterChip
-              label="Статус"
-              value={
-                groupStatusFilter.length === 0
-                  ? "Все"
-                  : groupStatusFilter
-                      .map((st) => GROUP_STATUS_LABELS[st] ?? st)
-                      .join(", ")
-              }
-              onRemove={() => setGroupStatusFilter([])}
-            />
-          </div>
+          {groupStatusFilter.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <FilterChip
+                label="Статус"
+                value={groupStatusFilter
+                  .map((st) => GROUP_STATUS_LABELS[st] ?? st)
+                  .join(", ")}
+                onRemove={() => setGroupStatusFilter([])}
+              />
+            </div>
+          )}
 
           <div className="overflow-x-auto rounded-[10px] border border-[#ebe8df]">
             <table className="w-full min-w-[720px] border-collapse text-left">

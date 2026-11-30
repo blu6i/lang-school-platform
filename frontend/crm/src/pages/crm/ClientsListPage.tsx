@@ -214,64 +214,45 @@ export function ClientsListPage() {
     },
   ];
 
-  const filterChips = (
-    <>
-      <FilterChip
-        label="Возраст"
-        value={
-          categoryFilter === "child"
-            ? "Несовершеннолетние"
-            : categoryFilter === "adult"
-              ? "Взрослые (18+)"
-              : "Все"
-        }
-        onRemove={
-          categoryFilter
-            ? () => {
-                setCategoryFilter("");
-                setPage(1);
-              }
-            : undefined
-        }
-      />
-      <FilterChip
-        label="Группа"
-        value={
-          groupFilter === "true"
-            ? "Назначена"
-            : groupFilter === "false"
-              ? "Не назначена"
-              : "Все"
-        }
-        onRemove={
-          groupFilter
-            ? () => {
-                setGroupFilter("");
-                setPage(1);
-              }
-            : undefined
-        }
-      />
-      <FilterChip
-        label="Согласие ПДн"
-        value={
-          pdnFilter === "true"
-            ? "Подписано"
-            : pdnFilter === "false"
-              ? "Не подписано"
-              : "Все"
-        }
-        onRemove={
-          pdnFilter
-            ? () => {
-                setPdnFilter("");
-                setPage(1);
-              }
-            : undefined
-        }
-      />
-    </>
-  );
+  const filterChips =
+    categoryFilter || groupFilter || pdnFilter ? (
+      <>
+        {categoryFilter && (
+          <FilterChip
+            label="Возраст"
+            value={
+              categoryFilter === "child"
+                ? "Несовершеннолетние"
+                : "Взрослые (18+)"
+            }
+            onRemove={() => {
+              setCategoryFilter("");
+              setPage(1);
+            }}
+          />
+        )}
+        {groupFilter && (
+          <FilterChip
+            label="Группа"
+            value={groupFilter === "true" ? "Назначена" : "Не назначена"}
+            onRemove={() => {
+              setGroupFilter("");
+              setPage(1);
+            }}
+          />
+        )}
+        {pdnFilter && (
+          <FilterChip
+            label="Согласие ПДн"
+            value={pdnFilter === "true" ? "Подписано" : "Не подписано"}
+            onRemove={() => {
+              setPdnFilter("");
+              setPage(1);
+            }}
+          />
+        )}
+      </>
+    ) : undefined;
 
   return (
     <section className="relative space-y-4">

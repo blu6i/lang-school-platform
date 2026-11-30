@@ -306,32 +306,42 @@ export function StudyPlansListPage() {
           />
         }
         filterChips={
-          <>
-            <FilterChip
-              label="Язык"
-              value={selectedLanguageLabel}
-              onRemove={() => {
-                setLanguageIds([]);
-                setPage(1);
-              }}
-            />
-            <FilterChip
-              label="Уровень"
-              value={selectedLevelLabel}
-              onRemove={() => {
-                setLevelIds([]);
-                setPage(1);
-              }}
-            />
-            <FilterChip
-              label="Возраст"
-              value={selectedAgeLabel}
-              onRemove={() => {
-                setAgeCategoryIds([]);
-                setPage(1);
-              }}
-            />
-          </>
+          languageIds.length > 0 ||
+          levelIds.length > 0 ||
+          ageCategoryIds.length > 0 ? (
+            <>
+              {languageIds.length > 0 && (
+                <FilterChip
+                  label="Язык"
+                  value={selectedLanguageLabel}
+                  onRemove={() => {
+                    setLanguageIds([]);
+                    setPage(1);
+                  }}
+                />
+              )}
+              {levelIds.length > 0 && (
+                <FilterChip
+                  label="Уровень"
+                  value={selectedLevelLabel}
+                  onRemove={() => {
+                    setLevelIds([]);
+                    setPage(1);
+                  }}
+                />
+              )}
+              {ageCategoryIds.length > 0 && (
+                <FilterChip
+                  label="Возраст"
+                  value={selectedAgeLabel}
+                  onRemove={() => {
+                    setAgeCategoryIds([]);
+                    setPage(1);
+                  }}
+                />
+              )}
+            </>
+          ) : undefined
         }
         page={page}
         totalPages={totalPages}

@@ -1043,21 +1043,19 @@ export function ClassroomDetailPage() {
             </TableFilterMenu>
           }
           filterChips={
-            <FilterChip
-              label="Статус"
-              value={
-                groupsStatusFilter === "open_set"
-                  ? "Открыт набор"
-                  : groupsStatusFilter === "active"
-                    ? "Активные"
-                    : groupsStatusFilter === "archived"
-                      ? "В архиве"
-                      : "Все"
-              }
-              onRemove={
-                groupsStatusFilter ? () => setGroupsStatusFilter("") : undefined
-              }
-            />
+            groupsStatusFilter ? (
+              <FilterChip
+                label="Статус"
+                value={
+                  groupsStatusFilter === "open_set"
+                    ? "Открыт набор"
+                    : groupsStatusFilter === "active"
+                      ? "Активные"
+                      : "В архиве"
+                }
+                onRemove={() => setGroupsStatusFilter("")}
+              />
+            ) : undefined
           }
           totalItems={filteredGroups.length}
           emptyText={

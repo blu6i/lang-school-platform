@@ -262,25 +262,32 @@ export function ClassroomsListPage() {
     (e) => String(e.id) === equipmentFilter,
   )?.name;
 
-  const filterChips = (
-    <>
-      <FilterChip
-        label="Этаж"
-        value={floorFilter ? `${floorFilter} этаж` : "Все этажи"}
-        onRemove={floorFilter ? () => setFloorFilter("") : undefined}
-      />
-      <FilterChip
-        label="Вместимость"
-        value={minCapacity ? `от ${minCapacity} мест` : "Любая"}
-        onRemove={minCapacity ? () => setMinCapacity("") : undefined}
-      />
-      <FilterChip
-        label="Оборудование"
-        value={selectedEquipmentName ?? "Любое"}
-        onRemove={equipmentFilter ? () => setEquipmentFilter("") : undefined}
-      />
-    </>
-  );
+  const filterChips =
+    floorFilter || minCapacity || equipmentFilter ? (
+      <>
+        {floorFilter && (
+          <FilterChip
+            label="Этаж"
+            value={`${floorFilter} этаж`}
+            onRemove={() => setFloorFilter("")}
+          />
+        )}
+        {minCapacity && (
+          <FilterChip
+            label="Вместимость"
+            value={`от ${minCapacity} мест`}
+            onRemove={() => setMinCapacity("")}
+          />
+        )}
+        {equipmentFilter && selectedEquipmentName && (
+          <FilterChip
+            label="Оборудование"
+            value={selectedEquipmentName}
+            onRemove={() => setEquipmentFilter("")}
+          />
+        )}
+      </>
+    ) : undefined;
 
   const columns: DataTableColumn<Classroom>[] = [
     {
