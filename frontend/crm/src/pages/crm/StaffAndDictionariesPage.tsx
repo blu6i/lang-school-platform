@@ -282,9 +282,14 @@ function DictionaryTableCard<TRow extends { id: number }>({
                   <button
                     type="button"
                     aria-label="Действия с записью"
-                    onClick={(e) =>
-                      setMenuState({ item, anchorEl: e.currentTarget })
-                    }
+                    onClick={(e) => {
+                      const anchorEl = e.currentTarget;
+                      setMenuState((prev) =>
+                        prev?.item.id === item.id
+                          ? null
+                          : { item, anchorEl },
+                      );
+                    }}
                     className="inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] text-[var(--text-secondary,#4a5568)] transition-colors hover:bg-[var(--surface-card-subtle,#faf9f5)] hover:text-[var(--text-primary,#1a202c)]"
                   >
                     <Menu className="size-4" />

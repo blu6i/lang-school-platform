@@ -1,10 +1,12 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Archive,
   Edit3,
   Eye,
   Menu,
   Plus,
+  RotateCcw,
   Trash2,
   Wrench,
 } from "lucide-react";
@@ -188,14 +190,59 @@ export function ClassroomsListPage() {
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => deleteClassroom(id),
-    onSuccess: () => {
-      toast.success("Кабинет удалён.");
+  const archiveMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: number; isActive: boolean }) =>
+      updateClassroom(id, { is_active: isActive }),
+    onSuccess: (updated, vars) => {
+      toast.success(
+        vars.isActive
+          ? "Кабинет восстановлен из архива."
+          : "Кабинет перенесён в архив.",
+      );
       setActionsMenu(null);
+      queryClient.setQueryData<Classroom[]>(
+        ["dictionaries", "classrooms-management"],
+        (prev) =>
+          prev
+            ? prev.map((item) =>
+                item.id === updated.id
+                  ? { ...item, is_active: updated.is_active }
+                  : item,
+              )
+            : prev,
+      );
       invalidateClassrooms();
     },
     onError: (err) => {
+      toast.error(
+        extractClassroomApiError(err, "Не удалось изменить статус кабинета."),
+      );
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteClassroom(id),
+    onSuccess: (_data, deletedId) => {
+      toast.success("Кабинет удалён.");
+      setActionsMenu(null);
+      queryClient.setQueryData<Classroom[]>(
+        ["dictionaries", "classrooms-management"],
+        (prev) =>
+          prev ? prev.filter((item) => item.id !== deletedId) : prev,
+      );
+      invalidateClassrooms();
+    },
+    onError: (err, deletedId) => {
+      const statusCode = (err as { response?: { status?: number } })?.response
+        ?.status;
+      if (statusCode === 404) {
+        queryClient.setQueryData<Classroom[]>(
+          ["dictionaries", "classrooms-management"],
+          (prev) =>
+            prev ? prev.filter((item) => item.id !== deletedId) : prev,
+        );
+        invalidateClassrooms();
+      }
       toast.error(
         extractClassroomApiError(
           err,
@@ -390,12 +437,14 @@ export function ClassroomsListPage() {
       render: (row) => (
         <button
           type="button"
-          onClick={(e) =>
-            setActionsMenu({
-              classroom: row,
-              anchorEl: e.currentTarget,
-            })
-          }
+          onClick={(e) => {
+            const anchorEl = e.currentTarget;
+            setActionsMenu((prev) =>
+              prev?.classroom.id === row.id
+                ? null
+                : { classroom: row, anchorEl },
+            );
+          }}
           className="inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] text-[var(--text-secondary,#4a5568)] transition-colors hover:bg-[var(--surface-hover,#f1efea)]"
           aria-label={`Действия для ${row.name}`}
         >
@@ -548,10 +597,38 @@ export function ClassroomsListPage() {
                 },
               },
               {
+                id: "archive",
+                label: actionsMenu.classroom.is_active
+                  ? "Архивировать"
+                  : "Восстановить из архива",
+                icon: actionsMenu.classroom.is_active ? (
+                  <Archive className="size-4" />
+                ) : (
+                  <RotateCcw className="size-4" />
+                ),
+                disabled: archiveMutation.isPending,
+                onClick: () => {
+                  const classroom = actionsMenu.classroom;
+                  setActionsMenu(null);
+                  if (classroom.is_active && (classroom.groups_count ?? 0) > 0) {
+                    setBlockedModal({
+                      classroom,
+                      actionLabel: "архивировать кабинет",
+                    });
+                  } else {
+                    archiveMutation.mutate({
+                      id: classroom.id,
+                      isActive: !classroom.is_active,
+                    });
+                  }
+                },
+              },
+              {
                 id: "delete",
                 label: "Удалить кабинет",
                 icon: <Trash2 className="size-4" />,
                 variant: "danger",
+                disabled: deleteMutation.isPending,
                 onClick: () => {
                   const classroom = actionsMenu.classroom;
                   setActionsMenu(null);

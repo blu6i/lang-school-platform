@@ -230,9 +230,12 @@ export function StudyPlansListPage() {
           <button
             type="button"
             aria-label={`Действия для плана ${row.name}`}
-            onClick={(e) =>
-              setActionsMenu({ plan: row, anchorEl: e.currentTarget })
-            }
+            onClick={(e) => {
+              const anchorEl = e.currentTarget;
+              setActionsMenu((prev) =>
+                prev?.plan.id === row.id ? null : { plan: row, anchorEl },
+              );
+            }}
             className="inline-flex size-7 items-center justify-center rounded-[6px] text-[var(--text-secondary,#4a5568)] transition-colors hover:bg-[var(--surface-hover,#f1efea)]"
           >
             <Menu className="size-4" />
