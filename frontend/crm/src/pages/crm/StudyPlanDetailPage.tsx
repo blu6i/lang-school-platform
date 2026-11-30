@@ -652,6 +652,7 @@ export function StudyPlanDetailPage() {
               <Input
                 fieldType="select"
                 label="Статус группы"
+                placeholder=""
                 value={draftGroupStatus}
                 onChange={(e) => setDraftGroupStatus(e.target.value)}
                 options={[

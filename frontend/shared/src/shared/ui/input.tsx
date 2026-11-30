@@ -440,7 +440,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               !resolvedLeadingIcon && "pl-[var(--space-sm,12px)]",
             )}
           >
-            {resolvedPlaceholder && (
+            {resolvedPlaceholder && !options?.some((opt) => opt.value === "") && (
               <option value="" disabled>
                 {resolvedPlaceholder}
               </option>

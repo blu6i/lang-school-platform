@@ -378,15 +378,12 @@ export function StudyPlanCreatePage() {
               value={languageId}
               onChange={(e) => setLanguageId(e.target.value)}
               placeholder="Выберите язык"
-              options={[
-                { value: "", label: "Выберите язык" },
-                ...(languages.data ?? [])
-                  .filter((item) => item.is_active)
-                  .map((lang) => ({
-                    value: String(lang.id),
-                    label: lang.name,
-                  })),
-              ]}
+              options={(languages.data ?? [])
+                .filter((item) => item.is_active)
+                .map((lang) => ({
+                  value: String(lang.id),
+                  label: lang.name,
+                }))}
             />
             <Input
               fieldType="select"
@@ -395,15 +392,12 @@ export function StudyPlanCreatePage() {
               value={levelId}
               onChange={(e) => setLevelId(e.target.value)}
               placeholder="Выберите уровень"
-              options={[
-                { value: "", label: "Выберите уровень" },
-                ...(levels.data ?? [])
-                  .filter((item) => item.is_active)
-                  .map((lvl) => ({
-                    value: String(lvl.id),
-                    label: `${lvl.name} (${lvl.code})`,
-                  })),
-              ]}
+              options={(levels.data ?? [])
+                .filter((item) => item.is_active)
+                .map((lvl) => ({
+                  value: String(lvl.id),
+                  label: `${lvl.name} (${lvl.code})`,
+                }))}
             />
             <Input
               fieldType="select"
@@ -412,15 +406,12 @@ export function StudyPlanCreatePage() {
               value={ageCategoryId}
               onChange={(e) => setAgeCategoryId(e.target.value)}
               placeholder="Выберите возрастную группу"
-              options={[
-                { value: "", label: "Выберите категорию" },
-                ...(ageCategories.data ?? [])
-                  .filter((item) => item.is_active)
-                  .map((cat) => ({
-                    value: String(cat.id),
-                    label: `${cat.name} (${cat.age_from}–${cat.age_to})`,
-                  })),
-              ]}
+              options={(ageCategories.data ?? [])
+                .filter((item) => item.is_active)
+                .map((cat) => ({
+                  value: String(cat.id),
+                  label: `${cat.name} (${cat.age_from}–${cat.age_to})`,
+                }))}
             />
             <Input
               label="Макс. учащихся"

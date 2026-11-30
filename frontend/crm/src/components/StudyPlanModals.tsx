@@ -252,7 +252,7 @@ export function StudyPlanFiltersDropdown({
         label="Язык"
         value={draftLanguage}
         onChange={(e) => setDraftLanguage(e.target.value)}
-        placeholder="Все языки"
+        placeholder=""
         options={[
           { value: "", label: "Все языки" },
           ...languages.map((lang) => ({
@@ -267,7 +267,7 @@ export function StudyPlanFiltersDropdown({
         label="Уровень"
         value={draftLevel}
         onChange={(e) => setDraftLevel(e.target.value)}
-        placeholder="Все уровни"
+        placeholder=""
         options={[
           { value: "", label: "Все уровни" },
           ...levels.map((lvl) => ({
@@ -282,7 +282,7 @@ export function StudyPlanFiltersDropdown({
         label="Возрастная категория"
         value={draftAgeCategory}
         onChange={(e) => setDraftAgeCategory(e.target.value)}
-        placeholder="Все категории"
+        placeholder=""
         options={[
           { value: "", label: "Все категории" },
           ...ageCategories.map((cat) => ({
