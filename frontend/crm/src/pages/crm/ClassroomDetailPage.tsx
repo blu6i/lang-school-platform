@@ -142,6 +142,7 @@ export function ClassroomDetailPage() {
   >("");
   const [historySearch, setHistorySearch] = React.useState("");
   const [isEditingParams, setIsEditingParams] = React.useState(false);
+  const [isEditingEquipment, setIsEditingEquipment] = React.useState(false);
   const [editName, setEditName] = React.useState("");
   const [editFloor, setEditFloor] = React.useState("");
   const [editAreaSqm, setEditAreaSqm] = React.useState("");
@@ -763,26 +764,54 @@ export function ClassroomDetailPage() {
           <div className="space-y-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-white px-6 py-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
-                Закрепленное оборудование (Инвентарная ведомость)
+                Закрепленное оборудование
               </h2>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                leadingIcon={<Plus className="size-4" />}
-                onClick={() => setEquipmentModalOpen(true)}
-              >
-                Добавить инвентарь
-              </Button>
+              {isEditingEquipment ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<Plus className="size-4" />}
+                    onClick={() => setEquipmentModalOpen(true)}
+                  >
+                    Добавить инвентарь
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setIsEditingEquipment(false)}
+                  >
+                    Готово
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon={<Edit3 className="size-3.5" />}
+                  onClick={() => setIsEditingEquipment(true)}
+                >
+                  Редактировать
+                </Button>
+              )}
             </div>
 
             <div className="overflow-hidden rounded-[10px] border border-[var(--border-subtle,#ebe8df)]">
-              <div className="grid grid-cols-[1fr_140px_120px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted,#718096)]">
+              <div
+                className={
+                  isEditingEquipment
+                    ? "grid grid-cols-[1fr_140px_120px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted,#718096)]"
+                    : "grid grid-cols-[1fr_140px_120px_140px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-2.5 text-[12px] font-medium text-[var(--text-muted,#718096)]"
+                }
+              >
                 <span>Наименование инвентаря</span>
                 <span>Код</span>
                 <span>Количество</span>
                 <span>Статус исправности</span>
-                <span className="text-right" />
+                {isEditingEquipment && <span className="text-right" />}
               </div>
 
               {equipmentItems.length === 0 ? (
@@ -793,11 +822,15 @@ export function ClassroomDetailPage() {
                 equipmentItems.map((item, idx) => (
                   <div
                     key={item.id}
-                    className={
+                    className={`${
+                      isEditingEquipment
+                        ? "grid grid-cols-[1fr_140px_120px_140px_48px]"
+                        : "grid grid-cols-[1fr_140px_120px_140px]"
+                    } items-center gap-4 px-4 py-3 text-[13px] ${
                       idx < equipmentItems.length - 1
-                        ? "grid grid-cols-[1fr_140px_120px_140px_48px] items-center gap-4 border-b border-[var(--border-subtle,#ebe8df)] px-4 py-3 text-[13px]"
-                        : "grid grid-cols-[1fr_140px_120px_140px_48px] items-center gap-4 px-4 py-3 text-[13px]"
-                    }
+                        ? "border-b border-[var(--border-subtle,#ebe8df)]"
+                        : ""
+                    }`}
                   >
                     <span className="font-medium text-[var(--text-primary,#1a202c)]">
                       {item.equipment_name}
@@ -806,41 +839,49 @@ export function ClassroomDetailPage() {
                       {item.equipment_code}
                     </span>
                     <div>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={999}
-                        defaultValue={String(item.quantity)}
-                        onBlur={(e) => {
-                          const nextQty = Math.max(
-                            1,
-                            Number(e.target.value) || 1,
-                          );
-                          if (nextQty !== item.quantity) {
-                            updateEquipmentQtyMutation.mutate({
-                              linkId: item.id,
-                              quantity: nextQty,
-                            });
-                          }
-                        }}
-                        containerClassName="w-[90px]"
-                      />
+                      {isEditingEquipment ? (
+                        <Input
+                          type="number"
+                          min={1}
+                          max={999}
+                          defaultValue={String(item.quantity)}
+                          onBlur={(e) => {
+                            const nextQty = Math.max(
+                              1,
+                              Number(e.target.value) || 1,
+                            );
+                            if (nextQty !== item.quantity) {
+                              updateEquipmentQtyMutation.mutate({
+                                linkId: item.id,
+                                quantity: nextQty,
+                              });
+                            }
+                          }}
+                          containerClassName="w-[90px]"
+                        />
+                      ) : (
+                        <span className="text-[var(--text-primary,#1a202c)]">
+                          {item.quantity} шт.
+                        </span>
+                      )}
                     </div>
                     <div>
                       <StatusBadge status="active" label="Исправно" />
                     </div>
-                    <div className="flex justify-end">
-                      <IconButton
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={removeEquipmentMutation.isPending}
-                        aria-label={`Удалить ${item.equipment_name}`}
-                        onClick={() => removeEquipmentMutation.mutate(item.id)}
-                      >
-                        <X className="size-4" />
-                      </IconButton>
-                    </div>
+                    {isEditingEquipment && (
+                      <div className="flex justify-end">
+                        <IconButton
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={removeEquipmentMutation.isPending}
+                          aria-label={`Удалить ${item.equipment_name}`}
+                          onClick={() => removeEquipmentMutation.mutate(item.id)}
+                        >
+                          <X className="size-4" />
+                        </IconButton>
+                      </div>
+                    )}
                   </div>
                 ))
               )}
