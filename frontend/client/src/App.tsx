@@ -10,6 +10,7 @@ import {
 
 import {
   AuthFlow,
+  AuthErrorScreen,
   AuthLoadingScreen,
   LogoutButton,
   useAuth,
@@ -27,7 +28,14 @@ const queryClient = new QueryClient();
 
 function ClientAppShell() {
   const location = useLocation();
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    isLoading,
+    isError: authError,
+    retryAuth,
+    hasStoredSession,
+  } = useAuth();
 
   if (location.pathname === "/feedback" || location.pathname === "/apply") {
     return <FeedbackPage />;
@@ -39,6 +47,10 @@ function ClientAppShell() {
 
   if (isLoading) {
     return <AuthLoadingScreen />;
+  }
+
+  if (authError && hasStoredSession) {
+    return <AuthErrorScreen onRetry={() => void retryAuth()} />;
   }
 
   if (!isAuthenticated) {

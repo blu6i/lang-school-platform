@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 
 import {
   AuthFlow,
+  AuthErrorScreen,
   AuthLoadingScreen,
   ToastProvider,
   useAuth,
@@ -29,10 +30,21 @@ import { WelcomePage } from "./pages/crm/WelcomePage";
 const queryClient = new QueryClient();
 
 function CrmAppShell() {
-  const { isAuthenticated, isLoading, hasRole } = useAuth();
+  const {
+    isAuthenticated,
+    isLoading,
+    isError: authError,
+    retryAuth,
+    hasStoredSession,
+    hasRole,
+  } = useAuth();
 
   if (isLoading) {
     return <AuthLoadingScreen />;
+  }
+
+  if (authError && hasStoredSession) {
+    return <AuthErrorScreen onRetry={() => void retryAuth()} />;
   }
 
   if (!isAuthenticated) {

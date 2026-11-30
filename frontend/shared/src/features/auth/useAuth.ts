@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 
 import { getCurrentUser } from "../../entities/user/api";
 import type { UserRole } from "../../entities/user/types";
@@ -31,9 +32,12 @@ export function useAuth() {
       }
       try {
         return await getCurrentUser();
-      } catch {
-        tokenStorage.clear();
-        return null;
+      } catch (error) {
+        if (axios.isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0)) {
+          tokenStorage.clear();
+          return null;
+        }
+        throw error;
       }
     },
     retry: false,
@@ -46,8 +50,13 @@ export function useAuth() {
         portal,
       });
       tokenStorage.set(response.data);
-      const user = await getCurrentUser();
-      return { user, tokens: response.data };
+      try {
+        const user = await getCurrentUser();
+        return { user, tokens: response.data };
+      } catch (error) {
+        tokenStorage.clear();
+        throw error;
+      }
     },
     onSuccess: ({ user }) => {
       queryClient.setQueryData(["auth", "me", portal], user);
@@ -65,7 +74,7 @@ export function useAuth() {
         tokenStorage.clear();
       }
     },
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.setQueryData(["auth", "me", portal], null);
       queryClient.clear();
     },
@@ -80,6 +89,9 @@ export function useAuth() {
   return {
     user: userQuery.data ?? null,
     isLoading: userQuery.isLoading,
+    isError: userQuery.isError,
+    retryAuth: userQuery.refetch,
+    hasStoredSession: Boolean(tokenStorage.get()?.access),
     isAuthenticated: Boolean(userQuery.data),
     login: loginMutation.mutateAsync,
     logout: logoutMutation.mutateAsync,

@@ -201,6 +201,7 @@ export {
   type AuthLoadingScreenProps,
 } from "./features/auth/AuthLoadingScreen";
 export { AuthFlow, type AuthFlowProps } from "./features/auth/AuthFlow";
+export { AuthErrorScreen, type AuthErrorScreenProps } from "./features/auth/AuthErrorScreen";
 export { LoginForm, type LoginFormProps } from "./features/auth/LoginForm";
 export {
   LogoutButton,
