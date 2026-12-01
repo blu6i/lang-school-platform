@@ -6,6 +6,7 @@ COMPOSE_DEV = $(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml
 .PHONY: help
 help:
 	@echo "Доступные команды (Docker):"
+	@echo "  init                    Создать .env из .env.example (если ещё не создан)"
 	@echo "  up                      Запустить все сервисы в фоновом режиме"
 	@echo "  dev                     Развернуть dev-среду (сборка, запуск, uv sync, migrate)"
 	@echo "  down                    Остановить все сервисы"
@@ -13,6 +14,7 @@ help:
 	@echo "  restart                 Перезапустить все сервисы"
 	@echo "  logs                    Выводить журналы всех сервисов"
 	@echo "  ps                      Показать запущенные контейнеры"
+	@echo "  migrate                 Применить миграции Django (алиас backend-migrate)"
 	@echo "  backend-sync            Синхронизировать зависимости Python через uv в контейнере"
 	@echo "  backend-migrate         Применить миграции Django в контейнере"
 	@echo "  backend-makemigrations  Создать новые миграции Django в контейнере"
@@ -32,6 +34,10 @@ help:
 
 .env:
 	@test -f .env || cp .env.example .env
+
+.PHONY: init
+init: .env
+	@echo ".env готов (создан из .env.example, если отсутствовал)"
 
 .PHONY: up
 up: .env
@@ -66,6 +72,9 @@ ps:
 .PHONY: backend-sync
 backend-sync:
 	$(COMPOSE) exec backend uv sync
+
+.PHONY: migrate
+migrate: backend-migrate
 
 .PHONY: backend-migrate
 backend-migrate:
