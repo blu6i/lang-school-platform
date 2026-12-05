@@ -458,7 +458,12 @@ export function StudyGroupDetailPage() {
                       <span className="inline-flex size-[36px] shrink-0 items-center justify-center rounded-[8px] bg-[#2d5a4c] text-[12px] font-semibold text-white">
                         {info.label}
                       </span>
-                      <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+                      <div
+                        className="grid flex-1 gap-2 overflow-x-auto"
+                        style={{
+                          gridTemplateColumns: `repeat(${Math.max(info.items.length, 1)}, minmax(120px, 1fr))`,
+                        }}
+                      >
                         {info.items.map((slot) => (
                           <div
                             key={slot.id}
