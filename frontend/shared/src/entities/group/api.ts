@@ -1,6 +1,21 @@
 import { apiClient } from "../../shared/api/axios";
 import type {
+  CreateStudyGroupPayload,
+  EligibleClientsResponse,
   Group,
+  GroupJournalResponse,
+  GroupMemberItem,
+  GroupMembersResponse,
+  GroupScheduleItem,
+  GroupSchedulesResponse,
+  NextGroupCodeResponse,
+  ScheduleRescheduleCheckPayload,
+  ScheduleReschedulePayload,
+  SetJournalCommentPayload,
+  SetJournalGradePayload,
+  StudyGroupCollisionCheckPayload,
+  StudyGroupCollisionCheckResponse,
+  StudyGroupDetail,
   StudyGroupListParams,
   StudyGroupListResponse,
 } from "./types";
@@ -22,5 +37,162 @@ export async function getStudyGroups(
 
 export async function getGroupById(id: number): Promise<Group> {
   const { data } = await apiClient.get<Group>(`/education/groups/${id}/`);
+  return data;
+}
+
+export async function getStudyGroupDetail(id: number): Promise<StudyGroupDetail> {
+  const { data } = await apiClient.get<StudyGroupDetail>(
+    `/education/groups/${id}/`,
+  );
+  return data;
+}
+
+export async function getNextStudyGroupCode(
+  studyPlanId: number,
+): Promise<NextGroupCodeResponse> {
+  const { data } = await apiClient.get<NextGroupCodeResponse>(
+    "/education/groups/next-code/",
+    { params: { study_plan: studyPlanId } },
+  );
+  return data;
+}
+
+export async function checkStudyGroupCollisions(
+  payload: StudyGroupCollisionCheckPayload,
+): Promise<StudyGroupCollisionCheckResponse> {
+  const { data } = await apiClient.post<StudyGroupCollisionCheckResponse>(
+    "/education/groups/check-collisions/",
+    payload,
+  );
+  return data;
+}
+
+export async function createStudyGroup(
+  payload: CreateStudyGroupPayload,
+): Promise<StudyGroupDetail> {
+  const { data } = await apiClient.post<StudyGroupDetail>(
+    "/education/groups/",
+    payload,
+  );
+  return data;
+}
+
+export async function archiveStudyGroup(id: number): Promise<StudyGroupDetail> {
+  const { data } = await apiClient.post<StudyGroupDetail>(
+    `/education/groups/${id}/archive/`,
+    {},
+  );
+  return data;
+}
+
+export async function getGroupMembers(
+  groupId: number,
+  params?: { search?: string },
+): Promise<GroupMembersResponse> {
+  const { data } = await apiClient.get<GroupMembersResponse>(
+    `/education/groups/${groupId}/members/`,
+    { params },
+  );
+  return data;
+}
+
+export async function getEligibleGroupClients(
+  groupId: number,
+  params?: { search?: string },
+): Promise<EligibleClientsResponse> {
+  const { data } = await apiClient.get<EligibleClientsResponse>(
+    `/education/groups/${groupId}/eligible-clients/`,
+    { params },
+  );
+  return data;
+}
+
+export async function addGroupMember(
+  groupId: number,
+  clientId: number,
+): Promise<GroupMemberItem> {
+  const { data } = await apiClient.post<GroupMemberItem>(
+    `/education/groups/${groupId}/members/`,
+    { client_id: clientId },
+  );
+  return data;
+}
+
+export async function removeGroupMember(
+  groupId: number,
+  memberId: number,
+  reason = "",
+): Promise<void> {
+  await apiClient.delete(`/education/groups/${groupId}/members/${memberId}/`, {
+    data: { reason },
+  });
+}
+
+export async function getGroupSchedules(
+  groupId: number,
+  params?: { status?: string; date_from?: string; date_to?: string },
+): Promise<GroupSchedulesResponse> {
+  const { data } = await apiClient.get<GroupSchedulesResponse>(
+    `/education/groups/${groupId}/schedules/`,
+    { params },
+  );
+  return data;
+}
+
+export async function checkScheduleCollisions(
+  scheduleId: number,
+  payload: ScheduleRescheduleCheckPayload,
+): Promise<{ has_collisions: boolean; collisions: StudyGroupCollisionCheckResponse["collisions"] }> {
+  const { data } = await apiClient.post<{
+    has_collisions: boolean;
+    collisions: StudyGroupCollisionCheckResponse["collisions"];
+  }>(`/education/schedules/${scheduleId}/check-collisions/`, payload);
+  return data;
+}
+
+export async function rescheduleGroupLesson(
+  scheduleId: number,
+  payload: ScheduleReschedulePayload,
+): Promise<GroupScheduleItem> {
+  const { data } = await apiClient.post<GroupScheduleItem>(
+    `/education/schedules/${scheduleId}/reschedule/`,
+    payload,
+  );
+  return data;
+}
+
+export async function getGroupJournal(
+  groupId: number,
+  params?: { search?: string; date_from?: string; date_to?: string },
+): Promise<GroupJournalResponse> {
+  const { data } = await apiClient.get<GroupJournalResponse>(
+    `/education/groups/${groupId}/journal/`,
+    { params },
+  );
+  return data;
+}
+
+export async function setGroupJournalGrade(
+  groupId: number,
+  payload: SetJournalGradePayload,
+): Promise<{ target_type: string; target_id?: number; value: string | null; action: string }> {
+  const { data } = await apiClient.post<{
+    target_type: string;
+    target_id?: number;
+    value: string | null;
+    action: string;
+  }>(`/education/groups/${groupId}/journal/grade/`, payload);
+  return data;
+}
+
+export async function setGroupJournalComment(
+  groupId: number,
+  payload: SetJournalCommentPayload,
+): Promise<{ schedule_id: number; client_id: number; comment: string }> {
+  const { data } = await apiClient.post<{
+    schedule_id: number;
+    client_id: number;
+    comment: string;
+  }>(`/education/groups/${groupId}/journal/comment/`, payload);
   return data;
 }

@@ -43,7 +43,12 @@ const NAV_GROUPS: NavGroup[] = [
   {
     title: "Учебный процесс",
     items: [
-      { label: "Учебные группы", to: "/groups", icon: figmaIcons.users, roles: MANAGER_ROLES },
+      {
+        label: "Учебные группы",
+        to: "/groups",
+        icon: figmaIcons.users,
+        roles: ["admin", "manager", "teacher"],
+      },
       { label: "Преподаватели", to: "/teachers", icon: figmaIcons.teacher, roles: MANAGER_ROLES },
       { label: "Учебные планы", to: "/study-plans", icon: figmaIcons.book, roles: MANAGER_ROLES },
       { label: "Кабинеты", to: "/classrooms", icon: figmaIcons.door, roles: MANAGER_ROLES },

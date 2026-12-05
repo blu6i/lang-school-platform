@@ -20,34 +20,281 @@ export interface Group {
   max_students: number;
 }
 
+export type StudyGroupLifecycleStatus = "open_set" | "active" | "archived";
+
 export interface StudyGroupItem {
   id: number;
+  code?: string;
   name: string;
   language: number;
   language_name: string | null;
   level: number | null;
   level_code: string | null;
+  level_name?: string | null;
   age_category: string;
+  age_category_id?: number | null;
+  age_category_name?: string;
   default_teacher: number | null;
   teacher_name: string | null;
   default_classroom: number | null;
   classroom_name: string | null;
+  classroom_floor?: number | null;
   study_plan?: number | null;
   study_plan_name?: string | null;
+  study_plan_code?: string | null;
   schedule_summary: string;
+  start_date?: string | null;
+  end_date?: string | null;
   capacity: number;
   enrolled_count: number;
-  lifecycle_status: string;
+  lifecycle_status: StudyGroupLifecycleStatus | string;
+  archived_at?: string | null;
   created_at?: string;
+}
+
+export interface GroupScheduleSlotItem {
+  id: number;
+  weekday: number;
+  weekday_label: string;
+  bell_slot_id: number;
+  lesson_number: number;
+  start_time: string;
+  end_time: string;
+}
+
+export interface GroupRescheduledItem {
+  schedule_id: number;
+  lesson_number: number | null;
+  topic: string;
+  scheduled_start_at: string;
+  scheduled_end_at: string;
+  classroom_name: string | null;
+  teacher_name: string | null;
+  previous_scheduled_start: string | null;
+  previous_scheduled_end: string | null;
+  previous_classroom_name: string | null;
+  previous_teacher_name: string | null;
+  description: string;
+  changed_at: string | null;
+}
+
+export interface StudyGroupDetail extends StudyGroupItem {
+  lessons_count: number;
+  completed_lessons_count: number;
+  schedule_slots: GroupScheduleSlotItem[];
+  rescheduled_lessons: GroupRescheduledItem[];
+}
+
+export interface StudyGroupStatusCounts {
+  all: number;
+  active: number;
+  open_set: number;
+  archived: number;
 }
 
 export interface StudyGroupListParams {
   page?: number;
-  language?: number;
-  level?: number;
-  age_category?: string;
+  page_size?: number;
+  language?: string | number;
+  level?: string | number;
+  age_category?: string | number;
   status?: string;
   search?: string;
 }
 
-export type StudyGroupListResponse = PaginatedResponse<StudyGroupItem>;
+export interface StudyGroupListResponse extends PaginatedResponse<StudyGroupItem> {
+  counts?: StudyGroupStatusCounts;
+}
+
+export interface GroupSlotInput {
+  weekday: number;
+  bell_slot_id: number;
+}
+
+export interface GroupScheduleCollision {
+  date: string;
+  weekday: number;
+  weekday_label: string;
+  bell_slot_id: number;
+  lesson_number: number;
+  start_time: string;
+  end_time: string;
+  type:
+    | "teacher_busy"
+    | "teacher_unavailable"
+    | "classroom_busy"
+    | "classroom_unavailable";
+  detail: string;
+}
+
+export interface StudyGroupCollisionCheckPayload {
+  study_plan_id: number;
+  default_teacher_id: number;
+  default_classroom_id: number;
+  start_date: string;
+  slots: GroupSlotInput[];
+}
+
+export interface StudyGroupCollisionCheckResponse {
+  has_collisions: boolean;
+  end_date: string;
+  lessons_count: number;
+  collisions: GroupScheduleCollision[];
+}
+
+export interface CreateStudyGroupPayload extends StudyGroupCollisionCheckPayload {
+  code: string;
+  lifecycle_status?: "open_set" | "active";
+}
+
+export interface NextGroupCodeResponse {
+  code: string;
+  prefix: string;
+  next_number: number;
+}
+
+export interface GroupMemberItem {
+  id: number;
+  client_id: number;
+  full_name: string;
+  age: number | null;
+  representative_phone: string;
+  enrolled_at: string;
+  is_active: boolean;
+  status: "active" | "archived";
+}
+
+export interface GroupMembersResponse {
+  count: number;
+  capacity: number;
+  results: GroupMemberItem[];
+}
+
+export interface EligibleClientItem {
+  id: number;
+  full_name: string;
+  phone: string;
+  age: number | null;
+  lifecycle_status: string;
+}
+
+export interface EligibleClientsResponse {
+  count: number;
+  age_from: number | null;
+  age_to: number | null;
+  results: EligibleClientItem[];
+}
+
+export interface GroupLessonLinkItem {
+  id: number;
+  title: string;
+  url: string;
+  order: number;
+}
+
+export interface GroupLessonHomeworkItem {
+  id: number;
+  title: string;
+  description: string;
+  order: number;
+  links: GroupLessonLinkItem[];
+}
+
+export interface GroupLessonCheckpointItem {
+  id: number;
+  checkpoint_type: number | null;
+  title: string;
+  threshold_type: string;
+  pass_threshold: number;
+  description: string;
+  order: number;
+  links: GroupLessonLinkItem[];
+}
+
+export interface GroupScheduleItem {
+  id: number;
+  lesson_number: number | null;
+  topic: string;
+  description: string;
+  links: GroupLessonLinkItem[];
+  homeworks: GroupLessonHomeworkItem[];
+  checkpoints: GroupLessonCheckpointItem[];
+  teacher_id: number | null;
+  teacher_name: string | null;
+  classroom_id: number | null;
+  classroom_name: string | null;
+  bell_slot_id: number | null;
+  scheduled_start_at: string;
+  scheduled_end_at: string;
+  status: "planned" | "completed" | "canceled";
+  is_rescheduled: boolean;
+}
+
+export interface GroupSchedulesResponse {
+  count: number;
+  counts: {
+    all: number;
+    upcoming: number;
+    completed: number;
+  };
+  results: GroupScheduleItem[];
+}
+
+export interface ScheduleRescheduleCheckPayload {
+  date: string;
+  bell_slot_id: number;
+  classroom_id?: number | null;
+  teacher_id?: number | null;
+}
+
+export interface ScheduleReschedulePayload extends ScheduleRescheduleCheckPayload {
+  description?: string;
+}
+
+export interface JournalLessonMeta {
+  schedule_id: number;
+  lesson_number: number | null;
+  topic: string;
+  scheduled_start_at: string;
+  status: "planned" | "completed" | "canceled";
+  homeworks: Array<{ id: number; title: string; order: number }>;
+  checkpoints: Array<{ id: number; title: string; order: number }>;
+}
+
+export interface JournalCellData {
+  comment: string;
+  lesson_grade: string | null;
+  homework_grades: Record<string, string>;
+  checkpoint_grades: Record<string, string>;
+}
+
+export interface JournalStudentRow {
+  client_id: number;
+  full_name: string;
+  attended_lessons: number;
+  total_past_lessons: number;
+  attendance_percent: number;
+  cells: Record<string, JournalCellData>;
+}
+
+export interface GroupJournalResponse {
+  group_id: number;
+  is_archived: boolean;
+  lessons: JournalLessonMeta[];
+  students: JournalStudentRow[];
+}
+
+export interface SetJournalGradePayload {
+  schedule_id: number;
+  client_id: number;
+  target_type: "lesson" | "homework" | "checkpoint";
+  target_id?: number | null;
+  value: string | null;
+  description?: string;
+}
+
+export interface SetJournalCommentPayload {
+  schedule_id: number;
+  client_id: number;
+  comment: string;
+}

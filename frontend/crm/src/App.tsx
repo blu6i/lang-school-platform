@@ -22,6 +22,8 @@ import { ClientDetailPage } from "./pages/crm/ClientDetailPage";
 import { ClientsListPage } from "./pages/crm/ClientsListPage";
 import { GroupsManagementPage } from "./pages/crm/GroupsManagementPage";
 import { StaffAndDictionariesPage } from "./pages/crm/StaffAndDictionariesPage";
+import { StudyGroupCreatePage } from "./pages/crm/StudyGroupCreatePage";
+import { StudyGroupDetailPage } from "./pages/crm/StudyGroupDetailPage";
 import { StudyPlanCreatePage } from "./pages/crm/StudyPlanCreatePage";
 import { StudyPlanDetailPage } from "./pages/crm/StudyPlanDetailPage";
 import { StudyPlansListPage } from "./pages/crm/StudyPlansListPage";
@@ -56,6 +58,8 @@ function CrmAppShell() {
 
   const managerRoute = (element: ReactElement) =>
     hasRole(["admin", "manager"]) ? element : <CrmAccessDenied />;
+  const staffRoute = (element: ReactElement) =>
+    hasRole(["admin", "manager", "teacher"]) ? element : <CrmAccessDenied />;
 
   return (
     <CrmLayout>
@@ -66,7 +70,9 @@ function CrmAppShell() {
         <Route path="/clients" element={managerRoute(<ClientsListPage />)} />
         <Route path="/clients/new" element={managerRoute(<ClientCreatePage />)} />
         <Route path="/clients/:id" element={managerRoute(<ClientDetailPage />)} />
-        <Route path="/groups" element={managerRoute(<GroupsManagementPage />)} />
+        <Route path="/groups" element={staffRoute(<GroupsManagementPage />)} />
+        <Route path="/groups/new" element={managerRoute(<StudyGroupCreatePage />)} />
+        <Route path="/groups/:id" element={staffRoute(<StudyGroupDetailPage />)} />
         <Route path="/study-plans" element={managerRoute(<StudyPlansListPage />)} />
         <Route path="/study-plans/new" element={managerRoute(<StudyPlanCreatePage />)} />
         <Route path="/study-plans/:id" element={managerRoute(<StudyPlanDetailPage />)} />
