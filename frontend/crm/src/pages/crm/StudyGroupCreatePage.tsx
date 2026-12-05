@@ -290,6 +290,7 @@ export function StudyGroupCreatePage() {
                 : isSelected
                   ? "selected"
                   : "available",
+            selected: isSelected,
             clickable: true,
           };
         }),

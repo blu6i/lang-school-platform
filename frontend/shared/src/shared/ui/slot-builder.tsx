@@ -56,12 +56,14 @@ export interface TimeChipProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   timeRange: string;
   state?: TimeChipState;
+  selected?: boolean;
   clickable?: boolean;
 }
 
 export function TimeChip({
   timeRange,
   state = "available",
+  selected = false,
   clickable,
   disabled,
   className,
@@ -83,7 +85,9 @@ export function TimeChip({
           "border-[var(--brand-primary,#2d5a4c)] bg-[var(--brand-primary,#2d5a4c)] text-[var(--text-on-dark,#f7fafc)] cursor-pointer",
         state === "occupied" &&
           cn(
-            "border-[var(--border-error,#f5c6cb)] bg-[var(--status-canceled-bg,#fdf0ed)] text-[var(--status-canceled-fg,#c0392b)]",
+            selected
+              ? "border-[var(--status-canceled-fg,#c0392b)] bg-[var(--status-canceled-fg,#c0392b)] text-[var(--text-on-dark,#f7fafc)]"
+              : "border-[var(--border-error,#f5c6cb)] bg-[var(--status-canceled-bg,#fdf0ed)] text-[var(--status-canceled-fg,#c0392b)]",
             isClickable ? "cursor-pointer hover:opacity-90" : "cursor-not-allowed",
           ),
         state === "disabled" &&
@@ -107,6 +111,7 @@ export interface SlotBuilderDayRow {
     id: string;
     timeRange: string;
     state: TimeChipState;
+    selected?: boolean;
     clickable?: boolean;
   }[];
 }
@@ -174,6 +179,7 @@ export function SlotBuilder({
                   key={slot.id}
                   timeRange={slot.timeRange}
                   state={slot.state}
+                  selected={slot.selected}
                   clickable={slot.clickable}
                   className="w-full px-2"
                   onClick={() => onSlotToggle?.(row.dayKey, slot.id)}
