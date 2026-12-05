@@ -1,8 +1,14 @@
 """Маршруты API учебного процесса."""
 from django.urls import path
 
+from src.education.group_views import (
+    StudyGroupArchiveView,
+    StudyGroupCollisionCheckView,
+    StudyGroupDetailView,
+    StudyGroupListCreateView,
+    StudyGroupNextCodeView,
+)
 from src.education.views import (
-    StudyGroupListView,
     StudyPlanArchiveView,
     StudyPlanCopyView,
     StudyPlanDetailView,
@@ -11,7 +17,19 @@ from src.education.views import (
 )
 
 urlpatterns = [
-    path("groups/", StudyGroupListView.as_view(), name="study-group-list"),
+    path("groups/", StudyGroupListCreateView.as_view(), name="study-group-list"),
+    path("groups/next-code/", StudyGroupNextCodeView.as_view(), name="study-group-next-code"),
+    path(
+        "groups/check-collisions/",
+        StudyGroupCollisionCheckView.as_view(),
+        name="study-group-check-collisions",
+    ),
+    path("groups/<int:pk>/", StudyGroupDetailView.as_view(), name="study-group-detail"),
+    path(
+        "groups/<int:pk>/archive/",
+        StudyGroupArchiveView.as_view(),
+        name="study-group-archive",
+    ),
     path("study-plans/", StudyPlanListCreateView.as_view(), name="study-plan-list-create"),
     path("study-plans/<int:pk>/", StudyPlanDetailView.as_view(), name="study-plan-detail"),
     path(

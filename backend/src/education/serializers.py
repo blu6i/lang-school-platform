@@ -18,10 +18,23 @@ from src.education.models import (
 class StudyGroupListSerializer(serializers.ModelSerializer):
     """Сериализатор списка учебных групп с заполняемостью и данными справочников."""
 
+    code = serializers.SerializerMethodField()
     language_name = serializers.CharField(source="language.name", read_only=True, default=None)
     level_code = serializers.CharField(source="level.code", read_only=True, default=None)
+    level_name = serializers.CharField(source="level.name", read_only=True, default=None)
+    age_category_id = serializers.IntegerField(
+        source="age_category_ref_id",
+        read_only=True,
+        default=None,
+    )
+    age_category_name = serializers.SerializerMethodField()
     classroom_name = serializers.CharField(
         source="default_classroom.name",
+        read_only=True,
+        default=None,
+    )
+    classroom_floor = serializers.IntegerField(
+        source="default_classroom.floor",
         read_only=True,
         default=None,
     )
@@ -30,31 +43,55 @@ class StudyGroupListSerializer(serializers.ModelSerializer):
         read_only=True,
         default=None,
     )
+    study_plan_code = serializers.CharField(
+        source="study_plan.code",
+        read_only=True,
+        default=None,
+    )
     teacher_name = serializers.SerializerMethodField()
-    enrolled_count = serializers.IntegerField(read_only=True)
+    enrolled_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = StudyGroup
         fields = (
             "id",
+            "code",
             "name",
             "language",
             "language_name",
             "level",
             "level_code",
+            "level_name",
             "age_category",
+            "age_category_id",
+            "age_category_name",
             "default_teacher",
             "teacher_name",
             "default_classroom",
             "classroom_name",
+            "classroom_floor",
             "study_plan",
             "study_plan_name",
+            "study_plan_code",
             "schedule_summary",
+            "start_date",
+            "end_date",
             "capacity",
             "enrolled_count",
             "lifecycle_status",
+            "archived_at",
             "created_at",
         )
+
+    def get_code(self, obj: StudyGroup) -> str:
+        """Возвращает код группы (или название для обратной совместимости)."""
+        return obj.code or obj.name
+
+    def get_age_category_name(self, obj: StudyGroup) -> str:
+        """Возвращает отображаемое название возрастной категории."""
+        if obj.age_category_ref is not None:
+            return f"{obj.age_category_ref.name} ({obj.age_category_ref.age_from}–{obj.age_category_ref.age_to} лет)"
+        return obj.age_category or "—"
 
     def get_teacher_name(self, obj: StudyGroup) -> str | None:
         """Возвращает полное отображаемое имя основного преподавателя группы.

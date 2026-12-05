@@ -1,0 +1,488 @@
+"""Бизнес-логика учебных групп: генерация кода, проверка коллизий, создание и архивация."""
+
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from src.dictionaries.models import (
+    BellSchedule,
+    Classroom,
+    ClassroomUnavailabilityAudit,
+)
+from src.education.models import (
+    GroupCheckpointLink,
+    GroupHomeworkLink,
+    GroupLesson,
+    GroupLessonCheckpoint,
+    GroupLessonHomework,
+    GroupLessonLink,
+    GroupScheduleSlot,
+    Schedule,
+    ScheduleStatus,
+    StudyGroup,
+    StudyGroupLifecycleStatus,
+    StudyPlan,
+)
+from src.users.models import (
+    EmployeeProfile,
+    EmployeeRole,
+    TeacherUnavailabilityAudit,
+)
+
+WEEKDAY_SHORT_RU = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
+
+class GroupConflictError(Exception):
+    """Исключение при конфликте уникальности или коллизии расписания группы."""
+
+    def __init__(self, message: str, collisions: list[dict] | None = None) -> None:
+        super().__init__(message)
+        self.collisions = collisions or []
+
+
+@dataclass(frozen=True)
+class ScheduleSlotInput:
+    """Входной слот расписания группы (день недели + слот звонка)."""
+
+    weekday: int
+    bell_slot: BellSchedule
+
+
+def generate_next_group_code(study_plan: StudyPlan) -> dict[str, object]:
+    """Генерирует следующий свободный код группы вида КОД_ЯЗЫКА-КОД_УРОВНЯ-N.
+
+    Args:
+        study_plan (StudyPlan): Выбранный учебный план.
+
+    Returns:
+        dict[str, object]: Словарь с полями `code`, `prefix`, `next_number`.
+    """
+    lang_code = re.sub(r"[^A-Za-zА-Яа-я0-9]+", "", study_plan.language.code).upper()
+    level_code = re.sub(r"[^A-Za-zА-Яа-я0-9]+", "", study_plan.level.code).upper()
+    prefix = f"{lang_code}-{level_code}-"
+
+    existing_values = list(
+        StudyGroup.objects.filter(code__istartswith=prefix).values_list("code", flat=True)
+    ) + list(
+        StudyGroup.objects.filter(name__istartswith=prefix).values_list("name", flat=True)
+    )
+
+    max_num = 0
+    pattern = re.compile(rf"^{re.escape(prefix)}(\d+)$", re.IGNORECASE)
+    for val in existing_values:
+        if not val:
+            continue
+        match = pattern.match(val.strip())
+        if match:
+            num = int(match.group(1))
+            max_num = max(max_num, num)
+
+    next_number = max_num + 1
+    return {
+        "code": f"{prefix}{next_number}",
+        "prefix": prefix,
+        "next_number": next_number,
+    }
+
+
+def _build_planned_occurrences(
+    *,
+    start_date: date,
+    lessons_count: int,
+    slots: list[ScheduleSlotInput],
+) -> list[tuple[date, BellSchedule]]:
+    """Рассчитывает даты и слоты всех уроков учебного плана начиная с `start_date`.
+
+    Args:
+        start_date (date): Дата первого дня занятий.
+        lessons_count (int): Количество уроков в учебном плане.
+        slots (list[ScheduleSlotInput]): Выбранные слоты расписания.
+
+    Returns:
+        list[tuple[date, BellSchedule]]: Список пар `(дата, слот_звонка)` для каждого урока.
+    """
+    if lessons_count <= 0 or not slots:
+        return []
+
+    by_weekday: dict[int, list[BellSchedule]] = {}
+    for item in slots:
+        by_weekday.setdefault(item.weekday, []).append(item.bell_slot)
+    for weekday_slots in by_weekday.values():
+        weekday_slots.sort(key=lambda b: (b.lesson_number, b.start_time))
+
+    occurrences: list[tuple[date, BellSchedule]] = []
+    current_day = start_date
+    # Защитный предел на случай некорректных данных (до 5 лет).
+    max_days = 365 * 5
+    for _ in range(max_days):
+        day_slots = by_weekday.get(current_day.weekday(), [])
+        for bell_slot in day_slots:
+            occurrences.append((current_day, bell_slot))
+            if len(occurrences) >= lessons_count:
+                return occurrences
+        current_day += timedelta(days=1)
+
+    return occurrences
+
+
+def _format_schedule_summary(slots: list[ScheduleSlotInput]) -> str:
+    """Формирует краткое строковое описание регулярного расписания группы."""
+    ordered = sorted(slots, key=lambda s: (s.weekday, s.bell_slot.lesson_number))
+    parts = [
+        f"{WEEKDAY_SHORT_RU[s.weekday]} {s.bell_slot.start_time:%H:%M}–{s.bell_slot.end_time:%H:%M}"
+        for s in ordered
+    ]
+    return ", ".join(parts)[:255]
+
+
+def check_group_schedule_collisions(
+    *,
+    study_plan: StudyPlan,
+    teacher: EmployeeProfile,
+    classroom: Classroom,
+    start_date: date,
+    slots: list[ScheduleSlotInput],
+    exclude_group_id: int | None = None,
+) -> dict[str, object]:
+    """Проверяет коллизии расписания по преподавателю, аудитории и периодам отсутствия.
+
+    Args:
+        study_plan (StudyPlan): Учебный план (источник количества уроков).
+        teacher (EmployeeProfile): Назначаемый преподаватель.
+        classroom (Classroom): Назначаемая аудитория.
+        start_date (date): Дата старта занятий.
+        slots (list[ScheduleSlotInput]): Выбранные слоты расписания.
+        exclude_group_id (int | None): ID группы, исключаемой из проверки (если применимо).
+
+    Returns:
+        dict[str, object]: Результат проверки (`has_collisions`, `end_date`, `lessons_count`, `collisions`).
+    """
+    lessons_count = study_plan.lessons.count()
+    occurrences = _build_planned_occurrences(
+        start_date=start_date,
+        lessons_count=lessons_count,
+        slots=slots,
+    )
+    end_date = occurrences[-1][0] if occurrences else start_date
+
+    if not occurrences:
+        return {
+            "has_collisions": False,
+            "end_date": end_date.isoformat(),
+            "lessons_count": lessons_count,
+            "collisions": [],
+        }
+
+    tz = timezone.get_current_timezone()
+    range_start = timezone.make_aware(
+        datetime.combine(occurrences[0][0], occurrences[0][1].start_time),
+        tz,
+    )
+    range_end = timezone.make_aware(
+        datetime.combine(occurrences[-1][0], occurrences[-1][1].end_time),
+        tz,
+    )
+
+    active_statuses = (ScheduleStatus.PLANNED, ScheduleStatus.COMPLETED)
+    teacher_schedules = list(
+        Schedule.objects.select_related("group")
+        .filter(
+            actual_teacher=teacher,
+            status__in=active_statuses,
+            scheduled_start_at__lt=range_end,
+            scheduled_end_at__gt=range_start,
+        )
+        .exclude(group_id=exclude_group_id)
+    )
+    classroom_schedules = list(
+        Schedule.objects.select_related("group")
+        .filter(
+            actual_classroom=classroom,
+            status__in=active_statuses,
+            scheduled_start_at__lt=range_end,
+            scheduled_end_at__gt=range_start,
+        )
+        .exclude(group_id=exclude_group_id)
+    )
+    teacher_unavailabilities = list(
+        TeacherUnavailabilityAudit.objects.filter(
+            teacher_employee=teacher,
+            unavailable_from__lt=range_end,
+            unavailable_to__gt=range_start,
+        )
+    )
+    classroom_unavailabilities = list(
+        ClassroomUnavailabilityAudit.objects.filter(
+            classroom=classroom,
+            unavailable_from__lt=range_end,
+            unavailable_to__gt=range_start,
+        )
+    )
+
+    collisions: list[dict[str, object]] = []
+    for occ_date, bell_slot in occurrences:
+        slot_start = timezone.make_aware(datetime.combine(occ_date, bell_slot.start_time), tz)
+        slot_end = timezone.make_aware(datetime.combine(occ_date, bell_slot.end_time), tz)
+
+        base_item: dict[str, object] = {
+            "date": occ_date.isoformat(),
+            "weekday": occ_date.weekday(),
+            "weekday_label": WEEKDAY_SHORT_RU[occ_date.weekday()],
+            "bell_slot_id": bell_slot.id,
+            "lesson_number": bell_slot.lesson_number,
+            "start_time": bell_slot.start_time.strftime("%H:%M"),
+            "end_time": bell_slot.end_time.strftime("%H:%M"),
+        }
+
+        for sched in teacher_schedules:
+            if sched.scheduled_start_at < slot_end and sched.scheduled_end_at > slot_start:
+                collisions.append(
+                    {
+                        **base_item,
+                        "type": "teacher_busy",
+                        "detail": f"Преподаватель занят в группе {sched.group.code or sched.group.name}.",
+                    }
+                )
+        for unav in teacher_unavailabilities:
+            if unav.unavailable_from < slot_end and unav.unavailable_to > slot_start:
+                collisions.append(
+                    {
+                        **base_item,
+                        "type": "teacher_unavailable",
+                        "detail": f"Преподаватель отсутствует ({unav.get_unavailability_type_display()}).",
+                    }
+                )
+        for sched in classroom_schedules:
+            if sched.scheduled_start_at < slot_end and sched.scheduled_end_at > slot_start:
+                collisions.append(
+                    {
+                        **base_item,
+                        "type": "classroom_busy",
+                        "detail": f"Аудитория занята группой {sched.group.code or sched.group.name}.",
+                    }
+                )
+        for unav in classroom_unavailabilities:
+            if unav.unavailable_from < slot_end and unav.unavailable_to > slot_start:
+                collisions.append(
+                    {
+                        **base_item,
+                        "type": "classroom_unavailable",
+                        "detail": "Аудитория недоступна (ремонт / ТО).",
+                    }
+                )
+
+    return {
+        "has_collisions": len(collisions) > 0,
+        "end_date": end_date.isoformat(),
+        "lessons_count": lessons_count,
+        "collisions": collisions,
+    }
+
+
+def _copy_study_plan_to_group(study_plan: StudyPlan, group: StudyGroup) -> list[GroupLesson]:
+    """Копирует уроки, материалы, ДЗ и контрольные точки УМК в локальный план группы."""
+    plan_lessons = (
+        study_plan.lessons.prefetch_related(
+            "links",
+            "homeworks__links",
+            "checkpoints__links",
+        )
+        .order_by("lesson_number", "id")
+    )
+    created_lessons: list[GroupLesson] = []
+    for src_lesson in plan_lessons:
+        gl = GroupLesson.objects.create(
+            group=group,
+            lesson_number=src_lesson.lesson_number,
+            topic=src_lesson.topic,
+            description=src_lesson.description,
+        )
+        created_lessons.append(gl)
+
+        for link in src_lesson.links.all():
+            GroupLessonLink.objects.create(
+                group_lesson=gl,
+                title=link.title,
+                url=link.url,
+                order=link.order,
+            )
+
+        for hw in src_lesson.homeworks.all():
+            ghw = GroupLessonHomework.objects.create(
+                group_lesson=gl,
+                title=hw.title,
+                description=hw.description,
+                order=hw.order,
+            )
+            for hw_link in hw.links.all():
+                GroupHomeworkLink.objects.create(
+                    homework=ghw,
+                    title=hw_link.title,
+                    url=hw_link.url,
+                    order=hw_link.order,
+                )
+
+        for cp in src_lesson.checkpoints.all():
+            gcp = GroupLessonCheckpoint.objects.create(
+                group_lesson=gl,
+                checkpoint_type=cp.checkpoint_type,
+                title=cp.title,
+                threshold_type=cp.threshold_type,
+                pass_threshold=cp.pass_threshold,
+                description=cp.description,
+                order=cp.order,
+            )
+            for cp_link in cp.links.all():
+                GroupCheckpointLink.objects.create(
+                    checkpoint=gcp,
+                    title=cp_link.title,
+                    url=cp_link.url,
+                    order=cp_link.order,
+                )
+
+    return created_lessons
+
+
+@transaction.atomic
+def create_study_group(
+    *,
+    code: str,
+    study_plan: StudyPlan,
+    teacher: EmployeeProfile,
+    classroom: Classroom,
+    start_date: date,
+    slots: list[ScheduleSlotInput],
+    lifecycle_status: str = StudyGroupLifecycleStatus.OPEN_SET,
+) -> StudyGroup:
+    """Создаёт учебную группу, копирует УМК и генерирует расписание занятий.
+
+    Args:
+        code (str): Уникальный код / название группы.
+        study_plan (StudyPlan): Активный учебный план (УМК).
+        teacher (EmployeeProfile): Основной преподаватель.
+        classroom (Classroom): Аудитория по умолчанию.
+        start_date (date): Дата старта занятий.
+        slots (list[ScheduleSlotInput]): Непустой список регулярных слотов расписания.
+        lifecycle_status (str): Начальный статус (`open_set` или `active`).
+
+    Returns:
+        StudyGroup: Созданная учебная группа.
+
+    Raises:
+        ValidationError: При неактивном плане/преподавателе/аудитории или пустых слотах.
+        GroupConflictError: При дубликате кода группы или обнаружении коллизий.
+    """
+    clean_code = code.strip()
+    if not clean_code:
+        raise ValidationError({"code": "Код группы не может быть пустым."})
+    if not study_plan.is_active:
+        raise ValidationError({"study_plan_id": "Нельзя выбрать архивный учебный план."})
+    if teacher.role != EmployeeRole.TEACHER or not teacher.is_active:
+        raise ValidationError(
+            {"default_teacher_id": "Выбранный сотрудник не является активным преподавателем."}
+        )
+    if not classroom.is_active:
+        raise ValidationError({"default_classroom_id": "Выбранная аудитория находится в архиве."})
+    if not slots:
+        raise ValidationError({"slots": "Выберите хотя бы один временной слот расписания."})
+
+    if StudyGroup.objects.filter(code__iexact=clean_code).exists():
+        raise GroupConflictError("Группа с таким кодом уже существует.")
+
+    collision_result = check_group_schedule_collisions(
+        study_plan=study_plan,
+        teacher=teacher,
+        classroom=classroom,
+        start_date=start_date,
+        slots=slots,
+    )
+    if collision_result["has_collisions"]:
+        raise GroupConflictError(
+            "Обнаружены коллизии в расписании. Выберите другие слоты, преподавателя или аудиторию.",
+            collisions=collision_result["collisions"],  # type: ignore[arg-type]
+        )
+
+    end_date = date.fromisoformat(str(collision_result["end_date"]))
+    capacity = study_plan.max_students or 12
+    age_label = (
+        f"{study_plan.age_category.age_from}–{study_plan.age_category.age_to} лет"
+        if study_plan.age_category
+        else ""
+    )
+
+    group = StudyGroup.objects.create(
+        code=clean_code,
+        name=clean_code,
+        language=study_plan.language,
+        level=study_plan.level,
+        age_category=age_label,
+        age_category_ref=study_plan.age_category,
+        default_teacher=teacher,
+        default_classroom=classroom,
+        study_plan=study_plan,
+        schedule_summary=_format_schedule_summary(slots),
+        start_date=start_date,
+        end_date=end_date,
+        capacity=capacity,
+        lifecycle_status=lifecycle_status,
+    )
+
+    for slot_item in slots:
+        GroupScheduleSlot.objects.create(
+            group=group,
+            weekday=slot_item.weekday,
+            bell_slot=slot_item.bell_slot,
+        )
+
+    group_lessons = _copy_study_plan_to_group(study_plan, group)
+    occurrences = _build_planned_occurrences(
+        start_date=start_date,
+        lessons_count=len(group_lessons),
+        slots=slots,
+    )
+    tz = timezone.get_current_timezone()
+    for lesson_obj, (occ_date, bell_slot) in zip(group_lessons, occurrences, strict=False):
+        Schedule.objects.create(
+            group=group,
+            group_lesson=lesson_obj,
+            actual_teacher=teacher,
+            actual_classroom=classroom,
+            bell_slot=bell_slot,
+            scheduled_start_at=timezone.make_aware(
+                datetime.combine(occ_date, bell_slot.start_time),
+                tz,
+            ),
+            scheduled_end_at=timezone.make_aware(
+                datetime.combine(occ_date, bell_slot.end_time),
+                tz,
+            ),
+            status=ScheduleStatus.PLANNED,
+        )
+
+    return group
+
+
+@transaction.atomic
+def archive_study_group(group: StudyGroup) -> StudyGroup:
+    """Переводит учебную группу в архив.
+
+    Args:
+        group (StudyGroup): Целевая учебная группа.
+
+    Returns:
+        StudyGroup: Обновлённая учебная группа в статусе `archived`.
+
+    Raises:
+        GroupConflictError: Если группа уже находится в архиве.
+    """
+    locked = StudyGroup.objects.select_for_update().get(pk=group.pk)
+    if locked.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
+        raise GroupConflictError("Учебная группа уже находится в архиве.")
+    locked.lifecycle_status = StudyGroupLifecycleStatus.ARCHIVED
+    locked.archived_at = timezone.now()
+    locked.save(update_fields=["lifecycle_status", "archived_at", "updated_at"])
+    return locked
