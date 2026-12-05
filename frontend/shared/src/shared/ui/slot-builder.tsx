@@ -56,16 +56,20 @@ export interface TimeChipProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   timeRange: string;
   state?: TimeChipState;
+  clickable?: boolean;
 }
 
 export function TimeChip({
   timeRange,
   state = "available",
+  clickable,
   disabled,
   className,
   ...props
 }: TimeChipProps) {
-  const isDisabled = disabled || state === "disabled" || state === "occupied";
+  const isClickable =
+    clickable ?? (state === "available" || state === "selected");
+  const isDisabled = disabled || state === "disabled" || !isClickable;
 
   return (
     <button
@@ -78,7 +82,10 @@ export function TimeChip({
         state === "selected" &&
           "border-[var(--brand-primary,#2d5a4c)] bg-[var(--brand-primary,#2d5a4c)] text-[var(--text-on-dark,#f7fafc)] cursor-pointer",
         state === "occupied" &&
-          "border-[var(--border-error,#f5c6cb)] bg-[var(--status-canceled-bg,#fdf0ed)] text-[var(--status-canceled-fg,#c0392b)] cursor-not-allowed",
+          cn(
+            "border-[var(--border-error,#f5c6cb)] bg-[var(--status-canceled-bg,#fdf0ed)] text-[var(--status-canceled-fg,#c0392b)]",
+            isClickable ? "cursor-pointer hover:opacity-90" : "cursor-not-allowed",
+          ),
         state === "disabled" &&
           "border-[var(--border-subtle,#ebe8df)] bg-[var(--status-completed-bg,#f3f4f6)] text-[var(--text-muted,#718096)] opacity-60 cursor-not-allowed",
         className,
@@ -100,6 +107,7 @@ export interface SlotBuilderDayRow {
     id: string;
     timeRange: string;
     state: TimeChipState;
+    clickable?: boolean;
   }[];
 }
 
@@ -166,6 +174,7 @@ export function SlotBuilder({
                   key={slot.id}
                   timeRange={slot.timeRange}
                   state={slot.state}
+                  clickable={slot.clickable}
                   className="w-full px-2"
                   onClick={() => onSlotToggle?.(row.dayKey, slot.id)}
                 />

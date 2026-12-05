@@ -1,5 +1,10 @@
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { AlertCircle, Calendar, CheckCircle2, Info } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -184,6 +189,7 @@ export function StudyGroupCreatePage() {
         slots: selectedSlots,
       }),
     enabled: canCheckCollisions,
+    placeholderData: keepPreviousData,
   });
 
   const createMutation = useMutation({
@@ -214,9 +220,11 @@ export function StudyGroupCreatePage() {
       selectedSlots.map((s) => `${s.weekday}:${s.bell_slot_id}`),
     );
     const collisionSet = new Set(
-      (collisionQuery.data?.collisions ?? []).map(
-        (c) => `${c.weekday}:${c.bell_slot_id}`,
-      ),
+      canCheckCollisions
+        ? (collisionQuery.data?.collisions ?? []).map(
+            (c) => `${c.weekday}:${c.bell_slot_id}`,
+          )
+        : [],
     );
 
     return WEEKDAYS.map((day) => {
@@ -228,7 +236,7 @@ export function StudyGroupCreatePage() {
         slots: bellSlots.map((bs) => {
           const key = `${day.weekday}:${bs.id}`;
           const isSelected = selectedSet.has(key);
-          const hasCollision = collisionSet.has(key);
+          const hasCollision = isSelected && collisionSet.has(key);
           return {
             id: String(bs.id),
             timeRange: `${bs.start_time.slice(0, 5)}–${bs.end_time.slice(0, 5)}`,
@@ -237,11 +245,12 @@ export function StudyGroupCreatePage() {
               : isSelected
                 ? "selected"
                 : "available",
+            clickable: isSelected ? true : undefined,
           };
         }),
       };
     });
-  }, [bellSlots, selectedSlots, collisionQuery.data]);
+  }, [bellSlots, selectedSlots, canCheckCollisions, collisionQuery.data]);
 
   const handleSlotToggle = (dayKey: string, slotId: string) => {
     const weekday = Number(dayKey);
