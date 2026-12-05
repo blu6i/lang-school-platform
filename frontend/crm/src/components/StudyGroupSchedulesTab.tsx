@@ -28,6 +28,7 @@ import {
   rescheduleGroupLesson,
   StatusBadge,
   Textarea,
+  useDebouncedValue,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
@@ -131,24 +132,36 @@ function RescheduleLessonModal({
 
   const dateIso = parseRuDateToIso(dateInput) ?? "";
   const canCheck = Boolean(open && schedule && dateIso && bellSlotId);
+  const checkParams = React.useMemo(
+    () => ({
+      scheduleId: schedule?.id ?? 0,
+      date: dateIso,
+      bell_slot_id: Number(bellSlotId),
+      classroom_id: classroomId ? Number(classroomId) : null,
+      teacher_id: teacherId ? Number(teacherId) : null,
+      enabled: canCheck,
+    }),
+    [schedule?.id, dateIso, bellSlotId, classroomId, teacherId, canCheck],
+  );
+  const debouncedCheck = useDebouncedValue(checkParams, 200);
 
   const collisionQuery = useQuery({
     queryKey: [
       "schedule-reschedule-check",
-      schedule?.id,
-      dateIso,
-      bellSlotId,
-      classroomId,
-      teacherId,
+      debouncedCheck.scheduleId,
+      debouncedCheck.date,
+      debouncedCheck.bell_slot_id,
+      debouncedCheck.classroom_id ?? "",
+      debouncedCheck.teacher_id ?? "",
     ],
     queryFn: () =>
-      checkScheduleCollisions(schedule!.id, {
-        date: dateIso,
-        bell_slot_id: Number(bellSlotId),
-        classroom_id: classroomId ? Number(classroomId) : null,
-        teacher_id: teacherId ? Number(teacherId) : null,
+      checkScheduleCollisions(debouncedCheck.scheduleId, {
+        date: debouncedCheck.date,
+        bell_slot_id: debouncedCheck.bell_slot_id,
+        classroom_id: debouncedCheck.classroom_id,
+        teacher_id: debouncedCheck.teacher_id,
       }),
-    enabled: canCheck,
+    enabled: debouncedCheck.enabled,
   });
 
   const rescheduleMutation = useMutation({
@@ -185,6 +198,7 @@ function RescheduleLessonModal({
   const hasCollisions = Boolean(collisionQuery.data?.has_collisions);
   const canSubmit = Boolean(
     canCheck &&
+      checkParams === debouncedCheck &&
       !collisionQuery.isFetching &&
       !hasCollisions &&
       !rescheduleMutation.isPending,

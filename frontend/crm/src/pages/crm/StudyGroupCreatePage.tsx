@@ -24,6 +24,7 @@ import {
   SlotBuilder,
   type SlotBuilderDayRow,
   Tooltip,
+  useDebouncedValue,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
@@ -162,24 +163,42 @@ export function StudyGroupCreatePage() {
   }, [selectedPlan, selectedSlots, startIso]);
 
   const canCheckOccupiedSlots = Boolean(startIso && (teacherId || classroomId));
+  const occupiedParams = React.useMemo(
+    () => ({
+      start_date: startIso,
+      end_date: localEstimatedEndDateRu
+        ? parseRuDateToIso(localEstimatedEndDateRu)
+        : undefined,
+      default_teacher_id: teacherId ? Number(teacherId) : undefined,
+      default_classroom_id: classroomId ? Number(classroomId) : undefined,
+      enabled: canCheckOccupiedSlots,
+    }),
+    [
+      startIso,
+      localEstimatedEndDateRu,
+      teacherId,
+      classroomId,
+      canCheckOccupiedSlots,
+    ],
+  );
+  const debouncedOccupied = useDebouncedValue(occupiedParams, 200);
+
   const occupiedSlotsQuery = useQuery({
     queryKey: [
       "study-group-occupied-slots",
-      startIso,
-      teacherId,
-      classroomId,
-      localEstimatedEndDateRu ?? "",
+      debouncedOccupied.start_date,
+      debouncedOccupied.default_teacher_id ?? "",
+      debouncedOccupied.default_classroom_id ?? "",
+      debouncedOccupied.end_date ?? "",
     ],
     queryFn: () =>
       getStudyGroupOccupiedSlots({
-        start_date: startIso,
-        end_date: localEstimatedEndDateRu
-          ? parseRuDateToIso(localEstimatedEndDateRu)
-          : undefined,
-        default_teacher_id: teacherId ? Number(teacherId) : undefined,
-        default_classroom_id: classroomId ? Number(classroomId) : undefined,
+        start_date: debouncedOccupied.start_date,
+        end_date: debouncedOccupied.end_date,
+        default_teacher_id: debouncedOccupied.default_teacher_id,
+        default_classroom_id: debouncedOccupied.default_classroom_id,
       }),
-    enabled: canCheckOccupiedSlots,
+    enabled: debouncedOccupied.enabled,
     placeholderData: keepPreviousData,
   });
 
@@ -190,28 +209,54 @@ export function StudyGroupCreatePage() {
       startIso &&
       selectedSlots.length > 0,
   );
-
-  const collisionQuery = useQuery({
-    queryKey: [
-      "study-group-collision-check",
-      studyPlanId,
-      teacherId,
-      classroomId,
-      startIso,
+  const slotsSignature = React.useMemo(
+    () =>
       selectedSlots
         .map((s) => `${s.weekday}:${s.bell_slot_id}`)
         .sort()
         .join(","),
+    [selectedSlots],
+  );
+  const collisionParams = React.useMemo(
+    () => ({
+      study_plan_id: Number(studyPlanId),
+      default_teacher_id: Number(teacherId),
+      default_classroom_id: Number(classroomId),
+      start_date: startIso,
+      slots: selectedSlots,
+      slotsSignature,
+      enabled: canCheckCollisions,
+    }),
+    [
+      studyPlanId,
+      teacherId,
+      classroomId,
+      startIso,
+      selectedSlots,
+      slotsSignature,
+      canCheckCollisions,
+    ],
+  );
+  const debouncedCollision = useDebouncedValue(collisionParams, 200);
+
+  const collisionQuery = useQuery({
+    queryKey: [
+      "study-group-collision-check",
+      debouncedCollision.study_plan_id,
+      debouncedCollision.default_teacher_id,
+      debouncedCollision.default_classroom_id,
+      debouncedCollision.start_date,
+      debouncedCollision.slotsSignature,
     ],
     queryFn: () =>
       checkStudyGroupCollisions({
-        study_plan_id: Number(studyPlanId),
-        default_teacher_id: Number(teacherId),
-        default_classroom_id: Number(classroomId),
-        start_date: startIso,
-        slots: selectedSlots,
+        study_plan_id: debouncedCollision.study_plan_id,
+        default_teacher_id: debouncedCollision.default_teacher_id,
+        default_classroom_id: debouncedCollision.default_classroom_id,
+        start_date: debouncedCollision.start_date,
+        slots: debouncedCollision.slots,
       }),
-    enabled: canCheckCollisions,
+    enabled: debouncedCollision.enabled,
     placeholderData: keepPreviousData,
   });
 
@@ -366,6 +411,9 @@ export function StudyGroupCreatePage() {
     (c) => String(c.id) === classroomId,
   );
   const hasCollisions = Boolean(collisionQuery.data?.has_collisions);
+  const isCollisionSyncPending =
+    canCheckCollisions &&
+    (collisionParams !== debouncedCollision || collisionQuery.isFetching);
   const canOpenConfirm = Boolean(
     code.trim() &&
       studyPlanId &&
@@ -373,7 +421,7 @@ export function StudyGroupCreatePage() {
       classroomId &&
       startIso &&
       selectedSlots.length > 0 &&
-      !collisionQuery.isFetching &&
+      !isCollisionSyncPending &&
       !hasCollisions,
   );
 
