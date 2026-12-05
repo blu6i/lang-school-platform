@@ -1,4 +1,4 @@
-"""Export Django/DRF endpoints with their comments and docstrings to a Markdown file."""
+"""Экспорт эндпоинтов Django/DRF с комментариями и docstrings в Markdown-файл."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ SKIP_DIRS = frozenset(
 
 @dataclass
 class MethodDoc:
-    """Extracted documentation for a view method or function."""
+    """Извлечённая документация метода представления или функции."""
 
     name: str
     http_methods: list[str]
@@ -48,13 +48,13 @@ class MethodDoc:
 
 @dataclass
 class ViewInfo:
-    """Extracted metadata for a class-based or function-based view."""
+    """Извлечённые метаданные классового или функционального представления."""
 
     name: str
     module: str
     file_path: Path
     line: int
-    kind: str  # "class" or "function"
+    kind: str  # "class" или "function"
     bases: list[str] = field(default_factory=list)
     docstring: str = ""
     comments: list[str] = field(default_factory=list)
@@ -64,11 +64,11 @@ class ViewInfo:
 
 @dataclass
 class RouteEntry:
-    """A single URL pattern or router registration before prefix resolution."""
+    """Отдельный URL-шаблон или регистрация в роутере до разрешения префиксов."""
 
     raw_path: str
     name: str
-    target_kind: str  # "view", "include_module", "include_router", "router_register", "external"
+    target_kind: str  # "view", "include_module", "include_router", "router_register" или "external"
     target_module: str = ""
     target_symbol: str = ""
     comments: list[str] = field(default_factory=list)
@@ -78,7 +78,7 @@ class RouteEntry:
 
 @dataclass
 class ResolvedEndpoint:
-    """A fully resolved endpoint ready for Markdown export."""
+    """Полностью разрешённый эндпоинт, готовый к экспорту в Markdown."""
 
     group: str
     http_method: str
@@ -93,7 +93,15 @@ class ResolvedEndpoint:
 
 
 def collect_python_files(root_dir: Path) -> list[Path]:
-    """Recursively collect `.py` files under `root_dir`, skipping ignored directories."""
+    """
+    Рекурсивно собирает `.py`-файлы в `root_dir`, пропуская исключённые директории.
+
+    Args:
+        root_dir (Path): Корневая директория для рекурсивного поиска Python-файлов.
+
+    Returns:
+        list[Path]: Отсортированный список найденных путей к `.py`-файлам.
+    """
     py_files: list[Path] = []
     for path in sorted(root_dir.rglob("*.py")):
         if any(part in SKIP_DIRS for part in path.parts):
@@ -103,7 +111,15 @@ def collect_python_files(root_dir: Path) -> list[Path]:
 
 
 def extract_comments_by_line(source: str) -> dict[int, str]:
-    """Return a mapping of 1-based line numbers to stripped `#` comment text."""
+    """
+    Строит словарь соответствия номеров строк (с 1) очищенному тексту `#`-комментариев.
+
+    Args:
+        source (str): Исходный текст Python-модуля для токенизации.
+
+    Returns:
+        dict[int, str]: Словарь `номер строки -> непустой текст комментария`.
+    """
     comments: dict[int, str] = {}
     try:
         tokens = tokenize.generate_tokens(io.StringIO(source).readline)
@@ -118,7 +134,16 @@ def extract_comments_by_line(source: str) -> dict[int, str]:
 
 
 def extract_leading_comments(comments_by_line: dict[int, str], start_line: int) -> list[str]:
-    """Collect contiguous `#` comment lines immediately preceding `start_line`."""
+    """
+    Собирает непрерывный блок `#`-комментариев непосредственно перед `start_line`.
+
+    Args:
+        comments_by_line (dict[int, str]): Словарь номеров строк и текстов комментариев.
+        start_line (int): Номер первой строки целевого узла AST (с 1).
+
+    Returns:
+        list[str]: Список предшествующих комментариев в порядке сверху вниз.
+    """
     collected: list[str] = []
     line = start_line - 1
     while line in comments_by_line:
@@ -129,7 +154,15 @@ def extract_leading_comments(comments_by_line: dict[int, str], start_line: int) 
 
 
 def node_start_line(node: ast.AST) -> int:
-    """Return the first line of a node, including its decorators if present."""
+    """
+    Возвращает номер первой строки узла AST с учётом его декораторов.
+
+    Args:
+        node (ast.AST): Узел AST, для которого определяется начальная строка.
+
+    Returns:
+        int: Номер начальной строки узла или его первого декоратора (с 1).
+    """
     decorators = getattr(node, "decorator_list", None)
     if decorators:
         return min(dec.lineno for dec in decorators)
@@ -137,7 +170,15 @@ def node_start_line(node: ast.AST) -> int:
 
 
 def expr_to_name(node: ast.AST) -> str:
-    """Convert an AST expression (Name, Attribute, Call) into a readable dotted string."""
+    """
+    Преобразует выражение AST (`Name`, `Attribute`, `Call`) в строку с точками.
+
+    Args:
+        node (ast.AST): Узел выражения AST для форматирования.
+
+    Returns:
+        str: Строковое имя символа через точку или пустая строка при неподдерживаемом узле.
+    """
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.Attribute):
@@ -151,14 +192,30 @@ def expr_to_name(node: ast.AST) -> str:
 
 
 def extract_string_literal(node: ast.AST | None) -> str | None:
-    """Return string value if `node` is a string constant, otherwise None."""
+    """
+    Извлекает значение строковой константы из узла AST.
+
+    Args:
+        node (ast.AST | None): Проверяемый узел AST.
+
+    Returns:
+        str | None: Значение строки, если `node` является строковым литералом, иначе `None`.
+    """
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     return None
 
 
 def extract_permission_names(class_node: ast.ClassDef) -> list[str]:
-    """Extract `permission_classes` entries from a class body if statically defined."""
+    """
+    Извлекает классы из статически заданного атрибута `permission_classes` класса.
+
+    Args:
+        class_node (ast.ClassDef): Узел определения класса AST.
+
+    Returns:
+        list[str]: Список имён классов прав доступа DRF.
+    """
     for stmt in class_node.body:
         if not isinstance(stmt, ast.Assign):
             continue
@@ -171,7 +228,15 @@ def extract_permission_names(class_node: ast.ClassDef) -> list[str]:
 
 
 def extract_api_view_methods(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str] | None:
-    """Return HTTP methods from `@api_view([...])` decorator, or None if not decorated."""
+    """
+    Извлекает HTTP-методы из декоратора DRF `@api_view` на функции.
+
+    Args:
+        func_node (ast.FunctionDef | ast.AsyncFunctionDef): Узел функции AST.
+
+    Returns:
+        list[str] | None: Список HTTP-методов в верхнем регистре или `None`.
+    """
     for dec in func_node.decorator_list:
         if isinstance(dec, ast.Call) and expr_to_name(dec.func).endswith("api_view"):
             if dec.args and isinstance(dec.args[0], (ast.List, ast.Tuple)):
@@ -190,7 +255,16 @@ def extract_api_view_methods(func_node: ast.FunctionDef | ast.AsyncFunctionDef) 
 def extract_action_decorator(
     func_node: ast.FunctionDef | ast.AsyncFunctionDef,
 ) -> tuple[list[str], str] | None:
-    """Extract `(http_methods, url_path)` from a DRF `@action(...)` decorator if present."""
+    """
+    Извлекает пару `(http_methods, url_path)` из декоратора DRF `@action(...)`.
+
+    Args:
+        func_node (ast.FunctionDef | ast.AsyncFunctionDef): Узел метода AST.
+
+    Returns:
+        tuple[list[str], str] | None: Разрешённые HTTP-методы и относительный путь
+            действия, либо `None`, если декоратор `@action` отсутствует.
+    """
     for dec in func_node.decorator_list:
         if not isinstance(dec, ast.Call):
             continue
@@ -220,7 +294,16 @@ def extract_action_decorator(
 
 
 def module_names_for_file(file_path: Path, root_dir: Path) -> list[str]:
-    """Compute candidate dotted module names for `file_path` relative to `root_dir`."""
+    """
+    Вычисляет возможные имена модуля с точками для `file_path` относительно `root_dir`.
+
+    Args:
+        file_path (Path): Путь к исходному Python-файлу.
+        root_dir (Path): Корневая директория для построения относительного имени модуля.
+
+    Returns:
+        list[str]: Список кандидатов имени модуля (включая префикс `src.` при необходимости).
+    """
     rel = file_path.relative_to(root_dir)
     parts = list(rel.parts)
     if parts[-1] == "__init__.py":
@@ -242,7 +325,18 @@ def parse_views_in_file(
     comments_by_line: dict[int, str],
     module_name: str,
 ) -> list[ViewInfo]:
-    """Extract class-based and function-based views from a parsed Python module."""
+    """
+    Извлекает классовые и функциональные представления из разобранного модуля Python.
+
+    Args:
+        file_path (Path): Путь к исходному файлу модуля.
+        tree (ast.Module): Разобранное AST модуля.
+        comments_by_line (dict[int, str]): Словарь номеров строк и комментариев.
+        module_name (str): Основное имя модуля с точками для найденных представлений.
+
+    Returns:
+        list[ViewInfo]: Метаданные всех представлений, обнаруженных в модуле.
+    """
     views: list[ViewInfo] = []
 
     for node in tree.body:
@@ -324,7 +418,15 @@ def parse_views_in_file(
 
 
 def build_import_map(tree: ast.Module) -> dict[str, tuple[str, str]]:
-    """Map local imported symbol names to `(module_path, original_symbol)`."""
+    """
+    Сопоставляет локальные импортированные имена с парой `(module_path, original_symbol)`.
+
+    Args:
+        tree (ast.Module): Разобранное AST модуля, импорты которого анализируются.
+
+    Returns:
+        dict[str, tuple[str, str]]: Таблица поиска от локального алиаса к модулю и символу.
+    """
     imports: dict[str, tuple[str, str]] = {}
     for node in tree.body:
         if isinstance(node, ast.ImportFrom) and node.module:
@@ -343,7 +445,17 @@ def resolve_symbol(
     current_module: str,
     imports: dict[str, tuple[str, str]],
 ) -> tuple[str, str]:
-    """Resolve an expression name into `(module_path, symbol_name)`."""
+    """
+    Разрешает имя выражения в пару `(module_path, symbol_name)`.
+
+    Args:
+        symbol_expr (str): Строковое выражение с точками, ссылающееся на view или модуль.
+        current_module (str): Имя текущего модуля, содержащего выражение.
+        imports (dict[str, tuple[str, str]]): Карта импортов из `build_import_map`.
+
+    Returns:
+        tuple[str, str]: Разрешённая пара `(module_path, symbol_name)`.
+    """
     if not symbol_expr:
         return current_module, ""
     root_name = symbol_expr.split(".")[0]
@@ -363,7 +475,19 @@ def parse_route_call(
     comments_by_line: dict[int, str],
     file_path: Path,
 ) -> RouteEntry | None:
-    """Parse a `path(...)` or `re_path(...)` call into a `RouteEntry`."""
+    """
+    Разбирает вызов `path(...)` или `re_path(...)` в объект `RouteEntry`.
+
+    Args:
+        call_node (ast.Call): Узел вызова AST внутри `urlpatterns`.
+        current_module (str): Имя текущего модуля конфигурации URL.
+        imports (dict[str, tuple[str, str]]): Карта импортов для разрешения символов.
+        comments_by_line (dict[int, str]): Словарь номеров строк и комментариев.
+        file_path (Path): Путь к файлу, в котором объявлен маршрут.
+
+    Returns:
+        RouteEntry | None: Разобранная запись маршрута или `None`, если вызов не маршрут.
+    """
     func_name = expr_to_name(call_node.func).split(".")[-1]
     if func_name not in {"path", "re_path", "url"} or len(call_node.args) < 2:
         return None
@@ -380,7 +504,7 @@ def parse_route_call(
     comments = extract_leading_comments(comments_by_line, call_node.lineno)
     target_node = call_node.args[1]
 
-    # Case 1: include("app.urls") or include(router.urls)
+    # Вариант 1: include("app.urls") или include(router.urls)
     if (
         isinstance(target_node, ast.Call)
         and expr_to_name(target_node.func).endswith("include")
@@ -411,7 +535,7 @@ def parse_route_call(
                 line=call_node.lineno,
             )
 
-    # Case 2: ViewClass.as_view(...)
+    # Вариант 2: ViewClass.as_view(...)
     if (
         isinstance(target_node, ast.Call)
         and isinstance(target_node.func, ast.Attribute)
@@ -430,7 +554,7 @@ def parse_route_call(
             line=call_node.lineno,
         )
 
-    # Case 3: Function-based view or attribute (e.g. admin.site.urls)
+    # Вариант 3: функциональное представление или атрибут (например, admin.site.urls)
     target_expr = expr_to_name(target_node)
     if target_expr:
         mod, sym = resolve_symbol(target_expr, current_module, imports)
@@ -454,13 +578,25 @@ def parse_urls_in_file(
     comments_by_line: dict[int, str],
     current_module: str,
 ) -> tuple[list[RouteEntry], dict[str, list[RouteEntry]]]:
-    """Extract `urlpatterns` entries and DRF `router.register(...)` entries from a file."""
+    """
+    Извлекает записи `urlpatterns` и регистрации DRF `router.register(...)` из модуля.
+
+    Args:
+        file_path (Path): Путь к исходному файлу конфигурации URL.
+        tree (ast.Module): Разобранное AST модуля.
+        comments_by_line (dict[int, str]): Словарь номеров строк и комментариев.
+        current_module (str): Имя текущего URL-модуля с точками.
+
+    Returns:
+        tuple[list[RouteEntry], dict[str, list[RouteEntry]]]: Пара из маршрутов
+            `urlpatterns` и регистраций DRF-роутеров, сгруппированных по имени переменной.
+    """
     imports = build_import_map(tree)
     routes: list[RouteEntry] = []
     router_routes: dict[str, list[RouteEntry]] = {}
 
     for node in tree.body:
-        # router.register("prefix", ViewSet, basename="...")
+        # Регистрация ViewSet через router.register("prefix", ViewSet, basename="...")
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
             call = node.value
             if isinstance(call.func, ast.Attribute) and call.func.attr == "register":
@@ -486,7 +622,7 @@ def parse_urls_in_file(
                         )
                         router_routes.setdefault(router_var, []).append(entry)
 
-        # urlpatterns = [...] or urlpatterns += [...] or urlpatterns = router.urls
+        # Объявление urlpatterns списком, через += или присваиванием router.urls
         target_name = ""
         value_node: ast.AST | None = None
         if isinstance(node, ast.Assign):
@@ -528,7 +664,16 @@ def parse_urls_in_file(
 
 
 def join_url_paths(prefix: str, segment: str) -> str:
-    """Join two URL path segments cleanly with a single leading slash."""
+    """
+    Объединяет два сегмента URL-пути с единственным ведущим слэшем.
+
+    Args:
+        prefix (str): Накопленный родительский префикс URL.
+        segment (str): Добавляемый сегмент пути дочернего маршрута.
+
+    Returns:
+        str: Нормализованный объединённый путь URL, начинающийся с `/`.
+    """
     clean_prefix = prefix.strip("/")
     clean_segment = segment.lstrip("/")
     if clean_prefix and clean_segment:
@@ -545,7 +690,17 @@ def lookup_view(
     symbol: str,
     views_by_key: dict[tuple[str, str], ViewInfo],
 ) -> ViewInfo | None:
-    """Find a `ViewInfo` by `(module, symbol)` with suffix fallback for different root dirs."""
+    """
+    Находит `ViewInfo` по паре `(module, symbol)` с резервным поиском по суффиксу.
+
+    Args:
+        module (str): Путь к модулю целевого представления с точками.
+        symbol (str): Имя класса или функции представления.
+        views_by_key (dict[tuple[str, str], ViewInfo]): Индекс найденных представлений.
+
+    Returns:
+        ViewInfo | None: Найденный объект `ViewInfo` или `None`, если не найден.
+    """
     if (module, symbol) in views_by_key:
         return views_by_key[(module, symbol)]
     for (mod, sym), info in views_by_key.items():
@@ -558,7 +713,16 @@ def lookup_module_routes(
     module: str,
     routes_by_module: dict[str, list[RouteEntry]],
 ) -> str | None:
-    """Resolve an included module name to a key in `routes_by_module`."""
+    """
+    Находит ключ в `routes_by_module`, соответствующий подключаемому имени модуля.
+
+    Args:
+        module (str): Имя модуля, переданное в `include(...)`.
+        routes_by_module (dict[str, list[RouteEntry]]): Словарь модулей URL и маршрутов.
+
+    Returns:
+        str | None: Подходящий ключ модуля из `routes_by_module` или `None`.
+    """
     if module in routes_by_module:
         return module
     for key in routes_by_module:
@@ -572,7 +736,17 @@ def is_viewset_view(
     views_by_name: dict[str, list[ViewInfo]],
     visited: set[str] | None = None,
 ) -> tuple[bool, bool]:
-    """Return `(is_viewset, is_readonly)` by inspecting base classes recursively."""
+    """
+    Определяет по иерархии базовых классов, является ли view ViewSet и read-only.
+
+    Args:
+        view (ViewInfo): Метаданные проверяемого представления.
+        views_by_name (dict[str, list[ViewInfo]]): Индекс представлений по имени класса.
+        visited (set[str] | None): Множество уже просмотренных классов для защиты от циклов.
+
+    Returns:
+        tuple[bool, bool]: Пара флагов `(is_viewset, is_readonly)`.
+    """
     visited = visited or set()
     if view.name in visited:
         return False, False
@@ -592,14 +766,23 @@ def is_viewset_view(
 
 
 def derive_group_name(full_path: str, group_prefix: str) -> str:
-    """Determine a consistent group label for an endpoint from its include prefix or URL path."""
+    """
+    Вычисляет единую метку группы эндпоинта из префикса `include` или URL-пути.
+
+    Args:
+        full_path (str): Полностью разрешённый URL-путь эндпоинта.
+        group_prefix (str): Префикс верхнеуровневого `include(...)`, если задан.
+
+    Returns:
+        str: Нормализованная метка группы, начинающаяся с `/`.
+    """
     if group_prefix:
         return f"/{group_prefix.strip('/')}"
     parts = [p for p in full_path.strip("/").split("/") if p]
     if not parts:
         return "/"
     if parts[0] == "api" and len(parts) >= 2:
-        # Group top-level /api/<resource> endpoints under /api when not via include()
+        # Группируем верхнеуровневые /api/<resource> под /api, если они не через include()
         return "/api"
     return f"/{parts[0]}"
 
@@ -612,7 +795,20 @@ def expand_view_to_endpoints(
     views_by_name: dict[str, list[ViewInfo]],
     root_dir: Path,
 ) -> list[ResolvedEndpoint]:
-    """Expand a matched route and view into one or more `ResolvedEndpoint` items."""
+    """
+    Разворачивает сопоставленные маршрут и представление в список `ResolvedEndpoint`.
+
+    Args:
+        full_path (str): Полный URL-путь, собранный до текущего маршрута.
+        group_name (str): Метка секции для группировки в Markdown-документе.
+        route (RouteEntry): Описание маршрута, связывающего путь с представлением.
+        view (ViewInfo | None): Метаданные представления или `None` для внешних целей.
+        views_by_name (dict[str, list[ViewInfo]]): Индекс представлений по имени класса.
+        root_dir (Path): Корневая директория для форматирования относительных путей.
+
+    Returns:
+        list[ResolvedEndpoint]: Список конкретных HTTP-эндпоинтов для маршрута.
+    """
     if view is None:
         loc = (
             f"{route.source_file.relative_to(root_dir).as_posix()}:{route.line}"
@@ -723,7 +919,16 @@ def expand_view_to_endpoints(
 def resolve_all_endpoints(
     root_dir: Path,
 ) -> tuple[list[ResolvedEndpoint], list[ViewInfo]]:
-    """Scan `root_dir`, parse views and URL patterns, and resolve all endpoints."""
+    """
+    Сканирует `root_dir`, парсит представления и URL-маршруты и разрешает эндпоинты.
+
+    Args:
+        root_dir (Path): Корневая директория Django-проекта для анализа.
+
+    Returns:
+        tuple[list[ResolvedEndpoint], list[ViewInfo]]: Список разрешённых эндпоинтов
+            и представления, не привязанные ни к одному найденному маршруту.
+    """
     py_files = collect_python_files(root_dir)
     views_by_key: dict[tuple[str, str], ViewInfo] = {}
     views_by_name: dict[str, list[ViewInfo]] = {}
@@ -767,7 +972,7 @@ def resolve_all_endpoints(
                     if child_routes and child_routes[0].source_file is not None:
                         included_files.add(child_routes[0].source_file)
 
-    # Deduplicate primary modules that were registered under both `<app>.urls` and `src.<app>.urls`
+    # Убираем дубликаты модулей, зарегистрированных как `<app>.urls` и `src.<app>.urls`
     seen_files: set[Path] = set()
     root_modules: list[str] = []
     for mod, routes in routes_by_module.items():
@@ -782,6 +987,16 @@ def resolve_all_endpoints(
     used_view_ids: set[int] = set()
 
     def walk_routes(mod: str, prefix: str, group_prefix: str, visited_mods: set[str]) -> None:
+        """
+        Рекурсивно обходит подключённые URL-модули и собирает разрешённые эндпоинты.
+
+        Args:
+            mod (str): Текущий ключ URL-модуля для обхода.
+            prefix (str): Накопленный префикс URL-пути от родительских `include`.
+            group_prefix (str): Верхнеуровневый префикс `include` для метки группы.
+            visited_mods (set[str]): Уже посещённые в этой ветке модули во избежание
+                бесконечной рекурсии.
+        """
         if mod in visited_mods:
             return
         visited_mods.add(mod)
@@ -831,7 +1046,15 @@ def resolve_all_endpoints(
 
 
 def group_endpoints(endpoints: list[ResolvedEndpoint]) -> dict[str, list[ResolvedEndpoint]]:
-    """Group endpoints by their `group` label while preserving discovery order."""
+    """
+    Группирует эндпоинты по метке `group` с сохранением порядка обнаружения.
+
+    Args:
+        endpoints (list[ResolvedEndpoint]): Плоский список разрешённых эндпоинтов.
+
+    Returns:
+        dict[str, list[ResolvedEndpoint]]: Упорядоченный словарь `группа -> эндпоинты`.
+    """
     grouped: dict[str, list[ResolvedEndpoint]] = {}
     for ep in endpoints:
         grouped.setdefault(ep.group, []).append(ep)
@@ -844,7 +1067,18 @@ def format_markdown(
     root_dir: Path,
     title: str,
 ) -> str:
-    """Format resolved endpoints and unrouted views into a structured Markdown document."""
+    """
+    Форматирует разрешённые эндпоинты и непривязанные views в Markdown-документ.
+
+    Args:
+        endpoints (list[ResolvedEndpoint]): Разрешённые API-эндпоинты для вывода.
+        unrouted_views (list[ViewInfo]): Представления без привязки к URL-маршруту.
+        root_dir (Path): Просканированная корневая директория для заголовка и путей.
+        title (str): Главный заголовок формируемого Markdown-документа.
+
+    Returns:
+        str: Сформированный Markdown-документ с завершающим переносом строки.
+    """
     grouped = group_endpoints(endpoints)
     lines: list[str] = [
         f"# {title}",
@@ -943,7 +1177,16 @@ def format_markdown(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse command-line arguments."""
+    """
+    Разбирает аргументы командной строки для скрипта экспорта эндпоинтов.
+
+    Args:
+        argv (list[str] | None): Явный список аргументов CLI или `None` для `sys.argv`.
+
+    Returns:
+        argparse.Namespace: Разобранные аргументы с полями `input_dir`,
+            `output_file` и `title`.
+    """
     parser = argparse.ArgumentParser(
         description="Export Django/DRF endpoints with comments and docstrings to a Markdown file."
     )
@@ -966,7 +1209,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the endpoint export CLI."""
+    """
+    Запускает CLI экспорта эндпоинтов и записывает результат в Markdown-файл.
+
+    Args:
+        argv (list[str] | None): Явный список аргументов CLI или `None` для `sys.argv`.
+
+    Raises:
+        SystemExit: Если `input_dir` не существует или не является директорией.
+
+    Returns:
+        int: Код завершения процесса (`0` при успехе).
+    """
     args = parse_args(argv)
     input_dir = args.input_dir.resolve()
     output_file = args.output_file.resolve()

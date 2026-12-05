@@ -30,7 +30,16 @@ def _unique_extra_kwargs(
     model: type[models.Model],
     messages: dict[str, str],
 ) -> dict[str, dict]:
-    """Формирует extra_kwargs с человекочитаемыми сообщениями уникальности."""
+    """
+    Формирует `extra_kwargs` с человекочитаемыми сообщениями уникальности.
+
+    Args:
+        model (type[models.Model]): Класс модели Django для `UniqueValidator`.
+        messages (dict[str, str]): Словарь соответствия имён полей и текстов ошибок.
+
+    Returns:
+        dict[str, dict]: Конфигурация `extra_kwargs` для `Meta` сериализатора.
+    """
     return {
         field_name: {
             "validators": [
@@ -74,7 +83,18 @@ class LevelSerializer(serializers.ModelSerializer):
         )
 
     def validate_order(self, value: int) -> int:
-        """Запрещает пропуски в порядке уровней (order > 0 требует наличия order - 1)."""
+        """
+        Запрещает пропуски в порядке уровней (`order > 0` требует `order - 1`).
+
+        Args:
+            value (int): Проверяемый порядковый номер уровня.
+
+        Raises:
+            serializers.ValidationError: Если отсутствует уровень с порядком `value - 1`.
+
+        Returns:
+            int: Проверенный порядковый номер уровня.
+        """
         if value > 0:
             qs = Level.objects.filter(order=value - 1)
             if self.instance is not None:
@@ -106,7 +126,15 @@ class ClassroomUnavailabilityAuditSerializer(serializers.ModelSerializer):
         read_only_fields = ("classroom", "employee", "created_at")
 
     def get_employee_name(self, obj: ClassroomUnavailabilityAudit) -> str | None:
-        """Возвращает ФИО сотрудника, зафиксировавшего недоступность."""
+        """
+        Возвращает ФИО сотрудника, зафиксировавшего недоступность кабинета.
+
+        Args:
+            obj (ClassroomUnavailabilityAudit): Запись аудита недоступности кабинета.
+
+        Returns:
+            str | None: ФИО или email сотрудника, либо `None`, если сотрудник не указан.
+        """
         if obj.employee is None:
             return None
         user = obj.employee.user
@@ -115,7 +143,18 @@ class ClassroomUnavailabilityAuditSerializer(serializers.ModelSerializer):
         return full or user.email
 
     def validate(self, attrs: dict) -> dict:
-        """Проверяет корректность интервала недоступности."""
+        """
+        Проверяет корректность временного интервала недоступности кабинета.
+
+        Args:
+            attrs (dict): Входные провалидированные атрибуты сериализатора.
+
+        Raises:
+            serializers.ValidationError: Если дата окончания не позже даты начала.
+
+        Returns:
+            dict: Подтверждённый словарь атрибутов.
+        """
         unavailable_from = attrs.get(
             "unavailable_from", getattr(self.instance, "unavailable_from", None)
         )
@@ -208,13 +247,35 @@ class ClassroomSerializer(serializers.ModelSerializer):
         )
 
     def validate_area_sqm(self, value: Decimal) -> Decimal:
-        """Проверяет, что площадь положительна."""
+        """
+        Проверяет, что площадь кабинета строго положительна.
+
+        Args:
+            value (Decimal): Проверяемая площадь кабинета в квадратных метрах.
+
+        Raises:
+            serializers.ValidationError: Если площадь меньше или равна нулю.
+
+        Returns:
+            Decimal: Проверенное значение площади.
+        """
         if value <= 0:
             raise serializers.ValidationError("Площадь должна быть больше 0.")
         return value
 
     def validate(self, attrs: dict) -> dict:
-        """Проверяет соответствие вместимости нормативу СанПиН (не менее 2,5 м² на ученика)."""
+        """
+        Проверяет соответствие вместимости кабинета нормативу СанПиН (2,5 м²/чел).
+
+        Args:
+            attrs (dict): Входные провалидированные атрибуты кабинета.
+
+        Raises:
+            serializers.ValidationError: Если вместимость превышает допустимую по площади.
+
+        Returns:
+            dict: Подтверждённый словарь атрибутов кабинета.
+        """
         area_sqm = attrs.get("area_sqm", getattr(self.instance, "area_sqm", None))
         capacity = attrs.get("capacity", getattr(self.instance, "capacity", None))
         if capacity is not None and area_sqm is not None:
@@ -233,6 +294,15 @@ class ClassroomSerializer(serializers.ModelSerializer):
         return attrs
 
     def _find_active_repair(self, obj: Classroom) -> ClassroomUnavailabilityAudit | None:
+        """
+        Находит активную на текущий момент запись о ремонте или недоступности.
+
+        Args:
+            obj (Classroom): Экземпляр учебного кабинета.
+
+        Returns:
+            ClassroomUnavailabilityAudit | None: Активная запись недоступности или `None`.
+        """
         now = timezone.now()
         for audit in obj.unavailability_audits.all():
             if audit.unavailable_from <= now <= audit.unavailable_to:
@@ -240,22 +310,54 @@ class ClassroomSerializer(serializers.ModelSerializer):
         return None
 
     def get_is_under_repair(self, obj: Classroom) -> bool:
-        """Возвращает признак активного ремонта/недоступности кабинета."""
+        """
+        Возвращает признак активного ремонта или недоступности кабинета.
+
+        Args:
+            obj (Classroom): Экземпляр учебного кабинета.
+
+        Returns:
+            bool: `True`, если кабинет сейчас находится в статусе недоступности.
+        """
         return self._find_active_repair(obj) is not None
 
     def get_active_repair(self, obj: Classroom) -> dict | None:
-        """Возвращает данные активного ремонта, если он идёт сейчас."""
+        """
+        Возвращает сериализованные данные активного ремонта, если он идёт сейчас.
+
+        Args:
+            obj (Classroom): Экземпляр учебного кабинета.
+
+        Returns:
+            dict | None: Данные активной записи недоступности или `None`.
+        """
         audit = self._find_active_repair(obj)
         if audit is None:
             return None
         return ClassroomUnavailabilityAuditSerializer(audit).data
 
     def get_equipment_count(self, obj: Classroom) -> int:
-        """Возвращает количество единиц закреплённого оборудования."""
+        """
+        Возвращает количество позиций закреплённого за кабинетом оборудования.
+
+        Args:
+            obj (Classroom): Экземпляр учебного кабинета.
+
+        Returns:
+            int: Число связей оборудования, привязанных к кабинету.
+        """
         return len(obj.equipment_links.all())
 
     def get_groups_count(self, obj: Classroom) -> int:
-        """Возвращает количество закреплённых учебных групп."""
+        """
+        Возвращает количество закреплённых за кабинетом учебных групп.
+
+        Args:
+            obj (Classroom): Экземпляр учебного кабинета.
+
+        Returns:
+            int: Число учебных групп, привязанных к кабинету.
+        """
         return len(obj.study_groups.all())
 
 
@@ -321,7 +423,19 @@ class AgeCategorySerializer(serializers.ModelSerializer):
         )
 
     def validate(self, attrs: dict) -> dict:
-        """Проверяет границы возраста и отсутствие пересечений с существующими категориями."""
+        """
+        Проверяет границы возраста и отсутствие пересечений с другими категориями.
+
+        Args:
+            attrs (dict): Входные атрибуты возрастной категории.
+
+        Raises:
+            serializers.ValidationError: Если `age_from > age_to` или диапазон
+                пересекается с существующей возрастной категорией.
+
+        Returns:
+            dict: Подтверждённый словарь атрибутов.
+        """
         age_from = attrs.get("age_from", getattr(self.instance, "age_from", None))
         age_to = attrs.get("age_to", getattr(self.instance, "age_to", None))
         if age_from is not None and age_to is not None:
@@ -399,7 +513,19 @@ class BellScheduleSerializer(serializers.ModelSerializer):
         )
 
     def validate(self, attrs: dict) -> dict:
-        """Проверяет корректность номера урока и временного интервала."""
+        """
+        Проверяет номер урока, длительность 45 минут и отсутствие пересечений.
+
+        Args:
+            attrs (dict): Входные атрибуты записи расписания звонков.
+
+        Raises:
+            serializers.ValidationError: Если номер урока некорректен, длительность
+                отличается от 45 минут или интервал пересекается с другим уроком.
+
+        Returns:
+            dict: Подтверждённый словарь атрибутов расписания звонков.
+        """
         lesson_number = attrs.get(
             "lesson_number", getattr(self.instance, "lesson_number", None)
         )
@@ -476,7 +602,16 @@ class SchoolInfoSerializer(serializers.ModelSerializer):
         )
 
     def update(self, instance: SchoolInfo, validated_data: dict) -> SchoolInfo:
-        """Обновляет основные поля школы и полностью синхронизирует список контактов."""
+        """
+        Обновляет основные поля школы и полностью синхронизирует список контактов.
+
+        Args:
+            instance (SchoolInfo): Существующий экземпляр информации о школе.
+            validated_data (dict): Провалидированные данные для обновления.
+
+        Returns:
+            SchoolInfo: Обновлённый экземпляр `SchoolInfo`.
+        """
         contacts_data = validated_data.pop("contacts", None)
         with transaction.atomic():
             for attr, val in validated_data.items():

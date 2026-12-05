@@ -66,7 +66,15 @@ class TeacherUnavailabilityAuditSerializer(serializers.ModelSerializer):
         )
 
     def get_registered_employee_name(self, obj: TeacherUnavailabilityAudit) -> str | None:
-        """Возвращает ФИО сотрудника, зарегистрировавшего отсутствие."""
+        """
+        Возвращает ФИО сотрудника, зарегистрировавшего отсутствие преподавателя.
+
+        Args:
+            obj (TeacherUnavailabilityAudit): Запись аудита отсутствия преподавателя.
+
+        Returns:
+            str | None: ФИО или email сотрудника, либо `None`, если он не указан.
+        """
         emp = obj.registered_employee
         if emp is None:
             return None
@@ -110,15 +118,41 @@ class TeacherListSerializer(serializers.ModelSerializer):
         )
 
     def get_full_name(self, obj: EmployeeProfile) -> str:
-        """Возвращает полное ФИО преподавателя."""
+        """
+        Возвращает полное ФИО преподавателя в формате «Фамилия Имя Отчество».
+
+        Args:
+            obj (EmployeeProfile): Профиль сотрудника-преподавателя.
+
+        Returns:
+            str: Строка с непустыми компонентами ФИО через пробел.
+        """
         u = obj.user
         return " ".join(part for part in (u.last_name, u.first_name, u.middle_name) if part).strip()
 
     def get_age(self, obj: EmployeeProfile) -> int | None:
-        """Возвращает возраст преподавателя в полных годах."""
+        """
+        Возвращает возраст преподавателя в полных годах.
+
+        Args:
+            obj (EmployeeProfile): Профиль сотрудника-преподавателя.
+
+        Returns:
+            int | None: Возраст в полных годах или `None`, если дата рождения не задана.
+        """
         return calculate_age(obj.user.birth_date)
 
     def _status_pair(self, obj: EmployeeProfile) -> tuple[str, TeacherUnavailabilityAudit | None]:
+        """
+        Вычисляет и кэширует пару `(статус, активное отсутствие)` на объекте профиля.
+
+        Args:
+            obj (EmployeeProfile): Профиль сотрудника-преподавателя.
+
+        Returns:
+            tuple[str, TeacherUnavailabilityAudit | None]: Код рабочего статуса и
+                активная запись отсутствия (при наличии).
+        """
         cached = getattr(obj, "_resolved_status_cache", None)
         if cached is None:
             cached = resolve_teacher_status(obj)
@@ -126,11 +160,27 @@ class TeacherListSerializer(serializers.ModelSerializer):
         return cached
 
     def get_status(self, obj: EmployeeProfile) -> str:
-        """Возвращает текущий рабочий статус (`active`, `vacation`, `sick_leave`, `archived`)."""
+        """
+        Возвращает текущий рабочий статус преподавателя.
+
+        Args:
+            obj (EmployeeProfile): Профиль сотрудника-преподавателя.
+
+        Returns:
+            str: Код статуса (`active`, `vacation`, `sick_leave` или `archived`).
+        """
         return self._status_pair(obj)[0]
 
     def get_active_unavailability(self, obj: EmployeeProfile) -> dict | None:
-        """Возвращает данные активного отпуска или больничного, если они действуют сейчас."""
+        """
+        Возвращает данные активного отпуска или больничного, если они действуют сейчас.
+
+        Args:
+            obj (EmployeeProfile): Профиль сотрудника-преподавателя.
+
+        Returns:
+            dict | None: Сериализованная запись отсутствия или `None`.
+        """
         audit = self._status_pair(obj)[1]
         if audit is None:
             return None

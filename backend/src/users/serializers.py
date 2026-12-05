@@ -43,7 +43,15 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_employee_id(self, obj: User) -> int | None:
-        """Возвращает ID профиля сотрудника, если он есть у пользователя."""
+        """
+        Возвращает идентификатор профиля сотрудника, если он связан с пользователем.
+
+        Args:
+            obj (User): Экземпляр пользователя.
+
+        Returns:
+            int | None: ID профиля сотрудника или `None`, если профиль отсутствует.
+        """
         employee_profile = getattr(obj, "employee_profile", None)
         if employee_profile is not None:
             return employee_profile.id

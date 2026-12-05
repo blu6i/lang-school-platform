@@ -12,7 +12,16 @@ logger = logging.getLogger(__name__)
 
 
 def api_exception_handler(exc: Exception, context: dict[str, object]) -> Response | None:
-    """Возвращает стабильный публичный ответ, оставляя неожиданные детали в логах."""
+    """
+    Возвращает стабильный ответ об ошибке, оставляя детали неожиданных сбоев в логах.
+
+    Args:
+        exc (Exception): Возникшее исключение при обработке запроса.
+        context (dict[str, object]): Контекст DRF-представления и запроса.
+
+    Returns:
+        Response | None: Ответ DRF или JSON-ответ 500 с `request_id` для трассировки.
+    """
     response = exception_handler(exc, context)
     if response is not None:
         return response

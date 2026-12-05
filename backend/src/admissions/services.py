@@ -110,17 +110,19 @@ def submit_guest_application(
     request: Request | None = None,
 ) -> GroupApplication:
     """
-    Создаёт гостевую заявку с сайта (`website`), запись ребёнка (если указан) и аудит согласия.
+    Создаёт гостевую заявку с сайта, запись ребёнка и аудит согласий.
 
     Args:
         applicant (PersonInput): Персональные данные гостевого заявителя.
-        target_language (Language): Выбранный язык обучения.
+        target_language (Language | None): Выбранный язык обучения.
         target_level (Level | None): Желаемый уровень владения языком.
         target_group (StudyGroup | None): Целевая учебная группа (если выбрана).
         client_description (str): Комментарий заявителя.
         child (GuestChildInput | None): Данные ребёнка, если заявка подаётся на ребёнка.
         sign_method (str): Способ подтверждения согласия на обработку ПДн.
-        document_version (str): Версия документа согласия.
+        document_version (str): Версия документа согласия на обработку ПДн.
+        marketing_consent_accepted (bool): Принято ли согласие на рассылки.
+        marketing_document_version (str): Версия документа маркетингового согласия.
         request (Request | None): HTTP-запрос для фиксации хэша IP и User-Agent.
 
     Returns:

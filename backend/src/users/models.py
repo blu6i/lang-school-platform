@@ -267,7 +267,13 @@ class ClientProfile(TimestampedModel):
         return f"{prefix}{max_seq + 1}"
 
     def save(self, *args: object, **kwargs: object) -> None:
-        """Сохраняет профиль клиента, автоматически присваивая `case_number` при создании."""
+        """
+        Сохраняет профиль клиента, генерируя `case_number` при его отсутствии.
+
+        Args:
+            *args (object): Позиционные аргументы `models.Model.save`.
+            **kwargs (object): Именованные аргументы `models.Model.save`.
+        """
         if not self.case_number:
             with transaction.atomic():
                 if not self.case_number:

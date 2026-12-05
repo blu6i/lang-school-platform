@@ -119,7 +119,17 @@ class ClassroomViewSet(BaseDictionaryViewSet):
         return qs
 
     def create(self, request: Request, *args, **kwargs) -> Response:
-        """Создаёт кабинет, возвращая 409 при дубликате названия."""
+        """
+        Создаёт учебный кабинет, возвращая 409 при дубликате названия.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с данными нового кабинета.
+            *args (Any): Дополнительные позиционные аргументы DRF ViewSet.
+            **kwargs (Any): Дополнительные именованные аргументы маршрута.
+
+        Returns:
+            Response: Созданный кабинет (201) или ошибка конфликта имени (409).
+        """
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         name = serializer.validated_data["name"]
@@ -133,7 +143,17 @@ class ClassroomViewSet(BaseDictionaryViewSet):
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def update(self, request: Request, *args, **kwargs) -> Response:
-        """Обновляет кабинет, возвращая 409 при конфликте названия с другим кабинетом."""
+        """
+        Обновляет учебный кабинет, возвращая 409 при конфликте названия.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с обновляемыми полями кабинета.
+            *args (Any): Дополнительные позиционные аргументы DRF ViewSet.
+            **kwargs (Any): Дополнительные именованные аргументы (включая `partial`).
+
+        Returns:
+            Response: Обновлённые данные кабинета (200) или ошибка конфликта (409).
+        """
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
@@ -150,7 +170,16 @@ class ClassroomViewSet(BaseDictionaryViewSet):
 
     @action(detail=True, methods=["get", "post"], url_path="equipment")
     def equipment(self, request: Request, pk: str | None = None) -> Response:
-        """Список или привязка оборудования к кабинету."""
+        """
+        Возвращает список оборудования кабинета или закрепляет новую позицию.
+
+        Args:
+            request (Request): HTTP-запрос (`GET` для списка, `POST` для привязки).
+            pk (str | None): Идентификатор кабинета из URL.
+
+        Returns:
+            Response: Список оборудования (200), созданная связь (201) или ошибка (400).
+        """
         classroom = self.get_object()
         if request.method == "GET":
             links = classroom.equipment_links.select_related("equipment_type").all()
@@ -191,7 +220,17 @@ class ClassroomViewSet(BaseDictionaryViewSet):
     def equipment_detail(
         self, request: Request, pk: str | None = None, link_id: str | None = None
     ) -> Response:
-        """Обновляет количество или отвязывает оборудование от кабинета."""
+        """
+        Обновляет количество оборудования или отвязывает его от кабинета.
+
+        Args:
+            request (Request): HTTP-запрос (`PATCH` для обновления, `DELETE` для удаления).
+            pk (str | None): Идентификатор кабинета из URL.
+            link_id (str | None): Идентификатор связи оборудования с кабинетом.
+
+        Returns:
+            Response: Обновлённая связь (200), пустой ответ (204) или 404.
+        """
         classroom = self.get_object()
         link = classroom.equipment_links.filter(pk=link_id).first()
         if link is None:
@@ -214,7 +253,16 @@ class ClassroomViewSet(BaseDictionaryViewSet):
 
     @action(detail=True, methods=["get", "post"], url_path="unavailability")
     def unavailability(self, request: Request, pk: str | None = None) -> Response:
-        """Список и создание записей недоступности/ремонта кабинета."""
+        """
+        Возвращает историю недоступности кабинета или создаёт новую запись.
+
+        Args:
+            request (Request): HTTP-запрос (`GET` для списка, `POST` для создания).
+            pk (str | None): Идентификатор кабинета из URL.
+
+        Returns:
+            Response: Список записей аудита (200) или созданная запись (201).
+        """
         classroom = self.get_object()
         if request.method == "GET":
             audits = classroom.unavailability_audits.select_related(
@@ -241,7 +289,17 @@ class ClassroomViewSet(BaseDictionaryViewSet):
     def unavailability_detail(
         self, request: Request, pk: str | None = None, audit_id: str | None = None
     ) -> Response:
-        """Редактирование или удаление записи недоступности кабинета."""
+        """
+        Обновляет или удаляет конкретную запись недоступности кабинета.
+
+        Args:
+            request (Request): HTTP-запрос (`PATCH` для правки, `DELETE` для удаления).
+            pk (str | None): Идентификатор кабинета из URL.
+            audit_id (str | None): Идентификатор записи аудита недоступности.
+
+        Returns:
+            Response: Обновлённая запись (200), пустой ответ (204) или 404.
+        """
         classroom = self.get_object()
         audit = classroom.unavailability_audits.filter(pk=audit_id).first()
         if audit is None:
@@ -264,7 +322,17 @@ class ClassroomViewSet(BaseDictionaryViewSet):
 
     @action(detail=True, methods=["get"], url_path="groups")
     def groups(self, request: Request, pk: str | None = None) -> Response:
-        """Список учебных групп, закреплённых за кабинетом."""
+        """
+        Возвращает список учебных групп, закреплённых за выбранным кабинетом.
+
+        Args:
+            request (Request): HTTP-запрос с опциональными фильтрами `search` и
+                `lifecycle_status`.
+            pk (str | None): Идентификатор кабинета из URL.
+
+        Returns:
+            Response: JSON-список кратких карточек учебных групп (200).
+        """
         classroom = self.get_object()
         qs = (
             classroom.study_groups.select_related(
@@ -313,7 +381,16 @@ class ClassroomViewSet(BaseDictionaryViewSet):
 
     @action(detail=True, methods=["get"], url_path="availability")
     def availability(self, request: Request, pk: str | None = None) -> Response:
-        """Матрица доступности кабинета (заглушка 'unavailable' / 'repair' до реализации уроков)."""
+        """
+        Строит матрицу доступности кабинета по расписанию звонков за период.
+
+        Args:
+            request (Request): HTTP-запрос с параметрами `date_from` и `date_to`.
+            pk (str | None): Идентификатор кабинета из URL.
+
+        Returns:
+            Response: Матрица слотов со статусами (`repair`/`unavailable`) или ошибка (400).
+        """
         classroom = self.get_object()
         today = timezone.localdate()
         default_from = today - timedelta(days=today.weekday())
@@ -467,12 +544,29 @@ class SchoolInfoView(APIView):
         return obj
 
     def get(self, request: Request) -> Response:
-        """Возвращает информацию о школе и её контакты."""
+        """
+        Возвращает информацию о школе и её контактные данные.
+
+        Args:
+            request (Request): Входящий HTTP GET-запрос.
+
+        Returns:
+            Response: Сериализованные реквизиты и контакты школы (200).
+        """
         school = self._get_singleton()
         return Response(SchoolInfoSerializer(school).data, status=status.HTTP_200_OK)
 
     def _save_school_info(self, request: Request, *, partial: bool) -> Response:
-        """Проверяет и сохраняет информацию о школе и её контакты."""
+        """
+        Валидирует и сохраняет информацию о школе вместе с контактами.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с данными школы.
+            partial (bool): Признак частичного обновления (`True` для PATCH).
+
+        Returns:
+            Response: Обновлённые данные школы с предзагруженными контактами (200).
+        """
         school = self._get_singleton()
         serializer = SchoolInfoSerializer(school, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
@@ -483,9 +577,25 @@ class SchoolInfoView(APIView):
         return Response(SchoolInfoSerializer(refreshed).data, status=status.HTTP_200_OK)
 
     def patch(self, request: Request) -> Response:
-        """Частично обновляет информацию о школе и её контакты."""
+        """
+        Частично обновляет информацию о школе и её контакты.
+
+        Args:
+            request (Request): Входящий HTTP PATCH-запрос с изменяемыми полями.
+
+        Returns:
+            Response: Обновлённая информация о школе (200).
+        """
         return self._save_school_info(request, partial=True)
 
     def put(self, request: Request) -> Response:
-        """Полностью обновляет информацию о школе и её контакты."""
+        """
+        Полностью обновляет информацию о школе и её контакты.
+
+        Args:
+            request (Request): Входящий HTTP PUT-запрос с полным набором полей.
+
+        Returns:
+            Response: Обновлённая информация о школе (200).
+        """
         return self._save_school_info(request, partial=False)

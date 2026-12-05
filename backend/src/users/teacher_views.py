@@ -42,6 +42,16 @@ from src.users.teacher_services import (
 
 
 def _parse_int_list(params, key: str) -> list[int]:
+    """
+    Извлекает список целых чисел из повторяющихся или разделённых запятыми query-параметров.
+
+    Args:
+        params (QueryDict | Mapping[str, Any]): Словарь query-параметров запроса.
+        key (str): Имя параметра для разбора.
+
+    Returns:
+        list[int]: Список распарсенных неотрицательных целых идентификаторов.
+    """
     raw_values = params.getlist(key) if hasattr(params, "getlist") else []
     if not raw_values and (single := params.get(key)):
         raw_values = [single]
@@ -58,7 +68,16 @@ class IsManagerOrSelfTeacher(permissions.BasePermission):
     """Разрешает доступ менеджерам/админам либо самому преподавателю к своему профилю."""
 
     def has_permission(self, request: Request, view: APIView) -> bool:
-        """Проверяет авторизацию и принадлежность к CRM-персоналу или целевому преподавателю."""
+        """
+        Проверяет доступ CRM-персонала или самого преподавателя к его профилю.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с аутентифицированным пользователем.
+            view (APIView): Целевое представление DRF с `kwargs`.
+
+        Returns:
+            bool: `True`, если доступ разрешён для текущего пользователя и метода.
+        """
         user = request.user
         if not user or not user.is_authenticated:
             return False
@@ -76,6 +95,7 @@ class IsManagerOrSelfTeacher(permissions.BasePermission):
 
 
 def _base_teachers_queryset() -> QuerySet[EmployeeProfile]:
+    """Возвращает базовый QuerySet преподавателей с предзагрузкой связей и групп."""
     return (
         EmployeeProfile.objects.filter(role=EmployeeRole.TEACHER)
         .select_related("user")
@@ -94,7 +114,16 @@ class TeacherListCreateView(APIView):
     permission_classes = (IsManager,)
 
     def get(self, request: Request) -> Response:
-        """Возвращает пагинированный список преподавателей со счётчиками статусов."""
+        """
+        Возвращает пагинированный список преподавателей со счётчиками статусов.
+
+        Args:
+            request (Request): HTTP GET-запрос с фильтрами `language`, `level`,
+                `search` и `status`.
+
+        Returns:
+            Response: Пагинированный список преподавателей и словарь `counts` (200).
+        """
         qs = _base_teachers_queryset()
         params = request.query_params
 
@@ -142,7 +171,15 @@ class TeacherListCreateView(APIView):
         return response
 
     def post(self, request: Request) -> Response:
-        """Создаёт нового преподавателя с персональными данными и компетенциями."""
+        """
+        Создаёт нового преподавателя с персональными данными и компетенциями.
+
+        Args:
+            request (Request): HTTP POST-запрос с данными карточки преподавателя.
+
+        Returns:
+            Response: Созданный профиль преподавателя (201) или конфликт (409).
+        """
         serializer = TeacherCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -176,15 +213,45 @@ class TeacherDetailView(APIView):
     permission_classes = (IsManagerOrSelfTeacher,)
 
     def _get_teacher(self, pk: int) -> EmployeeProfile:
+        """
+        Возвращает профиль преподавателя по идентификатору или выбрасывает 404.
+
+        Args:
+            pk (int): Идентификатор профиля сотрудника-преподавателя.
+
+        Raises:
+            Http404: Если преподаватель с указанным `pk` не найден.
+
+        Returns:
+            EmployeeProfile: Профиль преподавателя с предзагруженными связями.
+        """
         return get_object_or_404(_base_teachers_queryset(), pk=pk)
 
     def get(self, request: Request, pk: int) -> Response:
-        """Возвращает детальную информацию о преподавателе."""
+        """
+        Возвращает детальную информацию о преподавателе.
+
+        Args:
+            request (Request): Входящий HTTP GET-запрос.
+            pk (int): Идентификатор профиля преподавателя.
+
+        Returns:
+            Response: Детальные данные карточки преподавателя (200).
+        """
         teacher = self._get_teacher(pk)
         return Response(TeacherDetailSerializer(teacher).data)
 
     def patch(self, request: Request, pk: int) -> Response:
-        """Частично обновляет персональные и контактные данные преподавателя."""
+        """
+        Частично обновляет персональные и контактные данные преподавателя.
+
+        Args:
+            request (Request): HTTP PATCH-запрос с обновляемыми полями.
+            pk (int): Идентификатор профиля преподавателя.
+
+        Returns:
+            Response: Обновлённый профиль преподавателя (200) или конфликт (409).
+        """
         teacher = self._get_teacher(pk)
         serializer = TeacherUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -197,7 +264,16 @@ class TeacherDetailView(APIView):
         return Response(TeacherDetailSerializer(refreshed).data)
 
     def put(self, request: Request, pk: int) -> Response:
-        """Полностью обновляет персональные и контактные данные преподавателя."""
+        """
+        Полностью обновляет персональные и контактные данные преподавателя.
+
+        Args:
+            request (Request): HTTP PUT-запрос с полным набором полей.
+            pk (int): Идентификатор профиля преподавателя.
+
+        Returns:
+            Response: Обновлённый профиль преподавателя (200) или конфликт (409).
+        """
         teacher = self._get_teacher(pk)
         serializer = TeacherUpdateSerializer(data=request.data, partial=False)
         serializer.is_valid(raise_exception=True)
@@ -216,7 +292,16 @@ class TeacherStatusView(APIView):
     permission_classes = (IsManager,)
 
     def post(self, request: Request, pk: int) -> Response:
-        """Применяет новый рабочий статус и при необходимости создаёт период отсутствия."""
+        """
+        Применяет новый рабочий статус и при необходимости создаёт период отсутствия.
+
+        Args:
+            request (Request): HTTP POST-запрос с новым статусом и датами отсутствия.
+            pk (int): Идентификатор профиля преподавателя.
+
+        Returns:
+            Response: Обновлённый детальный профиль преподавателя (200).
+        """
         teacher = get_object_or_404(
             EmployeeProfile.objects.filter(role=EmployeeRole.TEACHER),
             pk=pk,
@@ -245,7 +330,16 @@ class TeacherQualificationListCreateView(APIView):
     permission_classes = (IsManager,)
 
     def post(self, request: Request, pk: int) -> Response:
-        """Добавляет языковой уровень преподавателю (1 уровень на язык)."""
+        """
+        Добавляет языковой уровень преподавателю (не более одного уровня на язык).
+
+        Args:
+            request (Request): HTTP POST-запрос с идентификаторами `language` и `level`.
+            pk (int): Идентификатор профиля преподавателя.
+
+        Returns:
+            Response: Созданная компетенция (201) или ошибка дубликата языка (409).
+        """
         teacher = get_object_or_404(
             EmployeeProfile.objects.filter(role=EmployeeRole.TEACHER),
             pk=pk,
@@ -285,6 +379,19 @@ class TeacherQualificationDetailView(APIView):
     permission_classes = (IsManager,)
 
     def _get_qualification(self, pk: int, qid: int) -> TeacherQualification:
+        """
+        Возвращает языковую компетенцию преподавателя или выбрасывает 404.
+
+        Args:
+            pk (int): Идентификатор профиля преподавателя.
+            qid (int): Идентификатор записи компетенции преподавателя.
+
+        Raises:
+            Http404: Если компетенция для данного преподавателя не найдена.
+
+        Returns:
+            TeacherQualification: Найденная запись языковой компетенции.
+        """
         return get_object_or_404(
             TeacherQualification.objects.select_related("language", "level"),
             pk=qid,
@@ -293,7 +400,17 @@ class TeacherQualificationDetailView(APIView):
         )
 
     def patch(self, request: Request, pk: int, qid: int) -> Response:
-        """Обновляет язык или уровень компетенции преподавателя."""
+        """
+        Обновляет язык или уровень компетенции преподавателя.
+
+        Args:
+            request (Request): HTTP PATCH-запрос с изменяемыми полями компетенции.
+            pk (int): Идентификатор профиля преподавателя.
+            qid (int): Идентификатор обновляемой записи компетенции.
+
+        Returns:
+            Response: Обновлённая компетенция (200) или конфликт языка (409).
+        """
         link = self._get_qualification(pk, qid)
         serializer = TeacherQualificationInputSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -316,7 +433,17 @@ class TeacherQualificationDetailView(APIView):
         return Response(TeacherQualificationSerializer(link).data)
 
     def delete(self, request: Request, pk: int, qid: int) -> Response:
-        """Удаляет языковую компетенцию преподавателя."""
+        """
+        Удаляет языковую компетенцию преподавателя.
+
+        Args:
+            request (Request): Входящий HTTP DELETE-запрос.
+            pk (int): Идентификатор профиля преподавателя.
+            qid (int): Идентификатор удаляемой записи компетенции.
+
+        Returns:
+            Response: Пустой ответ со статусом 204.
+        """
         link = self._get_qualification(pk, qid)
         link.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -328,7 +455,16 @@ class TeacherAvailabilityView(APIView):
     permission_classes = (IsManagerOrSelfTeacher,)
 
     def get(self, request: Request, pk: int) -> Response:
-        """Возвращает сетку доступности преподавателя за выбранный период (до 31 дня)."""
+        """
+        Возвращает сетку доступности преподавателя за выбранный период (до 31 дня).
+
+        Args:
+            request (Request): HTTP GET-запрос с опциональными `date_from` и `date_to`.
+            pk (int): Идентификатор профиля преподавателя.
+
+        Returns:
+            Response: Матрица доступности по слотам расписания (200) или ошибка (400).
+        """
         teacher = get_object_or_404(
             EmployeeProfile.objects.filter(role=EmployeeRole.TEACHER),
             pk=pk,
@@ -432,7 +568,16 @@ class TeacherGroupsListView(APIView):
     permission_classes = (IsManagerOrSelfTeacher,)
 
     def get(self, request: Request, pk: int) -> Response:
-        """Возвращает пагинированный список групп преподавателя с поиском и фильтром."""
+        """
+        Возвращает пагинированный список групп преподавателя с поиском и фильтром.
+
+        Args:
+            request (Request): HTTP GET-запрос с опциональными `status` и `search`.
+            pk (int): Идентификатор профиля преподавателя.
+
+        Returns:
+            Response: Пагинированный список учебных групп преподавателя (200).
+        """
         get_object_or_404(
             EmployeeProfile.objects.filter(role=EmployeeRole.TEACHER),
             pk=pk,
