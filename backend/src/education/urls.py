@@ -16,6 +16,11 @@ from src.education.group_views import (
     StudyGroupListCreateView,
     StudyGroupNextCodeView,
 )
+from src.education.journal_views import (
+    GroupJournalCommentView,
+    GroupJournalGradeView,
+    GroupJournalView,
+)
 from src.education.views import (
     StudyPlanArchiveView,
     StudyPlanCopyView,
@@ -67,6 +72,21 @@ urlpatterns = [
         "schedules/<int:schedule_id>/reschedule/",
         ScheduleRescheduleView.as_view(),
         name="schedule-reschedule",
+    ),
+    path(
+        "groups/<int:pk>/journal/",
+        GroupJournalView.as_view(),
+        name="study-group-journal",
+    ),
+    path(
+        "groups/<int:pk>/journal/grade/",
+        GroupJournalGradeView.as_view(),
+        name="study-group-journal-grade",
+    ),
+    path(
+        "groups/<int:pk>/journal/comment/",
+        GroupJournalCommentView.as_view(),
+        name="study-group-journal-comment",
     ),
     path("study-plans/", StudyPlanListCreateView.as_view(), name="study-plan-list-create"),
     path("study-plans/<int:pk>/", StudyPlanDetailView.as_view(), name="study-plan-detail"),

@@ -329,10 +329,7 @@ def _copy_study_plan_to_group(study_plan: StudyPlan, group: StudyGroup) -> list[
         for cp in src_lesson.checkpoints.all():
             gcp = GroupLessonCheckpoint.objects.create(
                 group_lesson=gl,
-                checkpoint_type=cp.checkpoint_type,
                 title=cp.title,
-                threshold_type=cp.threshold_type,
-                pass_threshold=cp.pass_threshold,
                 description=cp.description,
                 order=cp.order,
             )
