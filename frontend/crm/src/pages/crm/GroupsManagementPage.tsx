@@ -345,7 +345,7 @@ export function GroupsManagementPage() {
       >
         {actionsMenu && (
           <RowActionsMenu
-            title={actionsMenu.group.code || actionsMenu.group.name}
+            title="Действия с группой"
             onClose={() => setActionsMenu(null)}
             actions={[
               {

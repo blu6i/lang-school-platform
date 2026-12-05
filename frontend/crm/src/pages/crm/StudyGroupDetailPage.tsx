@@ -581,7 +581,7 @@ export function StudyGroupDetailPage() {
       >
         {memberActionsMenu && (
           <RowActionsMenu
-            title={memberActionsMenu.member.full_name}
+            title="Действия с учеником"
             onClose={() => setMemberActionsMenu(null)}
             actions={[
               {

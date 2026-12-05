@@ -313,7 +313,7 @@ export function TeachersListPage() {
       >
         {actionsMenu && (
           <RowActionsMenu
-            title={actionsMenu.teacher.full_name}
+            title="Действия с преподавателем"
             onClose={() => setActionsMenu(null)}
             actions={[
               {

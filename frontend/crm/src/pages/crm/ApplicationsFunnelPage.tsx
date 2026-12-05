@@ -271,7 +271,7 @@ export function ApplicationsFunnelPage() {
       >
         {actionsMenu && (
           <RowActionsMenu
-            title={`Заявка #${actionsMenu.app.id}`}
+            title="Действия с заявкой"
             onClose={() => setActionsMenu(null)}
             actions={[
               {

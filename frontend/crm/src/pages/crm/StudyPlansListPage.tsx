@@ -352,6 +352,7 @@ export function StudyPlansListPage() {
       >
         {actionsMenu && (
           <RowActionsMenu
+            title="Действия с учебным планом"
             onClose={() => setActionsMenu(null)}
             actions={[
               {
