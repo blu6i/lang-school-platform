@@ -272,28 +272,32 @@ export function StudyGroupCreatePage() {
 
     return WEEKDAYS.map((day) => {
       const daySelected = selectedSlots.some((s) => s.weekday === day.weekday);
+      const slots = bellSlots.map((bs) => {
+        const key = `${day.weekday}:${bs.id}`;
+        const isSelected = selectedSet.has(key);
+        const hasCollision = isSelected && collisionSet.has(key);
+        const isPreOccupied = occupiedSet.has(key);
+        return {
+          id: String(bs.id),
+          timeRange: `${bs.start_time.slice(0, 5)}–${bs.end_time.slice(0, 5)}`,
+          state: (hasCollision || isPreOccupied
+            ? "occupied"
+            : isSelected
+              ? "selected"
+              : "available") as "occupied" | "selected" | "available",
+          selected: isSelected,
+          clickable: true,
+        };
+      });
+      const dayConflict = slots.some(
+        (s) => s.selected && s.state === "occupied",
+      );
       return {
         dayKey: day.key,
         dayLabel: day.label,
         daySelected,
-        slots: bellSlots.map((bs) => {
-          const key = `${day.weekday}:${bs.id}`;
-          const isSelected = selectedSet.has(key);
-          const hasCollision = isSelected && collisionSet.has(key);
-          const isPreOccupied = occupiedSet.has(key);
-          return {
-            id: String(bs.id),
-            timeRange: `${bs.start_time.slice(0, 5)}–${bs.end_time.slice(0, 5)}`,
-            state:
-              hasCollision || isPreOccupied
-                ? "occupied"
-                : isSelected
-                  ? "selected"
-                  : "available",
-            selected: isSelected,
-            clickable: true,
-          };
-        }),
+        dayConflict,
+        slots,
       };
     });
   }, [bellSlots, selectedSlots, canCheckCollisions, collisionQuery.data, occupiedSet]);

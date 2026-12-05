@@ -9,12 +9,14 @@ export interface DayToggleProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   selected?: boolean;
+  conflict?: boolean;
   interactive?: boolean;
 }
 
 export function DayToggle({
   label,
   selected = false,
+  conflict = false,
   disabled = false,
   interactive = true,
   className,
@@ -35,12 +37,14 @@ export function DayToggle({
         isClickable ? "cursor-pointer" : "cursor-default",
         disabled
           ? "border-[var(--border-subtle,#ebe8df)] bg-[var(--status-completed-bg,#f3f4f6)] text-[var(--text-muted,#718096)] opacity-60 cursor-not-allowed"
-          : selected
-            ? "border-[var(--brand-primary,#2d5a4c)] bg-[var(--brand-primary,#2d5a4c)] text-[var(--text-on-dark,#f7fafc)]"
-            : cn(
-                "border-[var(--border-input,#d9d5ca)] bg-[var(--surface-card-base,white)] text-[var(--text-primary,#1a202c)]",
-                isClickable && "hover:bg-[var(--surface-hover,#f1efea)]",
-              ),
+          : conflict
+            ? "border-[var(--status-canceled-fg,#c0392b)] bg-[var(--status-canceled-fg,#c0392b)] text-[var(--text-on-dark,#f7fafc)]"
+            : selected
+              ? "border-[var(--brand-primary,#2d5a4c)] bg-[var(--brand-primary,#2d5a4c)] text-[var(--text-on-dark,#f7fafc)]"
+              : cn(
+                  "border-[var(--border-input,#d9d5ca)] bg-[var(--surface-card-base,white)] text-[var(--text-primary,#1a202c)]",
+                  isClickable && "hover:bg-[var(--surface-hover,#f1efea)]",
+                ),
         className,
       )}
       {...props}
@@ -106,6 +110,7 @@ export interface SlotBuilderDayRow {
   dayKey: string;
   dayLabel: string;
   daySelected?: boolean;
+  dayConflict?: boolean;
   dayDisabled?: boolean;
   slots: {
     id: string;
@@ -164,6 +169,7 @@ export function SlotBuilder({
             <DayToggle
               label={row.dayLabel}
               selected={row.daySelected}
+              conflict={row.dayConflict}
               disabled={row.dayDisabled}
               interactive={Boolean(onDayToggle)}
               onClick={onDayToggle ? () => onDayToggle(row.dayKey) : undefined}
