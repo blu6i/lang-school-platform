@@ -18,6 +18,8 @@ import type {
   StudyGroupDetail,
   StudyGroupListParams,
   StudyGroupListResponse,
+  StudyGroupOccupiedSlotsPayload,
+  StudyGroupOccupiedSlotsResponse,
 } from "./types";
 
 export async function getGroups(): Promise<Group[]> {
@@ -62,6 +64,16 @@ export async function checkStudyGroupCollisions(
 ): Promise<StudyGroupCollisionCheckResponse> {
   const { data } = await apiClient.post<StudyGroupCollisionCheckResponse>(
     "/education/groups/check-collisions/",
+    payload,
+  );
+  return data;
+}
+
+export async function getStudyGroupOccupiedSlots(
+  payload: StudyGroupOccupiedSlotsPayload,
+): Promise<StudyGroupOccupiedSlotsResponse> {
+  const { data } = await apiClient.post<StudyGroupOccupiedSlotsResponse>(
+    "/education/groups/occupied-slots/",
     payload,
   );
   return data;

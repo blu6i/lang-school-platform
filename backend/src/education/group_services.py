@@ -2,9 +2,10 @@
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -483,3 +484,99 @@ def archive_study_group(group: StudyGroup) -> StudyGroup:
     locked.archived_at = timezone.now()
     locked.save(update_fields=["lifecycle_status", "archived_at", "updated_at"])
     return locked
+
+
+def get_occupied_schedule_slots(
+    start_date: date,
+    end_date: date | None = None,
+    teacher: EmployeeProfile | None = None,
+    classroom: Classroom | None = None,
+) -> list[dict[str, int]]:
+    """Возвращает заранее занятые слоты (weekday, bell_slot_id) для преподавателя и аудитории.
+
+    Args:
+        start_date (date): Дата старта занятий.
+        end_date (date | None): Дата окончания периода проверки (если известна).
+        teacher (EmployeeProfile | None): Преподаватель (если выбран).
+        classroom (Classroom | None): Аудитория (если выбрана).
+
+    Returns:
+        list[dict[str, int]]: Список занятых комбинаций `weekday` и `bell_slot_id`.
+    """
+    if teacher is None and classroom is None:
+        return []
+
+    effective_end = (
+        end_date
+        if end_date is not None and end_date >= start_date
+        else start_date + timedelta(days=90)
+    )
+    tz = timezone.get_current_timezone()
+    range_start = timezone.make_aware(datetime.combine(start_date, time.min), tz)
+    range_end = timezone.make_aware(datetime.combine(effective_end, time.max), tz)
+
+    bell_slots = list(BellSchedule.objects.filter(is_active=True).order_by("lesson_number"))
+    if not bell_slots:
+        return []
+
+    resource_filter = Q()
+    if teacher is not None:
+        resource_filter |= Q(actual_teacher=teacher)
+    if classroom is not None:
+        resource_filter |= Q(actual_classroom=classroom)
+
+    occupied_keys: set[tuple[int, int]] = set()
+    active_statuses = (ScheduleStatus.PLANNED, ScheduleStatus.COMPLETED)
+    schedules = Schedule.objects.filter(
+        resource_filter,
+        status__in=active_statuses,
+        scheduled_start_at__lt=range_end,
+        scheduled_end_at__gt=range_start,
+    ).only("bell_slot_id", "scheduled_start_at", "scheduled_end_at")
+
+    for sched in schedules:
+        local_start = timezone.localtime(sched.scheduled_start_at, tz)
+        local_end = timezone.localtime(sched.scheduled_end_at, tz)
+        weekday = local_start.weekday()
+        if sched.bell_slot_id is not None:
+            occupied_keys.add((weekday, sched.bell_slot_id))
+        sched_start_time = local_start.time()
+        sched_end_time = local_end.time()
+        for bs in bell_slots:
+            if bs.start_time < sched_end_time and bs.end_time > sched_start_time:
+                occupied_keys.add((weekday, bs.id))
+
+    unavailability_intervals: list[tuple[datetime, datetime]] = []
+    if teacher is not None:
+        for item in TeacherUnavailabilityAudit.objects.filter(
+            teacher_employee=teacher,
+            unavailable_from__lt=range_end,
+            unavailable_to__gt=range_start,
+        ):
+            unavailability_intervals.append((item.unavailable_from, item.unavailable_to))
+    if classroom is not None:
+        for item in ClassroomUnavailabilityAudit.objects.filter(
+            classroom=classroom,
+            unavailable_from__lt=range_end,
+            unavailable_to__gt=range_start,
+        ):
+            unavailability_intervals.append((item.unavailable_from, item.unavailable_to))
+
+    for u_from, u_to in unavailability_intervals:
+        local_from = timezone.localtime(u_from, tz)
+        local_to = timezone.localtime(u_to, tz)
+        cur_day = max(start_date, local_from.date())
+        last_day = min(effective_end, local_to.date())
+        while cur_day <= last_day:
+            weekday = cur_day.weekday()
+            for bs in bell_slots:
+                slot_start = timezone.make_aware(datetime.combine(cur_day, bs.start_time), tz)
+                slot_end = timezone.make_aware(datetime.combine(cur_day, bs.end_time), tz)
+                if u_from < slot_end and u_to > slot_start:
+                    occupied_keys.add((weekday, bs.id))
+            cur_day += timedelta(days=1)
+
+    return [
+        {"weekday": w, "bell_slot_id": b}
+        for w, b in sorted(occupied_keys)
+    ]

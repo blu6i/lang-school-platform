@@ -14,6 +14,7 @@ from src.education.group_serializers import (
     StudyGroupCollisionCheckSerializer,
     StudyGroupCreateSerializer,
     StudyGroupDetailSerializer,
+    StudyGroupOccupiedSlotsSerializer,
 )
 from src.education.group_services import (
     GroupConflictError,
@@ -22,6 +23,7 @@ from src.education.group_services import (
     check_group_schedule_collisions,
     create_study_group,
     generate_next_group_code,
+    get_occupied_schedule_slots,
 )
 from src.education.models import (
     ScheduleStatus,
@@ -226,6 +228,25 @@ class StudyGroupCollisionCheckView(APIView):
             slots=slots,
         )
         return Response(result, status=status.HTTP_200_OK)
+
+
+class StudyGroupOccupiedSlotsView(APIView):
+    """Возвращает заранее занятые слоты по выбранной дате, преподавателю и аудитории."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request) -> Response:
+        """Возвращает список занятых слотов для предварительной подсветки сетки."""
+        serializer = StudyGroupOccupiedSlotsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        occupied = get_occupied_schedule_slots(
+            start_date=data["start_date"],
+            end_date=data.get("end_date"),
+            teacher=data.get("teacher"),
+            classroom=data.get("classroom"),
+        )
+        return Response({"occupied_slots": occupied}, status=status.HTTP_200_OK)
 
 
 class StudyGroupDetailView(APIView):

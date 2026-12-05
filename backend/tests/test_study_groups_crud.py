@@ -536,3 +536,72 @@ def test_group_unavailability_collisions_and_archive_filters(
     assert lst.status_code == 200
     assert lst.json()["count"] == 1
     assert lst.json()["counts"]["archived"] == 1
+
+
+def test_occupied_slots_pre_highlight_and_rbac(
+    api_client: APIClient,
+    user_factory: Callable[..., User],
+    group_prereqs: dict,
+) -> None:
+    """Проверяет эндпоинт заранее занятых слотов и ограничение прав доступа."""
+    teacher_client, _ = _auth_crm_user(
+        api_client,
+        user_factory,
+        email="grp-occ-teacher@example.com",
+        role=EmployeeRole.TEACHER,
+    )
+    monday = _next_monday()
+    forbidden = teacher_client.post(
+        "/api/education/groups/occupied-slots/",
+        {
+            "start_date": monday.isoformat(),
+            "default_teacher_id": group_prereqs["teacher1"].id,
+        },
+        format="json",
+    )
+    assert forbidden.status_code == 403
+
+    client, _ = _auth_crm_user(
+        api_client,
+        user_factory,
+        email="grp-occ-mgr@example.com",
+        role=EmployeeRole.MANAGER,
+    )
+    create_resp = client.post(
+        "/api/education/groups/",
+        {
+            "code": "EN-B2-OCC",
+            "study_plan_id": group_prereqs["plan"].id,
+            "default_teacher_id": group_prereqs["teacher1"].id,
+            "default_classroom_id": group_prereqs["classroom"].id,
+            "start_date": monday.isoformat(),
+            "slots": [{"weekday": 0, "bell_slot_id": group_prereqs["slot1"].id}],
+        },
+        format="json",
+    )
+    assert create_resp.status_code == 201
+
+    res_teacher = client.post(
+        "/api/education/groups/occupied-slots/",
+        {
+            "start_date": monday.isoformat(),
+            "default_teacher_id": group_prereqs["teacher1"].id,
+        },
+        format="json",
+    )
+    assert res_teacher.status_code == 200
+    assert {"weekday": 0, "bell_slot_id": group_prereqs["slot1"].id} in res_teacher.json()[
+        "occupied_slots"
+    ]
+
+    res_other = client.post(
+        "/api/education/groups/occupied-slots/",
+        {
+            "start_date": monday.isoformat(),
+            "default_teacher_id": group_prereqs["teacher2"].id,
+            "default_classroom_id": group_prereqs["other_classroom"].id,
+        },
+        format="json",
+    )
+    assert res_other.status_code == 200
+    assert res_other.json()["occupied_slots"] == []

@@ -15,6 +15,7 @@ from src.education.group_views import (
     StudyGroupDetailView,
     StudyGroupListCreateView,
     StudyGroupNextCodeView,
+    StudyGroupOccupiedSlotsView,
 )
 from src.education.journal_views import (
     GroupJournalCommentView,
@@ -36,6 +37,11 @@ urlpatterns = [
         "groups/check-collisions/",
         StudyGroupCollisionCheckView.as_view(),
         name="study-group-check-collisions",
+    ),
+    path(
+        "groups/occupied-slots/",
+        StudyGroupOccupiedSlotsView.as_view(),
+        name="study-group-occupied-slots",
     ),
     path("groups/<int:pk>/", StudyGroupDetailView.as_view(), name="study-group-detail"),
     path(

@@ -15,6 +15,7 @@ import {
   extractApiError,
   getBellSchedules,
   getNextStudyGroupCode,
+  getStudyGroupOccupiedSlots,
   getStudyPlans,
   getTeachers,
   type GroupSlotInput,
@@ -160,6 +161,28 @@ export function StudyGroupCreatePage() {
     );
   }, [selectedPlan, selectedSlots, startIso]);
 
+  const canCheckOccupiedSlots = Boolean(startIso && (teacherId || classroomId));
+  const occupiedSlotsQuery = useQuery({
+    queryKey: [
+      "study-group-occupied-slots",
+      startIso,
+      teacherId,
+      classroomId,
+      localEstimatedEndDateRu ?? "",
+    ],
+    queryFn: () =>
+      getStudyGroupOccupiedSlots({
+        start_date: startIso,
+        end_date: localEstimatedEndDateRu
+          ? parseRuDateToIso(localEstimatedEndDateRu)
+          : undefined,
+        default_teacher_id: teacherId ? Number(teacherId) : undefined,
+        default_classroom_id: classroomId ? Number(classroomId) : undefined,
+      }),
+    enabled: canCheckOccupiedSlots,
+    placeholderData: keepPreviousData,
+  });
+
   const canCheckCollisions = Boolean(
     studyPlanId &&
       teacherId &&
@@ -215,6 +238,26 @@ export function StudyGroupCreatePage() {
     },
   });
 
+  const occupiedSet = React.useMemo(
+    () =>
+      new Set(
+        canCheckOccupiedSlots
+          ? (occupiedSlotsQuery.data?.occupied_slots ?? []).map(
+              (s) => `${s.weekday}:${s.bell_slot_id}`,
+            )
+          : [],
+      ),
+    [canCheckOccupiedSlots, occupiedSlotsQuery.data],
+  );
+
+  const selectedHasPreOccupied = React.useMemo(
+    () =>
+      selectedSlots.some((s) =>
+        occupiedSet.has(`${s.weekday}:${s.bell_slot_id}`),
+      ),
+    [selectedSlots, occupiedSet],
+  );
+
   const slotRows: SlotBuilderDayRow[] = React.useMemo(() => {
     const selectedSet = new Set(
       selectedSlots.map((s) => `${s.weekday}:${s.bell_slot_id}`),
@@ -237,20 +280,22 @@ export function StudyGroupCreatePage() {
           const key = `${day.weekday}:${bs.id}`;
           const isSelected = selectedSet.has(key);
           const hasCollision = isSelected && collisionSet.has(key);
+          const isPreOccupied = occupiedSet.has(key);
           return {
             id: String(bs.id),
             timeRange: `${bs.start_time.slice(0, 5)}–${bs.end_time.slice(0, 5)}`,
-            state: hasCollision
-              ? "occupied"
-              : isSelected
-                ? "selected"
-                : "available",
-            clickable: isSelected ? true : undefined,
+            state:
+              hasCollision || isPreOccupied
+                ? "occupied"
+                : isSelected
+                  ? "selected"
+                  : "available",
+            clickable: true,
           };
         }),
       };
     });
-  }, [bellSlots, selectedSlots, canCheckCollisions, collisionQuery.data]);
+  }, [bellSlots, selectedSlots, canCheckCollisions, collisionQuery.data, occupiedSet]);
 
   const handleSlotToggle = (dayKey: string, slotId: string) => {
     const weekday = Number(dayKey);
@@ -482,6 +527,20 @@ export function StudyGroupCreatePage() {
           rows={slotRows}
           onSlotToggle={handleSlotToggle}
         />
+
+        {!canCheckCollisions && selectedHasPreOccupied && (
+          <div className="space-y-1 rounded-[10px] border border-[#c0392b]/40 bg-[#fdf2f2] p-4">
+            <div className="flex items-center gap-2 text-[14px] font-semibold text-[#c0392b]">
+              <AlertCircle className="size-4 shrink-0" />
+              <span>Выбраны занятые слоты</span>
+            </div>
+            <p className="text-[13px] text-[#9b2c2c]">
+              В выбранное время у преподавателя или аудитории уже есть занятия
+              или периоды отсутствия. Укажите учебный план, преподавателя,
+              аудиторию и дату старта для детальной проверки коллизий.
+            </p>
+          </div>
+        )}
 
         {canCheckCollisions && collisionQuery.data && (
           hasCollisions ? (

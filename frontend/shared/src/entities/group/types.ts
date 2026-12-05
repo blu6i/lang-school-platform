@@ -142,6 +142,17 @@ export interface StudyGroupCollisionCheckResponse {
   collisions: GroupScheduleCollision[];
 }
 
+export interface StudyGroupOccupiedSlotsPayload {
+  start_date: string;
+  end_date?: string | null;
+  default_teacher_id?: number | null;
+  default_classroom_id?: number | null;
+}
+
+export interface StudyGroupOccupiedSlotsResponse {
+  occupied_slots: GroupSlotInput[];
+}
+
 export interface CreateStudyGroupPayload extends StudyGroupCollisionCheckPayload {
   code: string;
   lifecycle_status?: "open_set" | "active";

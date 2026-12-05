@@ -157,6 +157,25 @@ class StudyGroupCollisionCheckSerializer(serializers.Serializer):
         return value
 
 
+class StudyGroupOccupiedSlotsSerializer(serializers.Serializer):
+    """Входной сериализатор запроса заранее занятых слотов."""
+
+    start_date = serializers.DateField()
+    end_date = serializers.DateField(required=False, allow_null=True)
+    default_teacher_id = serializers.PrimaryKeyRelatedField(
+        queryset=EmployeeProfile.objects.filter(role=EmployeeRole.TEACHER, is_active=True),
+        source="teacher",
+        required=False,
+        allow_null=True,
+    )
+    default_classroom_id = serializers.PrimaryKeyRelatedField(
+        queryset=Classroom.objects.filter(is_active=True),
+        source="classroom",
+        required=False,
+        allow_null=True,
+    )
+
+
 class StudyGroupCreateSerializer(StudyGroupCollisionCheckSerializer):
     """Входной сериализатор создания новой учебной группы."""
 
