@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, Calendar, CheckCircle2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   BackBreadcrumb,
@@ -139,8 +139,13 @@ export function StudyGroupCreatePage() {
     };
   }, [studyPlanId, codeManuallyEdited]);
 
-  const startIso = parseRuDateToIso(startDateInput) ?? "";
-  const estimatedEndDateRu = React.useMemo(() => {
+  const startIso = React.useMemo(() => {
+    const trimmed = startDateInput.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    return parseRuDateToIso(trimmed) ?? "";
+  }, [startDateInput]);
+
+  const localEstimatedEndDateRu = React.useMemo(() => {
     if (!selectedPlan || selectedSlots.length === 0 || !startIso) return null;
     return computeEstimatedEndDate(
       startIso,
@@ -237,19 +242,6 @@ export function StudyGroupCreatePage() {
     });
   }, [bellSlots, selectedSlots, collisionQuery.data]);
 
-  const handleDayToggle = (dayKey: string) => {
-    const weekday = Number(dayKey);
-    const hasForDay = selectedSlots.some((s) => s.weekday === weekday);
-    if (hasForDay) {
-      setSelectedSlots((prev) => prev.filter((s) => s.weekday !== weekday));
-    } else if (bellSlots.length > 0) {
-      setSelectedSlots((prev) => [
-        ...prev,
-        { weekday, bell_slot_id: bellSlots[0].id },
-      ]);
-    }
-  };
-
   const handleSlotToggle = (dayKey: string, slotId: string) => {
     const weekday = Number(dayKey);
     const bellSlotId = Number(slotId);
@@ -265,6 +257,15 @@ export function StudyGroupCreatePage() {
       return [...prev, { weekday, bell_slot_id: bellSlotId }];
     });
   };
+
+  const estimatedEndDateRu = React.useMemo(() => {
+    if (localEstimatedEndDateRu) return localEstimatedEndDateRu;
+    const serverEnd = collisionQuery.data?.end_date;
+    if (serverEnd && /^\d{4}-\d{2}-\d{2}$/.test(serverEnd)) {
+      return serverEnd.split("-").reverse().join(".");
+    }
+    return null;
+  }, [localEstimatedEndDateRu, collisionQuery.data?.end_date]);
 
   const selectedTeacher = teachers.find((t) => String(t.id) === teacherId);
   const selectedClassroom = activeClassrooms.find(
@@ -436,16 +437,28 @@ export function StudyGroupCreatePage() {
             <span className="text-[13px] font-medium text-[#4a5568]">
               Рассчитанный конец занятий
             </span>
-            <div className="flex h-[40px] items-center rounded-[8px] border border-dashed border-[#d9d5ca] bg-[#faf9f5] px-3 text-[14px] font-medium text-[#1a202c]">
-              {estimatedEndDateRu ?? "—"}
+            <div className="flex h-[40px] items-center gap-2 rounded-[8px] border border-dashed border-[#d9d5ca] bg-[#faf9f5] px-3 text-[14px] font-medium">
+              <Calendar className="size-4 shrink-0 text-[#718096]" />
+              <span
+                className={
+                  estimatedEndDateRu ? "text-[#1a202c]" : "text-[#718096]"
+                }
+              >
+                {estimatedEndDateRu ?? "ДД.ММ.ГГГГ"}
+              </span>
             </div>
+            <span className="text-[12px] leading-[16px] text-[#718096]">
+              Формат: ДД.ММ.ГГГГ
+              {!estimatedEndDateRu
+                ? " · выберите план, дату старта и слоты"
+                : ""}
+            </span>
           </div>
         </div>
 
         <SlotBuilder
           title="Дни недели и временные слоты:"
           rows={slotRows}
-          onDayToggle={handleDayToggle}
           onSlotToggle={handleSlotToggle}
         />
 

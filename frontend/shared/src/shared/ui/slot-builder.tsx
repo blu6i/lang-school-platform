@@ -9,26 +9,38 @@ export interface DayToggleProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   selected?: boolean;
+  interactive?: boolean;
 }
 
 export function DayToggle({
   label,
   selected = false,
   disabled = false,
+  interactive = true,
   className,
+  onClick,
   ...props
 }: DayToggleProps) {
+  const isClickable = interactive && !disabled;
+
   return (
     <button
       type="button"
       disabled={disabled}
+      tabIndex={isClickable ? props.tabIndex : -1}
+      aria-disabled={!isClickable || undefined}
+      onClick={isClickable ? onClick : undefined}
       className={cn(
-        "inline-flex size-[40px] shrink-0 items-center justify-center rounded-[8px] border text-[13px] font-semibold transition-colors cursor-pointer",
+        "inline-flex size-[40px] shrink-0 items-center justify-center rounded-[8px] border text-[13px] font-semibold transition-colors",
+        isClickable ? "cursor-pointer" : "cursor-default",
         disabled
           ? "border-[var(--border-subtle,#ebe8df)] bg-[var(--status-completed-bg,#f3f4f6)] text-[var(--text-muted,#718096)] opacity-60 cursor-not-allowed"
           : selected
             ? "border-[var(--brand-primary,#2d5a4c)] bg-[var(--brand-primary,#2d5a4c)] text-[var(--text-on-dark,#f7fafc)]"
-            : "border-[var(--border-input,#d9d5ca)] bg-[var(--surface-card-base,white)] text-[var(--text-primary,#1a202c)] hover:bg-[var(--surface-hover,#f1efea)]",
+            : cn(
+                "border-[var(--border-input,#d9d5ca)] bg-[var(--surface-card-base,white)] text-[var(--text-primary,#1a202c)]",
+                isClickable && "hover:bg-[var(--surface-hover,#f1efea)]",
+              ),
         className,
       )}
       {...props}
@@ -109,7 +121,7 @@ export function SlotBuilder({
   return (
     <div
       className={cn(
-        "flex flex-col gap-4 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-5",
+        "flex flex-col gap-4 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#fbfaf7)] p-5",
         className,
       )}
     >
@@ -135,19 +147,26 @@ export function SlotBuilder({
 
       <div className="flex flex-col gap-2.5 overflow-x-auto">
         {rows.map((row) => (
-          <div key={row.dayKey} className="flex items-center gap-3">
+          <div key={row.dayKey} className="flex w-full items-center gap-2">
             <DayToggle
               label={row.dayLabel}
               selected={row.daySelected}
               disabled={row.dayDisabled}
-              onClick={() => onDayToggle?.(row.dayKey)}
+              interactive={Boolean(onDayToggle)}
+              onClick={onDayToggle ? () => onDayToggle(row.dayKey) : undefined}
             />
-            <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="grid flex-1 gap-2"
+              style={{
+                gridTemplateColumns: `repeat(${Math.max(row.slots.length, 1)}, minmax(96px, 1fr))`,
+              }}
+            >
               {row.slots.map((slot) => (
                 <TimeChip
                   key={slot.id}
                   timeRange={slot.timeRange}
                   state={slot.state}
+                  className="w-full px-2"
                   onClick={() => onSlotToggle?.(row.dayKey, slot.id)}
                 />
               ))}
