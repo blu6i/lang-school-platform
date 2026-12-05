@@ -443,8 +443,8 @@ export function StudyGroupDetailPage() {
               Расписание занятий (ПН–ВС)
             </h2>
 
-            <div className="space-y-2.5 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
-              <span className="text-[12px] text-[#718096]">
+            <div className="flex flex-col gap-[8px] rounded-[10px] border border-[#ebe8df] bg-[#fbfaf7] px-[14px] py-[12px]">
+              <span className="text-[12px] font-medium leading-normal text-[#737875]">
                 Дни недели и временные слоты:
               </span>
               {slotsByDay.size === 0 ? (
@@ -452,22 +452,22 @@ export function StudyGroupDetailPage() {
                   Слоты расписания не привязаны ({group.schedule_summary || "—"}).
                 </p>
               ) : (
-                <div className="space-y-2">
+                <div className="flex flex-col gap-[8px]">
                   {Array.from(slotsByDay.entries()).map(([weekday, info]) => (
-                    <div key={weekday} className="flex items-center gap-2.5">
-                      <span className="inline-flex size-[36px] shrink-0 items-center justify-center rounded-[8px] bg-[#2d5a4c] text-[12px] font-semibold text-white">
+                    <div key={weekday} className="flex w-full items-center gap-[6px]">
+                      <span className="inline-flex h-[28px] w-[36px] shrink-0 items-center justify-center rounded-[6px] bg-[#2d5a4c] text-[11px] font-semibold text-white">
                         {info.label}
                       </span>
                       <div
-                        className="grid flex-1 gap-2 overflow-x-auto"
+                        className="grid flex-1 gap-[6px] overflow-x-auto"
                         style={{
-                          gridTemplateColumns: `repeat(${Math.max(info.items.length, 1)}, minmax(120px, 1fr))`,
+                          gridTemplateColumns: `repeat(${Math.max(info.items.length, 1)}, minmax(100px, 1fr))`,
                         }}
                       >
                         {info.items.map((slot) => (
                           <div
                             key={slot.id}
-                            className="flex h-[36px] items-center justify-center rounded-[8px] bg-[#2d5a4c] px-4 text-[13px] font-medium text-white"
+                            className="flex h-[28px] items-center justify-center rounded-[6px] bg-[#2d5a4c] px-3 text-[11px] font-semibold text-white"
                           >
                             {slot.start_time}–{slot.end_time}
                           </div>
