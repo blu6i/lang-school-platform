@@ -2,7 +2,24 @@
 from django.contrib import admin
 
 from src.education.models import (
+    CheckpointGrade,
+    CheckpointGradeChangeAudit,
+    ElectronicJournal,
+    GroupCheckpointLink,
+    GroupHomeworkLink,
+    GroupLesson,
+    GroupLessonCheckpoint,
+    GroupLessonHomework,
+    GroupLessonLink,
     GroupMember,
+    GroupMembershipAudit,
+    GroupScheduleSlot,
+    HomeworkGrade,
+    HomeworkGradeChangeAudit,
+    LessonGrade,
+    LessonGradeChangeAudit,
+    Schedule,
+    ScheduleChangeAudit,
     StudyGroup,
     StudyPlan,
     StudyPlanCheckpoint,
@@ -16,6 +33,23 @@ from src.education.models import (
 
 admin.site.register(StudyGroup)
 admin.site.register(GroupMember)
+admin.site.register(GroupScheduleSlot)
+admin.site.register(GroupMembershipAudit)
+admin.site.register(GroupLesson)
+admin.site.register(GroupLessonLink)
+admin.site.register(GroupLessonHomework)
+admin.site.register(GroupHomeworkLink)
+admin.site.register(GroupLessonCheckpoint)
+admin.site.register(GroupCheckpointLink)
+admin.site.register(Schedule)
+admin.site.register(ScheduleChangeAudit)
+admin.site.register(ElectronicJournal)
+admin.site.register(LessonGrade)
+admin.site.register(LessonGradeChangeAudit)
+admin.site.register(HomeworkGrade)
+admin.site.register(HomeworkGradeChangeAudit)
+admin.site.register(CheckpointGrade)
+admin.site.register(CheckpointGradeChangeAudit)
 admin.site.register(StudyPlan)
 admin.site.register(StudyPlanEquipment)
 admin.site.register(StudyPlanLesson)
