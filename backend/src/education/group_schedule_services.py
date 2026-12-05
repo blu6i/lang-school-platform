@@ -1,0 +1,360 @@
+"""Сервисный слой состава учебной группы, расписания и переноса занятий."""
+
+from datetime import date, datetime
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from src.dictionaries.models import (
+    BellSchedule,
+    Classroom,
+    ClassroomUnavailabilityAudit,
+)
+from src.education.group_services import WEEKDAY_SHORT_RU, GroupConflictError
+from src.education.models import (
+    GroupMember,
+    GroupMembershipAction,
+    GroupMembershipAudit,
+    Schedule,
+    ScheduleChangeAudit,
+    ScheduleChangeType,
+    ScheduleStatus,
+    StudyGroup,
+    StudyGroupLifecycleStatus,
+)
+from src.users.models import (
+    ClientLifecycleStatus,
+    ClientProfile,
+    EmployeeProfile,
+    EmployeeRole,
+    TeacherUnavailabilityAudit,
+)
+from src.users.services import calculate_age
+
+
+def get_group_age_bounds(group: StudyGroup) -> tuple[int, int] | None:
+    """Возвращает допустимые возрастные границы группы `(age_from, age_to)` или `None`."""
+    cat = group.age_category_ref or (group.study_plan.age_category if group.study_plan else None)
+    if cat is None:
+        return None
+    return cat.age_from, cat.age_to
+
+
+@transaction.atomic
+def add_group_member(
+    *,
+    group: StudyGroup,
+    client: ClientProfile,
+    actor_employee: EmployeeProfile | None = None,
+) -> GroupMember:
+    """Зачисляет активного ученика в учебную группу с проверкой лимита и возраста.
+
+    Args:
+        group (StudyGroup): Целевая учебная группа.
+        client (ClientProfile): Профиль зачисляемого ученика.
+        actor_employee (EmployeeProfile | None): Сотрудник, выполняющий зачисление.
+
+    Returns:
+        GroupMember: Созданная или реактивированная запись участника группы.
+
+    Raises:
+        GroupConflictError: Если группа в архиве, заполнена или ученик уже в группе.
+        ValidationError: Если ученик неактивен или не подходит по возрастной категории.
+    """
+    locked_group = StudyGroup.objects.select_for_update().get(pk=group.pk)
+    if locked_group.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
+        raise GroupConflictError("Нельзя зачислять учеников в архивную группу.")
+
+    if client.lifecycle_status != ClientLifecycleStatus.ACTIVE:
+        raise ValidationError({"client_id": "Зачислить можно только активного ученика."})
+
+    bounds = get_group_age_bounds(locked_group)
+    if bounds is not None:
+        age = calculate_age(client.user.birth_date)
+        age_from, age_to = bounds
+        if age is None or age < age_from or age > age_to:
+            raise ValidationError(
+                {
+                    "client_id": (
+                        f"Возраст ученика не соответствует возрастной категории группы "
+                        f"({age_from}–{age_to} лет)."
+                    )
+                }
+            )
+
+    existing = GroupMember.objects.select_for_update().filter(
+        group=locked_group,
+        client=client,
+    ).first()
+    if existing is not None and existing.is_active:
+        raise GroupConflictError("Ученик уже состоит в этой группе.")
+
+    active_count = GroupMember.objects.filter(group=locked_group, is_active=True).count()
+    if active_count >= locked_group.capacity:
+        raise GroupConflictError("В группе нет свободных мест (достигнут лимит вместимости).")
+
+    if existing is not None:
+        existing.is_active = True
+        existing.enrolled_at = timezone.now()
+        existing.save(update_fields=["is_active", "enrolled_at"])
+        member = existing
+    else:
+        member = GroupMember.objects.create(
+            group=locked_group,
+            client=client,
+            is_active=True,
+        )
+
+    GroupMembershipAudit.objects.create(
+        group_member=member,
+        action_type=GroupMembershipAction.ENROLLED,
+        to_group=locked_group,
+        changed_employee=actor_employee,
+    )
+    return member
+
+
+@transaction.atomic
+def remove_group_member(
+    *,
+    group: StudyGroup,
+    member: GroupMember,
+    reason: str = "",
+    actor_employee: EmployeeProfile | None = None,
+) -> GroupMember:
+    """Отчисляет ученика из учебной группы и пишет запись аудита.
+
+    Args:
+        group (StudyGroup): Учебная группа.
+        member (GroupMember): Участник группы.
+        reason (str): Причина исключения.
+        actor_employee (EmployeeProfile | None): Сотрудник, выполняющий исключение.
+
+    Returns:
+        GroupMember: Обновлённый участник группы (`is_active=False`).
+
+    Raises:
+        GroupConflictError: Если группа в архиве или ученик уже исключён.
+    """
+    locked_group = StudyGroup.objects.select_for_update().get(pk=group.pk)
+    if locked_group.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
+        raise GroupConflictError("Нельзя исключать учеников из архивной группы.")
+
+    locked_member = GroupMember.objects.select_for_update().get(pk=member.pk)
+    if not locked_member.is_active:
+        raise GroupConflictError("Ученик уже исключён из группы.")
+
+    locked_member.is_active = False
+    locked_member.save(update_fields=["is_active"])
+
+    GroupMembershipAudit.objects.create(
+        group_member=locked_member,
+        action_type=GroupMembershipAction.EXPELLED,
+        from_group=locked_group,
+        reason=reason.strip(),
+        changed_employee=actor_employee,
+    )
+    return locked_member
+
+
+def check_single_schedule_collisions(
+    *,
+    schedule: Schedule,
+    target_date: date,
+    bell_slot: BellSchedule,
+    classroom: Classroom,
+    teacher: EmployeeProfile,
+) -> dict[str, object]:
+    """Проверяет коллизии для переноса одного занятия на выбранную дату и слот.
+
+    Args:
+        schedule (Schedule): Переносимое занятие (исключается из проверки наложения).
+        target_date (date): Новая дата занятия.
+        bell_slot (BellSchedule): Новый слот звонка.
+        classroom (Classroom): Целевая аудитория.
+        teacher (EmployeeProfile): Целевой преподаватель.
+
+    Returns:
+        dict[str, object]: Словарь `has_collisions` и `collisions`.
+    """
+    tz = timezone.get_current_timezone()
+    slot_start = timezone.make_aware(datetime.combine(target_date, bell_slot.start_time), tz)
+    slot_end = timezone.make_aware(datetime.combine(target_date, bell_slot.end_time), tz)
+    active_statuses = (ScheduleStatus.PLANNED, ScheduleStatus.COMPLETED)
+
+    base_item: dict[str, object] = {
+        "date": target_date.isoformat(),
+        "weekday": target_date.weekday(),
+        "weekday_label": WEEKDAY_SHORT_RU[target_date.weekday()],
+        "bell_slot_id": bell_slot.id,
+        "lesson_number": bell_slot.lesson_number,
+        "start_time": bell_slot.start_time.strftime("%H:%M"),
+        "end_time": bell_slot.end_time.strftime("%H:%M"),
+    }
+
+    collisions: list[dict[str, object]] = []
+    teacher_busy = (
+        Schedule.objects.select_related("group")
+        .filter(
+            actual_teacher=teacher,
+            status__in=active_statuses,
+            scheduled_start_at__lt=slot_end,
+            scheduled_end_at__gt=slot_start,
+        )
+        .exclude(pk=schedule.pk)
+    )
+    for item in teacher_busy:
+        collisions.append(
+            {
+                **base_item,
+                "type": "teacher_busy",
+                "detail": f"Преподаватель занят в группе {item.group.code or item.group.name}.",
+            }
+        )
+
+    for unav in TeacherUnavailabilityAudit.objects.filter(
+        teacher_employee=teacher,
+        unavailable_from__lt=slot_end,
+        unavailable_to__gt=slot_start,
+    ):
+        collisions.append(
+            {
+                **base_item,
+                "type": "teacher_unavailable",
+                "detail": f"Преподаватель отсутствует ({unav.get_unavailability_type_display()}).",
+            }
+        )
+
+    classroom_busy = (
+        Schedule.objects.select_related("group")
+        .filter(
+            actual_classroom=classroom,
+            status__in=active_statuses,
+            scheduled_start_at__lt=slot_end,
+            scheduled_end_at__gt=slot_start,
+        )
+        .exclude(pk=schedule.pk)
+    )
+    for item in classroom_busy:
+        collisions.append(
+            {
+                **base_item,
+                "type": "classroom_busy",
+                "detail": f"Аудитория занята группой {item.group.code or item.group.name}.",
+            }
+        )
+
+    for unav in ClassroomUnavailabilityAudit.objects.filter(
+        classroom=classroom,
+        unavailable_from__lt=slot_end,
+        unavailable_to__gt=slot_start,
+    ):
+        collisions.append(
+            {
+                **base_item,
+                "type": "classroom_unavailable",
+                "detail": "Аудитория недоступна (ремонт / ТО).",
+            }
+        )
+
+    return {
+        "has_collisions": len(collisions) > 0,
+        "collisions": collisions,
+    }
+
+
+@transaction.atomic
+def reschedule_lesson(
+    *,
+    schedule: Schedule,
+    target_date: date,
+    bell_slot: BellSchedule,
+    classroom: Classroom,
+    teacher: EmployeeProfile,
+    description: str = "",
+    actor_employee: EmployeeProfile | None = None,
+) -> Schedule:
+    """Переносит занятие на новую дату/время/аудиторию/преподавателя с аудитом.
+
+    Args:
+        schedule (Schedule): Переносимое занятие.
+        target_date (date): Новая дата.
+        bell_slot (BellSchedule): Новый слот расписания звонков.
+        classroom (Classroom): Новая аудитория.
+        teacher (EmployeeProfile): Новый преподаватель.
+        description (str): Комментарий/причина переноса.
+        actor_employee (EmployeeProfile | None): Сотрудник, оформивший перенос.
+
+    Returns:
+        Schedule: Обновлённое занятие.
+
+    Raises:
+        ValidationError: Если преподаватель или аудитория неактивны.
+        GroupConflictError: Если группа архивная, занятие не в статусе `planned` или есть коллизии.
+    """
+    locked = Schedule.objects.select_for_update().select_related("group").get(pk=schedule.pk)
+    if locked.group.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
+        raise GroupConflictError("Нельзя переносить занятия архивной группы.")
+    if locked.status != ScheduleStatus.PLANNED:
+        raise GroupConflictError("Переносить можно только запланированное занятие.")
+    if teacher.role != EmployeeRole.TEACHER or not teacher.is_active:
+        raise ValidationError({"teacher_id": "Выбранный сотрудник не является активным преподавателем."})
+    if not classroom.is_active:
+        raise ValidationError({"classroom_id": "Выбранная аудитория находится в архиве."})
+
+    collision_result = check_single_schedule_collisions(
+        schedule=locked,
+        target_date=target_date,
+        bell_slot=bell_slot,
+        classroom=classroom,
+        teacher=teacher,
+    )
+    if collision_result["has_collisions"]:
+        raise GroupConflictError(
+            "Обнаружены коллизии при переносе занятия.",
+            collisions=collision_result["collisions"],  # type: ignore[arg-type]
+        )
+
+    tz = timezone.get_current_timezone()
+    new_start = timezone.make_aware(datetime.combine(target_date, bell_slot.start_time), tz)
+    new_end = timezone.make_aware(datetime.combine(target_date, bell_slot.end_time), tz)
+
+    prev_start = locked.scheduled_start_at
+    prev_end = locked.scheduled_end_at
+    prev_classroom = locked.actual_classroom
+    prev_teacher = locked.actual_teacher
+
+    locked.scheduled_start_at = new_start
+    locked.scheduled_end_at = new_end
+    locked.bell_slot = bell_slot
+    locked.actual_classroom = classroom
+    locked.actual_teacher = teacher
+    locked.is_rescheduled = True
+    locked.save(
+        update_fields=[
+            "scheduled_start_at",
+            "scheduled_end_at",
+            "bell_slot",
+            "actual_classroom",
+            "actual_teacher",
+            "is_rescheduled",
+            "updated_at",
+        ]
+    )
+
+    ScheduleChangeAudit.objects.create(
+        schedule=locked,
+        change_type=ScheduleChangeType.RESCHEDULED,
+        previous_scheduled_start=prev_start,
+        new_scheduled_start=new_start,
+        previous_scheduled_end=prev_end,
+        new_scheduled_end=new_end,
+        previous_classroom=prev_classroom,
+        new_classroom=classroom,
+        previous_teacher=prev_teacher,
+        new_teacher=teacher,
+        description=description.strip(),
+        changed_employee=actor_employee,
+    )
+    return locked

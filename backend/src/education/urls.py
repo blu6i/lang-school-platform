@@ -1,6 +1,14 @@
 """Маршруты API учебного процесса."""
 from django.urls import path
 
+from src.education.group_schedule_views import (
+    GroupEligibleClientsView,
+    GroupMemberDeleteView,
+    GroupMembersListCreateView,
+    GroupSchedulesListView,
+    ScheduleCollisionCheckView,
+    ScheduleRescheduleView,
+)
 from src.education.group_views import (
     StudyGroupArchiveView,
     StudyGroupCollisionCheckView,
@@ -29,6 +37,36 @@ urlpatterns = [
         "groups/<int:pk>/archive/",
         StudyGroupArchiveView.as_view(),
         name="study-group-archive",
+    ),
+    path(
+        "groups/<int:pk>/members/",
+        GroupMembersListCreateView.as_view(),
+        name="study-group-members",
+    ),
+    path(
+        "groups/<int:pk>/members/<int:member_id>/",
+        GroupMemberDeleteView.as_view(),
+        name="study-group-member-delete",
+    ),
+    path(
+        "groups/<int:pk>/eligible-clients/",
+        GroupEligibleClientsView.as_view(),
+        name="study-group-eligible-clients",
+    ),
+    path(
+        "groups/<int:pk>/schedules/",
+        GroupSchedulesListView.as_view(),
+        name="study-group-schedules",
+    ),
+    path(
+        "schedules/<int:schedule_id>/check-collisions/",
+        ScheduleCollisionCheckView.as_view(),
+        name="schedule-check-collisions",
+    ),
+    path(
+        "schedules/<int:schedule_id>/reschedule/",
+        ScheduleRescheduleView.as_view(),
+        name="schedule-reschedule",
     ),
     path("study-plans/", StudyPlanListCreateView.as_view(), name="study-plan-list-create"),
     path("study-plans/<int:pk>/", StudyPlanDetailView.as_view(), name="study-plan-detail"),

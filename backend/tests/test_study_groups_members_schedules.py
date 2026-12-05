@@ -1,0 +1,414 @@
+"""Tests for study group members, eligible clients, schedules, and lesson rescheduling."""
+
+from collections.abc import Callable
+from datetime import date, datetime, time, timedelta
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from src.dictionaries.models import (
+    AgeCategory,
+    BellSchedule,
+    Classroom,
+    Language,
+    Level,
+    RelationType,
+)
+from src.education.models import (
+    GroupMembershipAction,
+    GroupMembershipAudit,
+    Schedule,
+    ScheduleChangeAudit,
+    ScheduleStatus,
+    StudyGroup,
+    StudyPlan,
+    StudyPlanLesson,
+)
+from src.users.models import (
+    ClientLifecycleStatus,
+    ClientProfile,
+    ClientRelationship,
+    EmployeeProfile,
+    EmployeeRole,
+    TeacherUnavailabilityAudit,
+    TeacherUnavailabilityType,
+)
+
+User = get_user_model()
+
+
+def _exact_years_ago(years: int) -> date:
+    """Return exact date `years` ago."""
+    today = date.today()
+    try:
+        return today.replace(year=today.year - years)
+    except ValueError:
+        return date(today.year - years, 2, 28)
+
+
+def _next_monday() -> date:
+    """Return upcoming Monday date."""
+    today = date.today()
+    days_ahead = (7 - today.weekday()) % 7 or 7
+    return today + timedelta(days=days_ahead)
+
+
+def _auth_crm(
+    api_client: APIClient,
+    user_factory: Callable[..., User],
+    *,
+    email: str,
+    role: str,
+) -> tuple[APIClient, EmployeeProfile]:
+    """Create and authenticate a CRM employee."""
+    user = user_factory(email=email, password="StrongPassword99!")
+    emp = EmployeeProfile.objects.create(user=user, role=role, is_active=True)
+    tokens = api_client.post(
+        "/api/auth/login",
+        {"email": user.email, "password": "StrongPassword99!", "portal": "crm"},
+        format="json",
+    ).json()
+    api_client.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {tokens['access']}",
+        HTTP_X_PORTAL="crm",
+    )
+    return api_client, emp
+
+
+@pytest.fixture
+def group_setup(
+    api_client: APIClient,
+    user_factory: Callable[..., User],
+) -> dict:
+    """Create a group with capacity=2, age_category 12-14, 2 lessons, and 2 teachers."""
+    lang = Language.objects.create(code="en-ms", name="Английский", is_active=True)
+    level = Level.objects.create(code="A2-MS", name="Elementary", order=2, is_active=True)
+    age_cat = AgeCategory.objects.create(
+        code="teens-ms",
+        name="Подростки",
+        age_from=12,
+        age_to=14,
+        is_active=True,
+    )
+    plan = StudyPlan.objects.create(
+        name="English A2 Teens",
+        code="UP-MS-1",
+        language=lang,
+        level=level,
+        age_category=age_cat,
+        max_students=2,
+        is_active=True,
+    )
+    for idx in range(1, 3):
+        StudyPlanLesson.objects.create(study_plan=plan, lesson_number=idx, topic=f"Topic {idx}")
+
+    classroom = Classroom.objects.create(name="Каб. 201", floor=2, capacity=12, is_active=True)
+    other_classroom = Classroom.objects.create(name="Каб. 202", floor=2, capacity=12, is_active=True)
+    slot1 = BellSchedule.objects.create(
+        lesson_number=1,
+        start_time=time(9, 0),
+        end_time=time(10, 30),
+        is_active=True,
+    )
+    slot2 = BellSchedule.objects.create(
+        lesson_number=2,
+        start_time=time(10, 45),
+        end_time=time(12, 15),
+        is_active=True,
+    )
+
+    t1_user = user_factory(email="ms-t1@example.com", first_name="Олег", last_name="Орлов", password="StrongPassword99!")
+    t1 = EmployeeProfile.objects.create(user=t1_user, role=EmployeeRole.TEACHER, is_active=True)
+    t2_user = user_factory(email="ms-t2@example.com", first_name="Ирина", last_name="Белова", password="StrongPassword99!")
+    t2 = EmployeeProfile.objects.create(user=t2_user, role=EmployeeRole.TEACHER, is_active=True)
+
+    mgr_client, mgr = _auth_crm(
+        api_client,
+        user_factory,
+        email="ms-mgr@example.com",
+        role=EmployeeRole.MANAGER,
+    )
+    monday = _next_monday()
+    group_data = mgr_client.post(
+        "/api/education/groups/",
+        {
+            "code": "EN-A2-1",
+            "study_plan_id": plan.id,
+            "default_teacher_id": t1.id,
+            "default_classroom_id": classroom.id,
+            "start_date": monday.isoformat(),
+            "slots": [{"weekday": 0, "bell_slot_id": slot1.id}],
+        },
+        format="json",
+    ).json()
+    group = StudyGroup.objects.get(pk=group_data["id"])
+
+    return {
+        "mgr_client": mgr_client,
+        "mgr": mgr,
+        "group": group,
+        "plan": plan,
+        "classroom": classroom,
+        "other_classroom": other_classroom,
+        "slot1": slot1,
+        "slot2": slot2,
+        "teacher1": t1,
+        "teacher2": t2,
+        "monday": monday,
+    }
+
+
+def _make_client(
+    user_factory: Callable[..., User],
+    *,
+    email: str,
+    age: int,
+    phone: str = "+79990001122",
+    first_name: str = "Максим",
+    last_name: str = "Соколов",
+    lifecycle_status: str = ClientLifecycleStatus.ACTIVE,
+) -> ClientProfile:
+    """Create a ClientProfile with exact age and lifecycle status."""
+    user = user_factory(
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        birth_date=_exact_years_ago(age),
+        primary_phone=phone,
+        password="StrongPassword99!",
+    )
+    return ClientProfile.objects.create(user=user, lifecycle_status=lifecycle_status)
+
+
+def test_members_and_schedules_permissions(
+    api_client: APIClient,
+    user_factory: Callable[..., User],
+    group_setup: dict,
+) -> None:
+    """Teacher can read own group members/schedules, cannot mutate; student gets 403; anon gets 401."""
+    group = group_setup["group"]
+    schedule = Schedule.objects.filter(group=group).first()
+
+    # Teacher1 (assigned to group)
+    t1_tokens = api_client.post(
+        "/api/auth/login",
+        {"email": group_setup["teacher1"].user.email, "password": "StrongPassword99!", "portal": "crm"},
+        format="json",
+    ).json()
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {t1_tokens['access']}", HTTP_X_PORTAL="crm")
+
+    assert api_client.get(f"/api/education/groups/{group.id}/members/").status_code == 200
+    assert api_client.get(f"/api/education/groups/{group.id}/schedules/").status_code == 200
+    assert api_client.get(f"/api/education/groups/{group.id}/eligible-clients/").status_code == 403
+    assert api_client.post(f"/api/education/groups/{group.id}/members/", {}, format="json").status_code == 403
+    assert api_client.post(f"/api/education/schedules/{schedule.id}/reschedule/", {}, format="json").status_code == 403
+
+    # Teacher2 (not assigned to group)
+    t2_tokens = api_client.post(
+        "/api/auth/login",
+        {"email": group_setup["teacher2"].user.email, "password": "StrongPassword99!", "portal": "crm"},
+        format="json",
+    ).json()
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {t2_tokens['access']}", HTTP_X_PORTAL="crm")
+    assert api_client.get(f"/api/education/groups/{group.id}/members/").status_code == 404
+    assert api_client.get(f"/api/education/groups/{group.id}/schedules/").status_code == 404
+
+    # Anonymous
+    api_client.credentials()
+    assert api_client.get(f"/api/education/groups/{group.id}/members/").status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("age", "expected_status"),
+    [
+        (11, 400),
+        (12, 201),
+        (14, 201),
+        (15, 400),
+    ],
+)
+def test_add_member_age_category_boundaries(
+    user_factory: Callable[..., User],
+    group_setup: dict,
+    age: int,
+    expected_status: int,
+) -> None:
+    """Only clients within the group age category (12-14) can be enrolled."""
+    client_api = group_setup["mgr_client"]
+    group = group_setup["group"]
+    student = _make_client(
+        user_factory,
+        email=f"age-{age}@example.com",
+        age=age,
+        phone=f"+799900011{age}",
+    )
+    resp = client_api.post(
+        f"/api/education/groups/{group.id}/members/",
+        {"client_id": student.id},
+        format="json",
+    )
+    assert resp.status_code == expected_status
+
+
+def test_eligible_clients_filtering_and_representative_phone(
+    user_factory: Callable[..., User],
+    group_setup: dict,
+) -> None:
+    """Eligible-clients excludes wrong age, archived, and already-enrolled; members show parent phone."""
+    client_api = group_setup["mgr_client"]
+    group = group_setup["group"]
+
+    rel_type = RelationType.objects.create(name="Родитель", is_active=True)
+    parent = _make_client(user_factory, email="parent-ms@example.com", age=38, phone="+79995550001")
+    child_ok = _make_client(user_factory, email="child-ok@example.com", age=13, phone="+79995550002", last_name="Волков")
+    ClientRelationship.objects.create(parent_client=parent, child_client=child_ok, relation_type=rel_type)
+
+    _make_client(user_factory, email="child-young@example.com", age=10, phone="+79995550003")
+    _make_client(
+        user_factory,
+        email="child-arch@example.com",
+        age=13,
+        phone="+79995550004",
+        lifecycle_status=ClientLifecycleStatus.ARCHIVED,
+    )
+
+    eligible = client_api.get(f"/api/education/groups/{group.id}/eligible-clients/?search=Волков")
+    assert eligible.status_code == 200
+    assert eligible.json()["count"] == 1
+    assert eligible.json()["results"][0]["id"] == child_ok.id
+
+    add_resp = client_api.post(
+        f"/api/education/groups/{group.id}/members/",
+        {"client_id": child_ok.id},
+        format="json",
+    )
+    assert add_resp.status_code == 201
+    assert add_resp.json()["representative_phone"] == "+79995550001"
+
+    # Already enrolled is excluded from eligible-clients
+    eligible_after = client_api.get(f"/api/education/groups/{group.id}/eligible-clients/")
+    assert eligible_after.json()["count"] == 0
+
+
+def test_member_capacity_duplicate_remove_and_readd(
+    user_factory: Callable[..., User],
+    group_setup: dict,
+) -> None:
+    """Enforce capacity=2, duplicate 409, soft removal with audit, and re-enrollment."""
+    client_api = group_setup["mgr_client"]
+    group = group_setup["group"]
+
+    s1 = _make_client(user_factory, email="cap-s1@example.com", age=12, phone="+79991110001")
+    s2 = _make_client(user_factory, email="cap-s2@example.com", age=13, phone="+79991110002")
+    s3 = _make_client(user_factory, email="cap-s3@example.com", age=14, phone="+79991110003")
+
+    m1 = client_api.post(f"/api/education/groups/{group.id}/members/", {"client_id": s1.id}, format="json")
+    assert m1.status_code == 201
+    # Duplicate -> 409
+    assert client_api.post(f"/api/education/groups/{group.id}/members/", {"client_id": s1.id}, format="json").status_code == 409
+
+    assert client_api.post(f"/api/education/groups/{group.id}/members/", {"client_id": s2.id}, format="json").status_code == 201
+    # Capacity=2 reached -> 409
+    assert client_api.post(f"/api/education/groups/{group.id}/members/", {"client_id": s3.id}, format="json").status_code == 409
+
+    # Remove m1 -> 204 & audit created
+    del_resp = client_api.delete(f"/api/education/groups/{group.id}/members/{m1.json()['id']}/")
+    assert del_resp.status_code == 204
+    assert GroupMembershipAudit.objects.filter(
+        group_member_id=m1.json()["id"],
+        action_type=GroupMembershipAction.EXPELLED,
+    ).exists()
+
+    # Seat freed -> s3 can now enroll
+    assert client_api.post(f"/api/education/groups/{group.id}/members/", {"client_id": s3.id}, format="json").status_code == 201
+
+
+def test_group_schedules_filters_and_reschedule_with_collisions(
+    group_setup: dict,
+) -> None:
+    """Filter schedules by status/date range and reschedule lessons with collision checks & audit."""
+    client_api = group_setup["mgr_client"]
+    group = group_setup["group"]
+    monday = group_setup["monday"]
+    tuesday = monday + timedelta(days=1)
+
+    # Invalid date filter -> 400
+    assert client_api.get(f"/api/education/groups/{group.id}/schedules/?date_from=bad").status_code == 400
+    assert (
+        client_api.get(
+            f"/api/education/groups/{group.id}/schedules/?date_from={tuesday.isoformat()}&date_to={monday.isoformat()}",
+        ).status_code
+        == 400
+    )
+
+    list_resp = client_api.get(f"/api/education/groups/{group.id}/schedules/?status=upcoming")
+    assert list_resp.status_code == 200
+    assert list_resp.json()["count"] == 2
+    assert list_resp.json()["counts"]["upcoming"] == 2
+    sched_id = list_resp.json()["results"][0]["id"]
+
+    # Create teacher1 vacation on Tuesday slot2 -> collision check returns True, reschedule returns 409
+    tz = timezone.get_current_timezone()
+    TeacherUnavailabilityAudit.objects.create(
+        teacher_employee=group_setup["teacher1"],
+        unavailability_type=TeacherUnavailabilityType.VACATION,
+        unavailable_from=timezone.make_aware(datetime.combine(tuesday, time(8, 0)), tz),
+        unavailable_to=timezone.make_aware(datetime.combine(tuesday, time(13, 0)), tz),
+        registered_employee=group_setup["mgr"],
+    )
+    chk_fail = client_api.post(
+        f"/api/education/schedules/{sched_id}/check-collisions/",
+        {
+            "date": tuesday.isoformat(),
+            "bell_slot_id": group_setup["slot2"].id,
+        },
+        format="json",
+    )
+    assert chk_fail.status_code == 200
+    assert chk_fail.json()["has_collisions"] is True
+
+    res_fail = client_api.post(
+        f"/api/education/schedules/{sched_id}/reschedule/",
+        {
+            "date": tuesday.isoformat(),
+            "bell_slot_id": group_setup["slot2"].id,
+        },
+        format="json",
+    )
+    assert res_fail.status_code == 409
+
+    # Reschedule with teacher2 & other_classroom on Tuesday slot2 -> 200 & reflected in passport
+    res_ok = client_api.post(
+        f"/api/education/schedules/{sched_id}/reschedule/",
+        {
+            "date": tuesday.isoformat(),
+            "bell_slot_id": group_setup["slot2"].id,
+            "teacher_id": group_setup["teacher2"].id,
+            "classroom_id": group_setup["other_classroom"].id,
+            "description": "Перенос из-за отпуска",
+        },
+        format="json",
+    )
+    assert res_ok.status_code == 200
+    assert res_ok.json()["is_rescheduled"] is True
+    assert ScheduleChangeAudit.objects.filter(schedule_id=sched_id).exists()
+
+    passport = client_api.get(f"/api/education/groups/{group.id}/")
+    assert len(passport.json()["rescheduled_lessons"]) == 1
+    assert passport.json()["rescheduled_lessons"][0]["description"] == "Перенос из-за отпуска"
+
+    # Completed schedule cannot be rescheduled -> 409
+    Schedule.objects.filter(pk=sched_id).update(status=ScheduleStatus.COMPLETED)
+    assert (
+        client_api.post(
+            f"/api/education/schedules/{sched_id}/reschedule/",
+            {
+                "date": (tuesday + timedelta(days=1)).isoformat(),
+                "bell_slot_id": group_setup["slot2"].id,
+            },
+            format="json",
+        ).status_code
+        == 409
+    )
