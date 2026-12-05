@@ -318,7 +318,7 @@ export function TeachersListPage() {
             actions={[
               {
                 id: "open",
-                label: "Открыть профиль",
+                label: "Открыть запись",
                 icon: <Eye className="h-4 w-4" />,
                 onClick: () => {
                   const target = actionsMenu.teacher;

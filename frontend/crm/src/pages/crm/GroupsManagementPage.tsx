@@ -350,7 +350,7 @@ export function GroupsManagementPage() {
             actions={[
               {
                 id: "open",
-                label: "Открыть паспорт",
+                label: "Открыть запись",
                 icon: <Eye className="h-4 w-4" />,
                 onClick: () => {
                   const id = actionsMenu.group.id;

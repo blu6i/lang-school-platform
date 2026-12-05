@@ -357,7 +357,7 @@ export function StudyPlansListPage() {
             actions={[
               {
                 id: "view",
-                label: "Открыть карточку",
+                label: "Открыть запись",
                 icon: <Eye className="size-4" />,
                 onClick: () => {
                   const targetId = actionsMenu.plan.id;

@@ -495,7 +495,7 @@ export function ClientsListPage() {
             actions={[
               {
                 id: "open",
-                label: "Открыть профиль",
+                label: "Открыть запись",
                 icon: <Eye className="size-4" />,
                 onClick: () => {
                   const id = actionsMenu.client.id;

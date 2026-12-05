@@ -276,7 +276,7 @@ export function ApplicationsFunnelPage() {
             actions={[
               {
                 id: "open",
-                label: "Открыть заявку",
+                label: "Открыть запись",
                 icon: <Eye className="size-4" />,
                 onClick: () => {
                   const id = actionsMenu.app.id;
