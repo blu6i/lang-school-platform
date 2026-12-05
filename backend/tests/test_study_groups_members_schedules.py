@@ -412,3 +412,37 @@ def test_group_schedules_filters_and_reschedule_with_collisions(
         ).status_code
         == 409
     )
+
+
+def test_reschedule_lesson_order_violation_flag(
+    group_setup: dict,
+) -> None:
+    """Проверяет выставление `is_order_violated` при переносе урока 1 за урок 2."""
+    client_api = group_setup["mgr_client"]
+    group = group_setup["group"]
+    monday = group.start_date
+
+    initial = client_api.get(f"/api/education/groups/{group.id}/schedules/").json()["results"]
+    assert len(initial) == 2
+    assert initial[0]["lesson_number"] == 1
+    assert initial[0]["is_order_violated"] is False
+    assert initial[1]["lesson_number"] == 2
+    assert initial[1]["is_order_violated"] is False
+
+    lesson1_id = initial[0]["id"]
+    after_lesson2 = monday + timedelta(days=10)
+    reschedule_resp = client_api.post(
+        f"/api/education/schedules/{lesson1_id}/reschedule/",
+        {
+            "date": after_lesson2.isoformat(),
+            "bell_slot_id": group_setup["slot2"].id,
+        },
+        format="json",
+    )
+    assert reschedule_resp.status_code == 200
+    assert reschedule_resp.json()["is_order_violated"] is True
+
+    updated = client_api.get(f"/api/education/groups/{group.id}/schedules/").json()["results"]
+    by_num = {item["lesson_number"]: item for item in updated}
+    assert by_num[1]["is_order_violated"] is True
+    assert by_num[2]["is_order_violated"] is False

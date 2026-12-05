@@ -239,6 +239,7 @@ export interface GroupScheduleItem {
   scheduled_end_at: string;
   status: "planned" | "completed" | "canceled";
   is_rescheduled: boolean;
+  is_order_violated?: boolean;
 }
 
 export interface GroupSchedulesResponse {

@@ -184,6 +184,7 @@ class GroupScheduleItemSerializer(serializers.ModelSerializer):
         default=None,
     )
     bell_slot_id = serializers.IntegerField(read_only=True)
+    is_order_violated = serializers.SerializerMethodField()
 
     class Meta:
         model = Schedule
@@ -204,6 +205,7 @@ class GroupScheduleItemSerializer(serializers.ModelSerializer):
             "scheduled_end_at",
             "status",
             "is_rescheduled",
+            "is_order_violated",
         )
 
     def get_teacher_name(self, obj: Schedule) -> str | None:
@@ -211,6 +213,11 @@ class GroupScheduleItemSerializer(serializers.ModelSerializer):
         if obj.actual_teacher is None:
             return None
         return _format_user_fio(obj.actual_teacher.user)
+
+    def get_is_order_violated(self, obj: Schedule) -> bool:
+        """Возвращает признак нарушения хронологического порядка урока."""
+        violated_ids: set[int] = self.context.get("order_violated_ids") or set()
+        return obj.id in violated_ids
 
 
 class ScheduleRescheduleCheckSerializer(serializers.Serializer):

@@ -2,6 +2,7 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  AlertTriangle,
   Calendar,
   CheckCircle2,
   ExternalLink,
@@ -492,6 +493,12 @@ export function StudyGroupSchedulesTab({
                       )}{" "}
                       · {item.classroom_name || "—"}
                     </span>
+                    {item.is_order_violated && (
+                      <span className="inline-flex w-fit items-center gap-1 rounded-[6px] border border-[#d69e2e]/50 bg-[#fefcbf]/60 px-2 py-0.5 text-[11px] font-medium text-[#975a16]">
+                        <AlertTriangle className="size-3 shrink-0" />
+                        <span>Нарушен порядок уроков</span>
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -556,6 +563,17 @@ export function StudyGroupSchedulesTab({
                     </span>
                   </div>
                 </div>
+
+                {selectedLesson.is_order_violated && (
+                  <div className="flex items-start gap-2.5 rounded-[10px] border border-[#d69e2e]/60 bg-[#fefcbf]/50 px-4 py-3 text-[13px] text-[#975a16]">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[#b7791f]" />
+                    <span>
+                      <strong>Нарушен порядок уроков:</strong> после переноса
+                      этот урок запланирован не в хронологическом порядке
+                      учебной программы.
+                    </span>
+                  </div>
+                )}
 
                 <div className="space-y-3 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
                   <span className="text-[13px] font-semibold text-[#2d5a4c]">
