@@ -441,7 +441,7 @@ export function StudyGroupCreatePage() {
               </span>
               <Tooltip
                 content="Рассчитывается автоматически: выберите план, дату старта и слоты"
-                placement="top"
+                placement="top-end"
               >
                 <span
                   tabIndex={0}
