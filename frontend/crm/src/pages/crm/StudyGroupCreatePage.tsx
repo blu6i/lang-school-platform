@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Calendar, CheckCircle2 } from "lucide-react";
+import { AlertCircle, Calendar, CheckCircle2, Info } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   BackBreadcrumb,
@@ -17,6 +17,7 @@ import {
   parseRuDateToIso,
   SlotBuilder,
   type SlotBuilderDayRow,
+  Tooltip,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
@@ -434,9 +435,23 @@ export function StudyGroupCreatePage() {
             supportingText="Формат: ДД.ММ.ГГГГ"
           />
           <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-[#4a5568]">
-              Рассчитанный конец занятий
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[13px] font-medium leading-[18px] text-[#4a5568]">
+                Рассчитанный конец занятий
+              </span>
+              <Tooltip
+                content="Рассчитывается автоматически: выберите план, дату старта и слоты"
+                placement="top"
+              >
+                <span
+                  tabIndex={0}
+                  className="inline-flex cursor-help items-center text-[#718096] hover:text-[#2d5a4c] focus:outline-none"
+                  aria-label="Информация о расчёте даты окончания"
+                >
+                  <Info className="size-3.5" />
+                </span>
+              </Tooltip>
+            </div>
             <div className="flex h-[40px] items-center gap-2 rounded-[8px] border border-dashed border-[#d9d5ca] bg-[#faf9f5] px-3 text-[14px] font-medium">
               <Calendar className="size-4 shrink-0 text-[#718096]" />
               <span
@@ -449,9 +464,6 @@ export function StudyGroupCreatePage() {
             </div>
             <span className="text-[12px] leading-[16px] text-[#718096]">
               Формат: ДД.ММ.ГГГГ
-              {!estimatedEndDateRu
-                ? " · выберите план, дату старта и слоты"
-                : ""}
             </span>
           </div>
         </div>
