@@ -580,3 +580,51 @@ def get_occupied_schedule_slots(
         {"weekday": w, "bell_slot_id": b}
         for w, b in sorted(occupied_keys)
     ]
+
+
+def get_order_violated_schedule_ids(
+    group: StudyGroup,
+    preloaded_schedules: list[Schedule] | None = None,
+) -> set[int]:
+    """Определяет ID занятий группы, у которых нарушен порядок номеров уроков.
+
+    Args:
+        group (StudyGroup): Целевая учебная группа.
+        preloaded_schedules (list[Schedule] | None): Предзагруженные занятия группы.
+
+    Returns:
+        set[int]: Множество ID записей `Schedule` с нарушенным порядком.
+    """
+    if preloaded_schedules is not None:
+        ordered = sorted(
+            (s for s in preloaded_schedules if s.status != ScheduleStatus.CANCELED),
+            key=lambda s: (s.scheduled_start_at, s.id),
+        )
+    else:
+        ordered = list(
+            Schedule.objects.filter(group=group)
+            .exclude(status=ScheduleStatus.CANCELED)
+            .select_related("group_lesson")
+            .order_by("scheduled_start_at", "id")
+        )
+
+    violated: set[int] = set()
+    max_seen = -1
+    for sched in ordered:
+        num = sched.group_lesson.lesson_number if sched.group_lesson else None
+        if num is None:
+            continue
+        if num < max_seen:
+            violated.add(sched.id)
+        else:
+            max_seen = num
+
+    min_seen = 10**9
+    for sched in reversed(ordered):
+        num = sched.group_lesson.lesson_number if sched.group_lesson else None
+        if num is None:
+            continue
+        if sched.is_rescheduled and num > min_seen:
+            violated.add(sched.id)
+        min_seen = min(min_seen, num)
+    return violated

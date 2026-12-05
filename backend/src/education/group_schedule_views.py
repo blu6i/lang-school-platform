@@ -26,7 +26,7 @@ from src.education.group_schedule_services import (
     remove_group_member,
     reschedule_lesson,
 )
-from src.education.group_services import GroupConflictError
+from src.education.group_services import GroupConflictError, get_order_violated_schedule_ids
 from src.education.group_views import IsManagerOrTeacherRead
 from src.education.models import GroupMember, Schedule, ScheduleStatus, StudyGroup
 from src.users.models import ClientLifecycleStatus, ClientProfile, EmployeeRole
@@ -257,7 +257,7 @@ class GroupSchedulesListView(APIView):
             qs = qs.filter(status=ScheduleStatus.CANCELED)
 
         items = list(qs)
-        violated_ids = _get_order_violated_schedule_ids(group)
+        violated_ids = get_order_violated_schedule_ids(group)
         return Response(
             {
                 "count": len(items),
@@ -344,7 +344,7 @@ class ScheduleRescheduleView(APIView):
             return Response(body, status=status.HTTP_409_CONFLICT)
 
         refreshed = _schedules_queryset(updated.group).get(pk=updated.pk)
-        violated_ids = _get_order_violated_schedule_ids(updated.group)
+        violated_ids = get_order_violated_schedule_ids(updated.group)
         return Response(
             GroupScheduleItemSerializer(
                 refreshed,
@@ -352,40 +352,3 @@ class ScheduleRescheduleView(APIView):
             ).data,
             status=status.HTTP_200_OK,
         )
-
-
-def _get_order_violated_schedule_ids(group: StudyGroup) -> set[int]:
-    """Определяет ID занятий группы, у которых нарушен порядок номеров уроков.
-
-    Args:
-        group (StudyGroup): Целевая учебная группа.
-
-    Returns:
-        set[int]: Множество ID записей `Schedule` с нарушенным порядком.
-    """
-    ordered = list(
-        Schedule.objects.filter(group=group)
-        .exclude(status=ScheduleStatus.CANCELED)
-        .select_related("group_lesson")
-        .order_by("scheduled_start_at", "id")
-    )
-    violated: set[int] = set()
-    max_seen = -1
-    for sched in ordered:
-        num = sched.group_lesson.lesson_number if sched.group_lesson else None
-        if num is None:
-            continue
-        if num < max_seen:
-            violated.add(sched.id)
-        else:
-            max_seen = num
-
-    min_seen = 10**9
-    for sched in reversed(ordered):
-        num = sched.group_lesson.lesson_number if sched.group_lesson else None
-        if num is None:
-            continue
-        if sched.is_rescheduled and num > min_seen:
-            violated.add(sched.id)
-        min_seen = min(min_seen, num)
-    return violated

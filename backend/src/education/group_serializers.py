@@ -3,7 +3,11 @@
 from rest_framework import serializers
 
 from src.dictionaries.models import BellSchedule, Classroom
-from src.education.group_services import WEEKDAY_SHORT_RU, ScheduleSlotInput
+from src.education.group_services import (
+    WEEKDAY_SHORT_RU,
+    ScheduleSlotInput,
+    get_order_violated_schedule_ids,
+)
 from src.education.models import (
     GroupScheduleSlot,
     ScheduleStatus,
@@ -68,9 +72,11 @@ class StudyGroupDetailSerializer(StudyGroupListSerializer):
 
     def get_rescheduled_lessons(self, obj: StudyGroup) -> list[dict]:
         """Возвращает список занятий группы, сформированных или изменённых после переноса."""
+        all_schedules = list(obj.schedules.all())
+        violated_ids = get_order_violated_schedule_ids(obj, preloaded_schedules=all_schedules)
         rescheduled = [
             s
-            for s in obj.schedules.all()
+            for s in all_schedules
             if s.is_rescheduled and s.status != ScheduleStatus.CANCELED
         ]
         items: list[dict] = []
@@ -106,6 +112,7 @@ class StudyGroupDetailSerializer(StudyGroupListSerializer):
                     "previous_teacher_name": prev_teacher_name,
                     "description": latest.description if latest else "",
                     "changed_at": latest.changed_at if latest else None,
+                    "is_order_violated": sched.id in violated_ids,
                 }
             )
         return items

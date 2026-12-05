@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowRight, ArrowRightLeft, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Archive, ArrowRight, ArrowRightLeft, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { StudyGroupJournalTab } from "../../components/StudyGroupJournalTab";
 import { StudyGroupSchedulesTab } from "../../components/StudyGroupSchedulesTab";
@@ -496,9 +496,17 @@ export function StudyGroupDetailPage() {
                     className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#ebe8df] bg-white px-4 py-3 text-[13px]"
                   >
                     <div className="flex flex-col gap-0.5">
-                      <span className="font-semibold text-[#1a202c]">
-                        Урок № {item.lesson_number ?? "—"} · {item.topic}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[#1a202c]">
+                          Урок № {item.lesson_number ?? "—"} · {item.topic}
+                        </span>
+                        {item.is_order_violated && (
+                          <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#d69e2e]/50 bg-[#fefcbf]/70 px-2 py-0.5 text-[11px] font-medium text-[#975a16]">
+                            <AlertTriangle className="size-3 shrink-0" />
+                            <span>Нарушен порядок уроков</span>
+                          </span>
+                        )}
+                      </div>
                       <span className="text-[12px] text-[#718096]">
                         Новое время: {formatDateTimeRu(item.scheduled_start_at)} ·{" "}
                         {item.classroom_name || "—"} · {item.teacher_name || "—"}

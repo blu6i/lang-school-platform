@@ -76,6 +76,7 @@ export interface GroupRescheduledItem {
   previous_teacher_name: string | null;
   description: string;
   changed_at: string | null;
+  is_order_violated?: boolean;
 }
 
 export interface StudyGroupDetail extends StudyGroupItem {

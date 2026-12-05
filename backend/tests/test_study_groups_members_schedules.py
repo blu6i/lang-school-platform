@@ -446,3 +446,7 @@ def test_reschedule_lesson_order_violation_flag(
     by_num = {item["lesson_number"]: item for item in updated}
     assert by_num[1]["is_order_violated"] is True
     assert by_num[2]["is_order_violated"] is False
+
+    passport = client_api.get(f"/api/education/groups/{group.id}/").json()
+    assert len(passport["rescheduled_lessons"]) == 1
+    assert passport["rescheduled_lessons"][0]["is_order_violated"] is True
