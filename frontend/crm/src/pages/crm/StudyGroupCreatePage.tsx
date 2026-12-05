@@ -323,6 +323,40 @@ export function StudyGroupCreatePage() {
     return null;
   }, [localEstimatedEndDateRu, collisionQuery.data?.end_date]);
 
+  const groupedCollisions = React.useMemo(() => {
+    const raw = collisionQuery.data?.collisions ?? [];
+    const map = new Map<
+      string,
+      {
+        key: string;
+        date: string;
+        weekday_label: string;
+        start_time: string;
+        end_time: string;
+        details: string[];
+      }
+    >();
+    for (const c of raw) {
+      const key = `${c.date}:${c.bell_slot_id}`;
+      const existing = map.get(key);
+      if (existing) {
+        if (!existing.details.includes(c.detail)) {
+          existing.details.push(c.detail);
+        }
+      } else {
+        map.set(key, {
+          key,
+          date: c.date,
+          weekday_label: c.weekday_label,
+          start_time: c.start_time,
+          end_time: c.end_time,
+          details: [c.detail],
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [collisionQuery.data]);
+
   const selectedTeacher = teachers.find((t) => String(t.id) === teacherId);
   const selectedClassroom = activeClassrooms.find(
     (c) => String(c.id) === classroomId,
@@ -550,14 +584,14 @@ export function StudyGroupCreatePage() {
                 <AlertCircle className="size-4 shrink-0" />
                 <span>Обнаружены коллизии в расписании</span>
               </div>
-              <ul className="list-disc space-y-1 pl-5 text-[13px] text-[#9b2c2c]">
-                {collisionQuery.data.collisions.slice(0, 6).map((c, idx) => (
-                  <li key={`${c.date}-${c.bell_slot_id}-${idx}`}>
+              <ul className="max-h-[260px] list-disc space-y-1 overflow-y-auto pl-5 pr-1 text-[13px] text-[#9b2c2c]">
+                {groupedCollisions.map((c) => (
+                  <li key={c.key}>
                     <strong>
                       {c.date.split("-").reverse().join(".")} ({c.weekday_label}){" "}
                       {c.start_time}–{c.end_time}
                     </strong>
-                    : {c.detail}
+                    : {c.details.join(" ")}
                   </li>
                 ))}
               </ul>
