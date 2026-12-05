@@ -2,6 +2,8 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArrowRight, ArrowRightLeft, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { StudyGroupJournalTab } from "../../components/StudyGroupJournalTab";
+import { StudyGroupSchedulesTab } from "../../components/StudyGroupSchedulesTab";
 import {
   addGroupMember,
   AnchoredDropdown,
@@ -16,7 +18,6 @@ import {
   getStudyGroupDetail,
   type GroupMemberItem,
   type GroupScheduleSlotItem,
-  InDevelopmentStub,
   removeGroupMember,
   RowActionsMenu,
   RowActionsTrigger,
@@ -557,18 +558,15 @@ export function StudyGroupDetailPage() {
       )}
 
       {activeTab === "schedules" && (
-        <InDevelopmentStub
-          title="Вкладка «Расписание занятий» будет подключена в Подзадаче 6"
-          description="Просмотр списка занятий с фильтром по датам и перенос уроков."
+        <StudyGroupSchedulesTab
+          groupId={groupId}
+          isArchived={isArchived}
+          canManage={canManage}
+          onOpenInJournal={() => setActiveTab("journal")}
         />
       )}
 
-      {activeTab === "journal" && (
-        <InDevelopmentStub
-          title="Вкладка «Успеваемость и посещения» будет подключена в Подзадаче 6"
-          description="Электронный журнал с оценками 2–5, метками Н/У и комментариями к урокам."
-        />
-      )}
+      {activeTab === "journal" && <StudyGroupJournalTab groupId={groupId} />}
 
       <AnchoredDropdown
         open={Boolean(memberActionsMenu)}

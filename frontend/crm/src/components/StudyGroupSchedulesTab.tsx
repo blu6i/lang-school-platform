@@ -1,0 +1,648 @@
+import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertCircle,
+  Calendar,
+  CheckCircle2,
+  ExternalLink,
+  MapPin,
+  User,
+} from "lucide-react";
+import {
+  Button,
+  checkScheduleCollisions,
+  DateRangePicker,
+  type DateRangeValue,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  extractApiError,
+  getBellSchedules,
+  getGroupSchedules,
+  getTeachers,
+  type GroupScheduleItem,
+  Input,
+  parseRuDateToIso,
+  rescheduleGroupLesson,
+  StatusBadge,
+  Textarea,
+  useDictionaries,
+  useToast,
+} from "@lang-school/shared";
+
+type ScheduleStatusFilter = "all" | "upcoming" | "completed";
+
+function toIsoDateLocal(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function formatDateRu(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("ru-RU", {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+function formatTimeRange(startIso: string, endIso: string): string {
+  const s = new Date(startIso);
+  const e = new Date(endIso);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "";
+  const fmt = (dt: Date) =>
+    dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  return `${fmt(s)}–${fmt(e)}`;
+}
+
+function isoToRuDateInput(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("ru-RU");
+}
+
+interface RescheduleLessonModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  schedule: GroupScheduleItem | null;
+  groupId: number;
+  onSuccess: () => void;
+}
+
+function RescheduleLessonModal({
+  open,
+  onOpenChange,
+  schedule,
+  groupId,
+  onSuccess,
+}: RescheduleLessonModalProps) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { classrooms } = useDictionaries();
+
+  const [dateInput, setDateInput] = React.useState("");
+  const [bellSlotId, setBellSlotId] = React.useState("");
+  const [classroomId, setClassroomId] = React.useState("");
+  const [teacherId, setTeacherId] = React.useState("");
+  const [description, setDescription] = React.useState("");
+
+  const bellSchedulesQuery = useQuery({
+    queryKey: ["dictionaries", "bell-schedules"],
+    queryFn: getBellSchedules,
+    enabled: open,
+  });
+
+  const teachersQuery = useQuery({
+    queryKey: ["teachers", "active-for-reschedule"],
+    queryFn: () => getTeachers({ status: "active", page_size: 100 }),
+    enabled: open,
+  });
+
+  React.useEffect(() => {
+    if (!open || !schedule) return;
+    setDateInput(isoToRuDateInput(schedule.scheduled_start_at));
+    setBellSlotId(schedule.bell_slot_id ? String(schedule.bell_slot_id) : "");
+    setClassroomId(schedule.classroom_id ? String(schedule.classroom_id) : "");
+    setTeacherId(schedule.teacher_id ? String(schedule.teacher_id) : "");
+    setDescription("");
+  }, [open, schedule]);
+
+  const bellSlots = React.useMemo(
+    () =>
+      (bellSchedulesQuery.data ?? [])
+        .filter((b) => b.is_active)
+        .sort((a, b) => a.lesson_number - b.lesson_number),
+    [bellSchedulesQuery.data],
+  );
+  const activeClassrooms = React.useMemo(
+    () => (classrooms.data ?? []).filter((c) => c.is_active),
+    [classrooms.data],
+  );
+  const teachers = React.useMemo(
+    () => teachersQuery.data?.results ?? [],
+    [teachersQuery.data],
+  );
+
+  const dateIso = parseRuDateToIso(dateInput) ?? "";
+  const canCheck = Boolean(open && schedule && dateIso && bellSlotId);
+
+  const collisionQuery = useQuery({
+    queryKey: [
+      "schedule-reschedule-check",
+      schedule?.id,
+      dateIso,
+      bellSlotId,
+      classroomId,
+      teacherId,
+    ],
+    queryFn: () =>
+      checkScheduleCollisions(schedule!.id, {
+        date: dateIso,
+        bell_slot_id: Number(bellSlotId),
+        classroom_id: classroomId ? Number(classroomId) : null,
+        teacher_id: teacherId ? Number(teacherId) : null,
+      }),
+    enabled: canCheck,
+  });
+
+  const rescheduleMutation = useMutation({
+    mutationFn: () =>
+      rescheduleGroupLesson(schedule!.id, {
+        date: dateIso,
+        bell_slot_id: Number(bellSlotId),
+        classroom_id: classroomId ? Number(classroomId) : null,
+        teacher_id: teacherId ? Number(teacherId) : null,
+        description: description.trim(),
+      }),
+    onSuccess: () => {
+      toast.success("Занятие успешно перенесено.");
+      void queryClient.invalidateQueries({
+        queryKey: ["study-group", groupId, "schedules"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["study-group", groupId],
+      });
+      onSuccess();
+      onOpenChange(false);
+    },
+    onError: (err) => {
+      toast.error(extractApiError(err, "Не удалось перенести занятие."));
+    },
+  });
+
+  if (!schedule) return null;
+
+  const selectedBell = bellSlots.find((b) => String(b.id) === bellSlotId);
+  const selectedClassroom = activeClassrooms.find(
+    (c) => String(c.id) === classroomId,
+  );
+  const hasCollisions = Boolean(collisionQuery.data?.has_collisions);
+  const canSubmit = Boolean(
+    canCheck &&
+      !collisionQuery.isFetching &&
+      !hasCollisions &&
+      !rescheduleMutation.isPending,
+  );
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[580px]">
+        <div className="flex flex-col gap-5">
+          <DialogHeader>
+            <DialogTitle>Перенос занятия</DialogTitle>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-1 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
+            <span className="text-[14px] font-semibold text-[#1a202c]">
+              Урок № {schedule.lesson_number ?? "—"} · {schedule.topic}
+            </span>
+            <span className="text-[12px] text-[#718096]">
+              Текущая дата: {formatDateRu(schedule.scheduled_start_at)} ·{" "}
+              {formatTimeRange(
+                schedule.scheduled_start_at,
+                schedule.scheduled_end_at,
+              )}{" "}
+              · {schedule.classroom_name || "—"}
+            </span>
+            {dateIso && selectedBell && (
+              <span className="text-[12px] font-medium text-[#2d5a4c]">
+                Новая дата: {dateInput} · {selectedBell.start_time.slice(0, 5)}–
+                {selectedBell.end_time.slice(0, 5)} ·{" "}
+                {selectedClassroom?.name || schedule.classroom_name || "—"}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              fieldType="date"
+              label="Новая дата"
+              required
+              value={dateInput}
+              onChange={(e) => setDateInput(e.target.value)}
+            />
+            <Input
+              fieldType="select"
+              label="Время"
+              required
+              value={bellSlotId}
+              onChange={(e) => setBellSlotId(e.target.value)}
+              options={bellSlots.map((b) => ({
+                value: String(b.id),
+                label: `${b.start_time.slice(0, 5)}–${b.end_time.slice(0, 5)} (Урок ${b.lesson_number})`,
+              }))}
+            />
+            <Input
+              fieldType="select"
+              label="Аудитория"
+              value={classroomId}
+              onChange={(e) => setClassroomId(e.target.value)}
+              options={activeClassrooms.map((c) => ({
+                value: String(c.id),
+                label: c.name,
+              }))}
+            />
+            <Input
+              fieldType="select"
+              label="Преподаватель"
+              value={teacherId}
+              onChange={(e) => setTeacherId(e.target.value)}
+              options={teachers.map((t) => ({
+                value: String(t.id),
+                label:
+                  t.full_name ||
+                  [t.last_name, t.first_name, t.middle_name]
+                    .filter(Boolean)
+                    .join(" "),
+              }))}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[13px] font-medium text-[#4a5568]">
+              Причина переноса
+            </label>
+            <Textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Укажите причину переноса (опционально)..."
+            />
+          </div>
+
+          {canCheck && collisionQuery.data && (
+            hasCollisions ? (
+              <div className="space-y-1.5 rounded-[10px] border border-[#c0392b]/40 bg-[#fdf2f2] p-3.5 text-[13px] text-[#c0392b]">
+                <div className="flex items-center gap-2 font-semibold">
+                  <AlertCircle className="size-4 shrink-0" />
+                  <span>Обнаружены коллизии в расписании</span>
+                </div>
+                <ul className="list-disc space-y-0.5 pl-5 text-[12px]">
+                  {collisionQuery.data.collisions.map((c, idx) => (
+                    <li key={idx}>
+                      {c.start_time}–{c.end_time}: {c.detail}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 rounded-[10px] border border-[#2d5a4c]/30 bg-[#ebf5f0] px-3.5 py-2.5 text-[13px] font-medium text-[#1e6b4d]">
+                <CheckCircle2 className="size-4 shrink-0" />
+                <span>Коллизий в расписании не обнаружено — слот свободен</span>
+              </div>
+            )
+          )}
+
+          <div className="flex justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={rescheduleMutation.isPending}
+            >
+              Отмена
+            </Button>
+            <Button
+              type="button"
+              disabled={!canSubmit}
+              onClick={() => rescheduleMutation.mutate()}
+            >
+              {rescheduleMutation.isPending
+                ? "Перенос..."
+                : "Перенести занятие"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export interface StudyGroupSchedulesTabProps {
+  groupId: number;
+  isArchived: boolean;
+  canManage: boolean;
+  onOpenInJournal: () => void;
+}
+
+export function StudyGroupSchedulesTab({
+  groupId,
+  isArchived,
+  canManage,
+  onOpenInJournal,
+}: StudyGroupSchedulesTabProps) {
+  const [statusFilter, setStatusFilter] =
+    React.useState<ScheduleStatusFilter>("all");
+  const [dateRange, setDateRange] = React.useState<DateRangeValue>({
+    start: null,
+    end: null,
+  });
+  const [selectedScheduleId, setSelectedScheduleId] = React.useState<
+    number | null
+  >(null);
+  const [rescheduleTarget, setRescheduleTarget] =
+    React.useState<GroupScheduleItem | null>(null);
+
+  const dateFrom = dateRange.start ? toIsoDateLocal(dateRange.start) : undefined;
+  const dateTo = dateRange.end ? toIsoDateLocal(dateRange.end) : undefined;
+
+  const schedulesQuery = useQuery({
+    queryKey: ["study-group", groupId, "schedules", statusFilter, dateFrom, dateTo],
+    queryFn: () =>
+      getGroupSchedules(groupId, {
+        status: statusFilter,
+        date_from: dateFrom,
+        date_to: dateTo,
+      }),
+    enabled: groupId > 0,
+  });
+
+  const schedules = React.useMemo(
+    () => schedulesQuery.data?.results ?? [],
+    [schedulesQuery.data],
+  );
+  const counts = schedulesQuery.data?.counts ?? {
+    all: schedules.length,
+    upcoming: 0,
+    completed: 0,
+  };
+
+  React.useEffect(() => {
+    if (schedules.length === 0) {
+      setSelectedScheduleId(null);
+      return;
+    }
+    const stillExists = schedules.some((s) => s.id === selectedScheduleId);
+    if (!stillExists) {
+      const firstPlanned = schedules.find((s) => s.status === "planned");
+      setSelectedScheduleId((firstPlanned ?? schedules[0]).id);
+    }
+  }, [schedules, selectedScheduleId]);
+
+  const selectedLesson = React.useMemo(
+    () => schedules.find((s) => s.id === selectedScheduleId) ?? null,
+    [schedules, selectedScheduleId],
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* Filters Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-[#ebe8df] bg-white px-5 py-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: "all", label: `Все занятия (${counts.all})` },
+              { id: "upcoming", label: `Предстоящие (${counts.upcoming})` },
+              { id: "completed", label: `Проведённые (${counts.completed})` },
+            ] as const
+          ).map((tab) => {
+            const active = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={
+                  active
+                    ? "cursor-pointer rounded-[8px] bg-[#2d5a4c] px-3.5 py-1.5 text-[13px] font-medium text-white"
+                    : "cursor-pointer rounded-[8px] bg-[#faf9f5] px-3.5 py-1.5 text-[13px] font-medium text-[#4a5568] hover:bg-[#f1efea]"
+                }
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <DateRangePicker
+          label="Период:"
+          showClear
+          value={dateRange}
+          onChange={setDateRange}
+        />
+      </div>
+
+      {schedulesQuery.isLoading ? (
+        <div className="rounded-[12px] border border-[#ebe8df] bg-white p-8 text-center text-[14px] text-[#718096]">
+          Загрузка расписания занятий...
+        </div>
+      ) : schedules.length === 0 ? (
+        <div className="rounded-[12px] border border-dashed border-[#d9d5ca] bg-white p-8 text-center text-[14px] text-[#718096]">
+          Занятия за выбранный период не найдены.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_1fr]">
+          {/* Left: Lessons list */}
+          <div className="space-y-3 rounded-[12px] border border-[#ebe8df] bg-white p-4">
+            <h3 className="text-[15px] font-semibold text-[#1a202c]">
+              Ближайшие занятия
+            </h3>
+            <div className="flex max-h-[540px] flex-col gap-2.5 overflow-y-auto pr-1">
+              {schedules.map((item) => {
+                const isSelected = item.id === selectedScheduleId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSelectedScheduleId(item.id)}
+                    className={
+                      isSelected
+                        ? "flex cursor-pointer flex-col gap-1.5 rounded-[10px] border-2 border-[#2d5a4c] bg-[#ebf5f0]/40 p-3.5 text-left"
+                        : "flex cursor-pointer flex-col gap-1.5 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5]/50 p-3.5 text-left hover:border-[#d9d5ca]"
+                    }
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span
+                        className={
+                          isSelected
+                            ? "text-[13px] font-semibold text-[#2d5a4c]"
+                            : "text-[13px] font-semibold text-[#1a202c]"
+                        }
+                      >
+                        Урок № {item.lesson_number ?? "—"} · {item.topic}
+                      </span>
+                      <StatusBadge
+                        status={
+                          item.status === "completed"
+                            ? "active"
+                            : item.status === "canceled"
+                              ? "archived"
+                              : "open_set"
+                        }
+                        showLeadingIcon={false}
+                        label={
+                          item.status === "completed"
+                            ? "Проведён"
+                            : item.status === "canceled"
+                              ? "Отменён"
+                              : "Запланирован"
+                        }
+                      />
+                    </div>
+                    <span className="text-[12px] text-[#718096]">
+                      {formatDateRu(item.scheduled_start_at)} ·{" "}
+                      {formatTimeRange(
+                        item.scheduled_start_at,
+                        item.scheduled_end_at,
+                      )}{" "}
+                      · {item.classroom_name || "—"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right: Selected lesson detail */}
+          {selectedLesson && (
+            <div className="flex flex-col justify-between gap-5 rounded-[12px] border border-[#ebe8df] bg-white p-6">
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-[18px] font-bold text-[#1a202c]">
+                    Урок № {selectedLesson.lesson_number ?? "—"} ·{" "}
+                    {selectedLesson.topic}
+                  </h3>
+                  <StatusBadge
+                    status={
+                      selectedLesson.status === "completed"
+                        ? "active"
+                        : selectedLesson.status === "canceled"
+                          ? "archived"
+                          : "open_set"
+                    }
+                    label={
+                      selectedLesson.status === "completed"
+                        ? "Проведён"
+                        : selectedLesson.status === "canceled"
+                          ? "Отменён"
+                          : "Запланирован"
+                    }
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[12px] text-[#718096]">
+                      Дата и время
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#1a202c]">
+                      <Calendar className="size-4 text-[#718096]" />
+                      {formatDateRu(selectedLesson.scheduled_start_at)} ·{" "}
+                      {formatTimeRange(
+                        selectedLesson.scheduled_start_at,
+                        selectedLesson.scheduled_end_at,
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[12px] text-[#718096]">Аудитория</span>
+                    <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#1a202c]">
+                      <MapPin className="size-4 text-[#718096]" />
+                      {selectedLesson.classroom_name || "—"}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[12px] text-[#718096]">
+                      Преподаватель
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#1a202c]">
+                      <User className="size-4 text-[#718096]" />
+                      {selectedLesson.teacher_name || "—"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-3 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
+                  <span className="text-[13px] font-semibold text-[#2d5a4c]">
+                    План занятия и материалы
+                  </span>
+                  <p className="text-[13px] text-[#4a5568]">
+                    {selectedLesson.description || "Описание урока отсутствует."}
+                  </p>
+
+                  {selectedLesson.links.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {selectedLesson.links.map((link) => (
+                        <a
+                          key={link.id}
+                          href={link.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-[6px] border border-[#ebe8df] bg-white px-2.5 py-1 text-[12px] font-medium text-[#2d5a4c] hover:underline"
+                        >
+                          <span>{link.title}</span>
+                          <ExternalLink className="size-3" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+
+                  {selectedLesson.homeworks.length > 0 && (
+                    <div className="space-y-1 border-t border-[#ebe8df] pt-2.5">
+                      <span className="text-[12px] font-semibold text-[#4a5568]">
+                        Домашнее задание:
+                      </span>
+                      {selectedLesson.homeworks.map((hw) => (
+                        <div key={hw.id} className="text-[13px] text-[#4a5568]">
+                          • {hw.title}
+                          {hw.description ? ` — ${hw.description}` : ""}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {selectedLesson.checkpoints.length > 0 && (
+                    <div className="space-y-1 border-t border-[#ebe8df] pt-2.5">
+                      <span className="text-[12px] font-semibold text-[#4a5568]">
+                        Контрольные точки:
+                      </span>
+                      {selectedLesson.checkpoints.map((cp) => (
+                        <div key={cp.id} className="text-[13px] text-[#4a5568]">
+                          • {cp.title}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                {canManage &&
+                  !isArchived &&
+                  selectedLesson.status === "planned" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setRescheduleTarget(selectedLesson)}
+                    >
+                      Перенести занятие
+                    </Button>
+                  )}
+                <Button type="button" onClick={onOpenInJournal}>
+                  Открыть в журнале
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <RescheduleLessonModal
+        open={Boolean(rescheduleTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRescheduleTarget(null);
+        }}
+        schedule={rescheduleTarget}
+        groupId={groupId}
+        onSuccess={() => {
+          void schedulesQuery.refetch();
+        }}
+      />
+    </div>
+  );
+}
