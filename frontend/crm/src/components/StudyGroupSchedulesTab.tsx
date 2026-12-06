@@ -1,5 +1,10 @@
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   AlertCircle,
   AlertTriangle,
@@ -681,6 +686,7 @@ export function StudyGroupSchedulesTab({
         date_to: dateTo,
       }),
     enabled: groupId > 0,
+    placeholderData: keepPreviousData,
   });
 
   const schedules = React.useMemo(
@@ -781,7 +787,13 @@ export function StudyGroupSchedulesTab({
           Занятия за выбранный период не найдены.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_1fr]">
+        <div
+          className={
+            schedulesQuery.isPlaceholderData
+              ? "grid grid-cols-1 gap-5 opacity-70 transition-opacity lg:grid-cols-[360px_1fr]"
+              : "grid grid-cols-1 gap-5 transition-opacity lg:grid-cols-[360px_1fr]"
+          }
+        >
           {/* Left: Lessons list */}
           <div className="space-y-3 rounded-[12px] border border-[#ebe8df] bg-white p-4">
             <h3 className="text-[15px] font-semibold text-[#1a202c]">
