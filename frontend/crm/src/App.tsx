@@ -21,6 +21,7 @@ import { ClientCreatePage } from "./pages/crm/ClientCreatePage";
 import { ClientDetailPage } from "./pages/crm/ClientDetailPage";
 import { ClientsListPage } from "./pages/crm/ClientsListPage";
 import { GroupsManagementPage } from "./pages/crm/GroupsManagementPage";
+import { ScheduleOverviewPage } from "./pages/crm/ScheduleOverviewPage";
 import { StaffAndDictionariesPage } from "./pages/crm/StaffAndDictionariesPage";
 import { StudyGroupCreatePage } from "./pages/crm/StudyGroupCreatePage";
 import { StudyGroupDetailPage } from "./pages/crm/StudyGroupDetailPage";
@@ -65,6 +66,7 @@ function CrmAppShell() {
     <CrmLayout>
       <Routes>
         <Route path="/" element={<WelcomePage />} />
+        <Route path="/schedule" element={staffRoute(<ScheduleOverviewPage />)} />
         <Route path="/applications" element={managerRoute(<ApplicationsFunnelPage />)} />
         <Route path="/applications/:id" element={managerRoute(<ApplicationDetailPage />)} />
         <Route path="/clients" element={managerRoute(<ClientsListPage />)} />

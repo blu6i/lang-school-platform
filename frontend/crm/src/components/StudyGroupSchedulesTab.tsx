@@ -70,15 +70,28 @@ function isoToRuDateInput(iso: string): string {
   return d.toLocaleDateString("ru-RU");
 }
 
-interface RescheduleLessonModalProps {
+export interface LessonActionTarget {
+  id: number;
+  lesson_number: number | null;
+  topic: string;
+  scheduled_start_at: string;
+  scheduled_end_at: string;
+  status: "planned" | "completed" | "canceled";
+  bell_slot_id: number | null;
+  classroom_id: number | null;
+  classroom_name: string | null;
+  teacher_id: number | null;
+}
+
+export interface RescheduleLessonModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  schedule: GroupScheduleItem | null;
+  schedule: LessonActionTarget | null;
   groupId: number;
   onSuccess: () => void;
 }
 
-function RescheduleLessonModal({
+export function RescheduleLessonModal({
   open,
   onOpenChange,
   schedule,
@@ -189,6 +202,9 @@ function RescheduleLessonModal({
       });
       void queryClient.invalidateQueries({
         queryKey: ["study-group", groupId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["schedule-overview"],
       });
       onSuccess();
       onOpenChange(false);
@@ -367,15 +383,15 @@ function RescheduleLessonModal({
   );
 }
 
-interface CancelLessonModalProps {
+export interface CancelLessonModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  schedule: GroupScheduleItem | null;
+  schedule: LessonActionTarget | null;
   groupId: number;
   onSuccess: () => void;
 }
 
-function CancelLessonModal({
+export function CancelLessonModal({
   open,
   onOpenChange,
   schedule,
@@ -403,6 +419,9 @@ function CancelLessonModal({
       });
       void queryClient.invalidateQueries({
         queryKey: ["study-group", groupId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["schedule-overview"],
       });
       onSuccess();
       onOpenChange(false);
@@ -472,16 +491,16 @@ function CancelLessonModal({
   );
 }
 
-interface RestoreLessonModalProps {
+export interface RestoreLessonModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  schedule: GroupScheduleItem | null;
+  schedule: LessonActionTarget | null;
   groupId: number;
   onSuccess: () => void;
-  onSwitchToReschedule: (schedule: GroupScheduleItem) => void;
+  onSwitchToReschedule: (schedule: LessonActionTarget) => void;
 }
 
-function RestoreLessonModal({
+export function RestoreLessonModal({
   open,
   onOpenChange,
   schedule,
@@ -514,6 +533,9 @@ function RestoreLessonModal({
       });
       void queryClient.invalidateQueries({
         queryKey: ["study-group", groupId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["schedule-overview"],
       });
       onSuccess();
       onOpenChange(false);
@@ -635,11 +657,11 @@ export function StudyGroupSchedulesTab({
     number | null
   >(null);
   const [rescheduleTarget, setRescheduleTarget] =
-    React.useState<GroupScheduleItem | null>(null);
+    React.useState<LessonActionTarget | null>(null);
   const [cancelTarget, setCancelTarget] =
-    React.useState<GroupScheduleItem | null>(null);
+    React.useState<LessonActionTarget | null>(null);
   const [restoreTarget, setRestoreTarget] =
-    React.useState<GroupScheduleItem | null>(null);
+    React.useState<LessonActionTarget | null>(null);
 
   const dateFrom = dateRange.start ? toIsoDateLocal(dateRange.start) : undefined;
   const dateTo = dateRange.end ? toIsoDateLocal(dateRange.end) : undefined;

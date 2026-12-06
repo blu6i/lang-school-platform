@@ -9,6 +9,9 @@ import type {
   GroupScheduleItem,
   GroupSchedulesResponse,
   NextGroupCodeResponse,
+  ScheduleCalendarResponse,
+  ScheduleDayLessonsResponse,
+  ScheduleOccupancyResponse,
   ScheduleRescheduleCheckPayload,
   ScheduleReschedulePayload,
   SetJournalCommentPayload,
@@ -228,5 +231,40 @@ export async function setGroupJournalComment(
     client_id: number;
     comment: string;
   }>(`/education/groups/${groupId}/journal/comment/`, payload);
+  return data;
+}
+
+export async function getScheduleCalendar(
+  month: string,
+): Promise<ScheduleCalendarResponse> {
+  const { data } = await apiClient.get<ScheduleCalendarResponse>(
+    "/education/schedule/calendar/",
+    { params: { month } },
+  );
+  return data;
+}
+
+export async function getScheduleDayLessons(params: {
+  date: string;
+  status?: string;
+  search?: string;
+  teacher?: number;
+  classroom?: number;
+  language?: number;
+}): Promise<ScheduleDayLessonsResponse> {
+  const { data } = await apiClient.get<ScheduleDayLessonsResponse>(
+    "/education/schedule/day/",
+    { params },
+  );
+  return data;
+}
+
+export async function getScheduleOccupancy(
+  date: string,
+): Promise<ScheduleOccupancyResponse> {
+  const { data } = await apiClient.get<ScheduleOccupancyResponse>(
+    "/education/schedule/occupancy/",
+    { params: { date } },
+  );
   return data;
 }

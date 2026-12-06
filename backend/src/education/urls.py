@@ -24,6 +24,11 @@ from src.education.journal_views import (
     GroupJournalGradeView,
     GroupJournalView,
 )
+from src.education.schedule_overview_views import (
+    ScheduleCalendarHeatmapView,
+    ScheduleDayLessonsView,
+    ScheduleOccupancyGridView,
+)
 from src.education.views import (
     StudyPlanArchiveView,
     StudyPlanCopyView,
@@ -105,6 +110,21 @@ urlpatterns = [
         "groups/<int:pk>/journal/comment/",
         GroupJournalCommentView.as_view(),
         name="study-group-journal-comment",
+    ),
+    path(
+        "schedule/calendar/",
+        ScheduleCalendarHeatmapView.as_view(),
+        name="schedule-calendar-heatmap",
+    ),
+    path(
+        "schedule/day/",
+        ScheduleDayLessonsView.as_view(),
+        name="schedule-day-lessons",
+    ),
+    path(
+        "schedule/occupancy/",
+        ScheduleOccupancyGridView.as_view(),
+        name="schedule-occupancy-grid",
     ),
     path("study-plans/", StudyPlanListCreateView.as_view(), name="study-plan-list-create"),
     path("study-plans/<int:pk>/", StudyPlanDetailView.as_view(), name="study-plan-detail"),
