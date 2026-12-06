@@ -534,10 +534,7 @@ export function ClientLearningLessonsModal({
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const rows = lessonsQuery.data?.results ?? [];
 
-  const badgeText =
-    category === "present"
-      ? `${formatLessonsCountRu(totalCount)} (${lessonsQuery.data?.attendance_percent ?? 0}%)`
-      : formatLessonsCountRu(totalCount);
+  const badgeText = formatLessonsCountRu(totalCount);
 
   const pageNumbers = React.useMemo(() => {
     if (totalPages <= 5) {
