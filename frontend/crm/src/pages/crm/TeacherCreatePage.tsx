@@ -17,6 +17,7 @@ import {
 
 import { TeacherQualificationModal } from "../../components/TeacherModals";
 
+/** Страница создания карточки преподавателя с личными данными и квалификациями. */
 export function TeacherCreatePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

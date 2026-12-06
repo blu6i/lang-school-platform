@@ -36,6 +36,11 @@ import {
 
 type GroupTabId = "passport" | "members" | "schedules" | "journal";
 
+/**
+ * Форматирует возраст в годах с корректным русскоязычным склонением.
+ *
+ * @param age Возраст в полных годах или null.
+ */
 function formatAgeRu(age: number | null): string {
   if (age === null) return "—";
   const mod100 = age % 100;
@@ -46,6 +51,11 @@ function formatAgeRu(age: number | null): string {
   return `${age} лет`;
 }
 
+/**
+ * Форматирует ISO-дату в русскоязычный формат (ДД.ММ.ГГГГ).
+ *
+ * @param iso Дата в формате ISO.
+ */
 function formatDateRu(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -53,6 +63,11 @@ function formatDateRu(iso: string | null | undefined): string {
   return d.toLocaleDateString("ru-RU");
 }
 
+/**
+ * Форматирует ISO-дату и время в русскоязычное представление (ДД.ММ.ГГГГ, ЧЧ:ММ).
+ *
+ * @param iso Дата и время в формате ISO.
+ */
 function formatDateTimeRu(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -66,6 +81,7 @@ function formatDateTimeRu(iso: string | null | undefined): string {
   });
 }
 
+/** Страница карточки учебной группы с паспортом, составом, расписанием и журналом. */
 export function StudyGroupDetailPage() {
   const { id } = useParams<{ id: string }>();
   const groupId = Number(id);

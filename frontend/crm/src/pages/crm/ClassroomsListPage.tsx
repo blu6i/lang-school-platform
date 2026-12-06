@@ -44,6 +44,7 @@ import {
 
 type ClassroomStatusTab = "all" | "free" | "repair" | "archived";
 
+/** Страница списка аудиторий с фильтрами, статусами и управлением инвентарём. */
 export function ClassroomsListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

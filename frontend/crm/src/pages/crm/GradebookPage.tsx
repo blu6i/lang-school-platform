@@ -1,5 +1,6 @@
 import { JournalGradingTable } from "@lang-school/shared";
 
+/** Страница электронного журнала успеваемости и посещаемости. */
 export function GradebookPage() {
   return (
     <section className="space-y-4">

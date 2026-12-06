@@ -48,6 +48,11 @@ const APPLICATION_TYPE_MAP: Record<
   crm: { title: "Повторная", subtitle: "Заявка через CRM" },
 };
 
+/**
+ * Форматирует ISO-дату и время в русскоязычное представление (ДД.ММ.ГГГГ, ЧЧ:ММ).
+ *
+ * @param iso Дата и время в формате ISO.
+ */
 function formatDateTimeRu(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -61,6 +66,7 @@ function formatDateTimeRu(iso: string | null | undefined): string {
   });
 }
 
+/** Страница воронки заявок с фильтрацией по статусам, поиском и быстрыми действиями. */
 export function ApplicationsFunnelPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

@@ -54,6 +54,11 @@ import {
 
 type DetailTabId = "passport" | "availability" | "groups";
 
+/**
+ * Преобразует локальный объект Date в строку формата YYYY-MM-DD.
+ *
+ * @param d Локальная дата.
+ */
 function toIsoDateLocal(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -61,6 +66,11 @@ function toIsoDateLocal(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * Форматирует ISO-дату в русскоязычный формат (ДД.ММ.ГГГГ).
+ *
+ * @param iso Дата в формате ISO.
+ */
 function formatDateRu(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -68,6 +78,11 @@ function formatDateRu(iso: string | null | undefined): string {
   return d.toLocaleDateString("ru-RU");
 }
 
+/**
+ * Форматирует ISO-дату и время в русскоязычное представление (ДД.ММ.ГГГГ, ЧЧ:ММ).
+ *
+ * @param iso Дата и время в формате ISO.
+ */
 function formatDateTimeRu(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -81,6 +96,11 @@ function formatDateTimeRu(iso: string | null | undefined): string {
   });
 }
 
+/**
+ * Форматирует возраст в годах с корректным русскоязычным склонением.
+ *
+ * @param age Возраст в полных годах или null.
+ */
 function formatAgeRu(age: number | null): string {
   if (age === null) return "—";
   const mod100 = age % 100;
@@ -91,6 +111,11 @@ function formatAgeRu(age: number | null): string {
   return `${age} лет`;
 }
 
+/**
+ * Форматирует ISO-дату в короткий заголовок дня недели на русском языке.
+ *
+ * @param isoDate Дата в формате YYYY-MM-DD.
+ */
 function formatDayHeaderRu(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
@@ -101,6 +126,7 @@ function formatDayHeaderRu(isoDate: string): string {
   });
 }
 
+/** Страница карточки преподавателя с паспортом, занятостью и назначенными группами. */
 export function TeacherDetailPage() {
   const { id } = useParams<{ id: string }>();
   const teacherId = Number(id);

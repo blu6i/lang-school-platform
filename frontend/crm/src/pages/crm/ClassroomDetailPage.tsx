@@ -43,6 +43,11 @@ type DetailTabId = "passport" | "availability" | "groups" | "history";
 
 const SANPIN_NORM_SQM_PER_PERSON = 2.5;
 
+/**
+ * Рассчитывает нормативную вместимость аудитории по площади согласно СанПиН.
+ *
+ * @param areaRaw Строковое значение площади аудитории в квадратных метрах.
+ */
 function computeNormCapacity(areaRaw: string | null | undefined): number | null {
   if (!areaRaw) return null;
   const parsed = Number(String(areaRaw).trim().replace(",", "."));
@@ -50,12 +55,22 @@ function computeNormCapacity(areaRaw: string | null | undefined): number | null 
   return Math.floor(parsed / SANPIN_NORM_SQM_PER_PERSON);
 }
 
+/**
+ * Форматирует ISO-дату в русскоязычный формат (ДД.ММ.ГГГГ).
+ *
+ * @param iso Дата в формате ISO.
+ */
 function formatDateRu(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("ru-RU");
 }
 
+/**
+ * Форматирует ISO-дату и время в русскоязычное представление (ДД.ММ.ГГГГ, ЧЧ:ММ).
+ *
+ * @param iso Дата и время в формате ISO.
+ */
 function formatDateTimeRu(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -68,6 +83,11 @@ function formatDateTimeRu(iso: string): string {
   });
 }
 
+/**
+ * Разбирает строку даты формата YYYY-MM-DD в локальный объект Date.
+ *
+ * @param iso Дата в формате YYYY-MM-DD.
+ */
 function parseIsoDateLocal(iso: string): Date | null {
   const parts = iso.split("-");
   if (parts.length !== 3) return null;
@@ -76,6 +96,11 @@ function parseIsoDateLocal(iso: string): Date | null {
   return new Date(y, m - 1, d);
 }
 
+/**
+ * Преобразует локальный объект Date в строку формата YYYY-MM-DD.
+ *
+ * @param d Локальная дата.
+ */
 function toIsoDateLocal(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -83,6 +108,7 @@ function toIsoDateLocal(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Возвращает диапазон дат (понедельник–воскресенье) текущей недели в формате YYYY-MM-DD. */
 function getCurrentWeekRange(): { from: string; to: string } {
   const today = new Date();
   const diffToMonday = (today.getDay() + 6) % 7;
@@ -96,6 +122,11 @@ function getCurrentWeekRange(): { from: string; to: string } {
   };
 }
 
+/**
+ * Форматирует ISO-дату в короткий заголовок дня недели на русском языке.
+ *
+ * @param isoDate Дата в формате YYYY-MM-DD.
+ */
 function formatDayHeaderRu(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
@@ -106,6 +137,7 @@ function formatDayHeaderRu(isoDate: string): string {
   });
 }
 
+/** Страница карточки аудитории с паспортом, матрицей занятости, группами и историей. */
 export function ClassroomDetailPage() {
   const { id } = useParams<{ id: string }>();
   const classroomId = Number(id);

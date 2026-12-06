@@ -44,10 +44,12 @@ interface DraftLesson {
   checkpoints: DraftTaskItem[];
 }
 
+/** Генерирует временный уникальный идентификатор для черновых элементов учебного плана. */
 function makeUid(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+/** Создаёт пустой черновик урока учебного плана. */
 function createEmptyLesson(): DraftLesson {
   return {
     id: makeUid(),
@@ -60,18 +62,30 @@ function createEmptyLesson(): DraftLesson {
   };
 }
 
+/** Создаёт пустой черновик ссылки на материал. */
 function createEmptyLink(): DraftLink {
   return { id: makeUid(), title: "", url: "" };
 }
 
+/** Создаёт пустой черновик задания или контрольной точки урока. */
 function createEmptyTask(): DraftTaskItem {
   return { id: makeUid(), title: "", description: "", links: [] };
 }
 
+/**
+ * Дополняет целое число ведущим нулём до двух знаков.
+ *
+ * @param n Исходное число.
+ */
 function padTwo(n: number): string {
   return String(n).padStart(2, "0");
 }
 
+/**
+ * Проверяет, является ли строка корректным URL с протоколом http или https.
+ *
+ * @param raw Проверяемая строка URL.
+ */
 function isValidHttpUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);
@@ -81,6 +95,7 @@ function isValidHttpUrl(raw: string): boolean {
   }
 }
 
+/** Страница создания нового учебного плана с конструктором программы уроков и заданий. */
 export function StudyPlanCreatePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

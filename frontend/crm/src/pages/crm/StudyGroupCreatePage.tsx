@@ -41,6 +41,13 @@ const WEEKDAYS = [
   { key: "6", weekday: 6, label: "ВС", short: "Вс" },
 ] as const;
 
+/**
+ * Вычисляет ориентировочную дату окончания курса по дате старта, числу занятий и слотам недели.
+ *
+ * @param startIso Дата начала занятий в формате YYYY-MM-DD.
+ * @param lessonsCount Общее количество занятий по учебному плану.
+ * @param slots Выбранные слоты расписания по дням недели.
+ */
 function computeEstimatedEndDate(
   startIso: string,
   lessonsCount: number,
@@ -75,6 +82,7 @@ function computeEstimatedEndDate(
   return null;
 }
 
+/** Страница создания новой учебной группы с выбором учебного плана, преподавателя и расписания. */
 export function StudyGroupCreatePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

@@ -23,6 +23,11 @@ import {
   RepresentativeSelectModal,
 } from "../../components/ClientCreateModals";
 
+/**
+ * Возвращает статус и подпись бейджа для жизненного цикла представителя клиента.
+ *
+ * @param status Статус жизненного цикла клиента.
+ */
 function getRepresentativeBadge(status: ClientListItem["lifecycle_status"]) {
   if (status === "active") {
     return { status: "active" as const, label: "Активный" };
@@ -33,6 +38,7 @@ function getRepresentativeBadge(status: ClientListItem["lifecycle_status"]) {
   return { status: "draft" as const, label: "Черновик" };
 }
 
+/** Страница создания нового клиента (взрослого или несовершеннолетнего с представителем). */
 export function ClientCreatePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

@@ -19,6 +19,7 @@ import {
   type SelectedEquipmentItem,
 } from "../../components/ClassroomModals";
 
+/** Страница создания новой аудитории с указанием параметров и оснащения. */
 export function ClassroomCreatePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

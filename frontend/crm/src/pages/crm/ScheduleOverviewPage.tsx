@@ -81,23 +81,40 @@ const MONTH_NAMES_GENITIVE = [
   "декабря",
 ];
 
+/** Возвращает сегодняшнюю локальную дату в формате YYYY-MM-DD. */
 function getTodayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/**
+ * Форматирует строку месяца YYYY-MM в заголовок на русском языке (например, «Апрель 2026»).
+ *
+ * @param monthIso Месяц в формате YYYY-MM.
+ */
 function formatMonthTitle(monthIso: string): string {
   const [y, m] = monthIso.split("-").map(Number);
   if (!y || !m) return monthIso;
   return `${MONTH_NAMES_NOMINATIVE[m - 1]} ${y}`;
 }
 
+/**
+ * Форматирует ISO-дату в русскоязычную дату с месяцем в родительном падеже.
+ *
+ * @param isoDate Дата в формате YYYY-MM-DD.
+ */
 function formatDateGenitiveRu(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   if (!y || !m || !d) return isoDate;
   return `${d} ${MONTH_NAMES_GENITIVE[m - 1]} ${y}`;
 }
 
+/**
+ * Форматирует временной интервал между двумя ISO-метками в формат ЧЧ:ММ – ЧЧ:ММ.
+ *
+ * @param startIso Время начала интервала в формате ISO.
+ * @param endIso Время окончания интервала в формате ISO.
+ */
 function formatTimeRange(startIso: string, endIso: string): string {
   const s = new Date(startIso);
   const e = new Date(endIso);

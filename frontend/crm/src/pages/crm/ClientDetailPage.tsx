@@ -53,6 +53,11 @@ const SIGN_METHOD_LABELS: Record<string, string> = {
   checkbox: "Чекбокс",
 };
 
+/**
+ * Форматирует ISO-дату и время в короткий русскоязычный формат по московскому времени.
+ *
+ * @param iso Дата и время в формате ISO.
+ */
 function formatDateTimeShort(iso: string): string {
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return iso;
@@ -70,6 +75,11 @@ function formatDateTimeShort(iso: string): string {
     .replace(",", "");
 }
 
+/**
+ * Форматирует ISO-дату без времени в русскоязычный формат по московскому времени.
+ *
+ * @param iso Дата в формате ISO.
+ */
 function formatDateOnly(iso: string): string {
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return iso;
@@ -81,6 +91,11 @@ function formatDateOnly(iso: string): string {
   }).format(dt);
 }
 
+/**
+ * Преобразует дату в формате ДД.ММ.ГГГГ или YYYY-MM-DD в ISO-метку времени (полдень UTC).
+ *
+ * @param raw Исходная строка с датой.
+ */
 function toIsoDateTimeFromRu(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -101,6 +116,11 @@ function toIsoDateTimeFromRu(raw: string): string | null {
   return `${y}-${m}-${d}T12:00:00Z`;
 }
 
+/**
+ * Форматирует количество контактов с корректным склонением существительного.
+ *
+ * @param count Количество контактов.
+ */
 function formatContactsCountLabel(count: number): string {
   const mod10 = count % 10;
   const mod100 = count % 100;
@@ -113,6 +133,7 @@ function formatContactsCountLabel(count: number): string {
 
 type ClientTab = "general" | "education" | "certificates";
 
+/** Страница карточки клиента с общей информацией, обучением и документами. */
 export function ClientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const clientId = Number(id);

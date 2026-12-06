@@ -34,10 +34,20 @@ const GROUP_STATUS_LABELS: Record<string, string> = {
   archived: "В архиве",
 };
 
+/**
+ * Дополняет целое число ведущим нулём до двух знаков.
+ *
+ * @param n Исходное число.
+ */
 function padTwo(n: number): string {
   return String(n).padStart(2, "0");
 }
 
+/**
+ * Преобразует строковый статус учебной группы в поддерживаемый статус компонента StatusBadge.
+ *
+ * @param status Код статуса учебной группы.
+ */
 function mapGroupBadgeStatus(
   status: string,
 ): "active" | "open_set" | "archived" {
@@ -46,6 +56,7 @@ function mapGroupBadgeStatus(
   return "archived";
 }
 
+/** Страница карточки учебного плана с паспортом, перечнем уроков и связанными группами. */
 export function StudyPlanDetailPage() {
   const { id } = useParams<{ id: string }>();
   const planId = Number(id);

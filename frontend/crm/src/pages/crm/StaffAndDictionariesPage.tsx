@@ -152,6 +152,7 @@ interface DictionaryTableCardProps<TRow extends { id: number }> {
   onDeleteClick: (item: TRow) => void;
 }
 
+/** Сворачиваемая карточка-таблица для просмотра и редактирования записей справочника. */
 function DictionaryTableCard<TRow extends { id: number }>({
   title,
   items,
@@ -320,6 +321,7 @@ function DictionaryTableCard<TRow extends { id: number }>({
   );
 }
 
+/** Страница управления справочниками и расписанием звонков в CRM. */
 export function StaffAndDictionariesPage() {
   const queryClient = useQueryClient();
   const toast = useToast();

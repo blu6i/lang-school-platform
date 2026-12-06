@@ -70,6 +70,11 @@ const STATUS_LABELS: Record<ApplicationStatus, string> = {
   canceled: "Отменён",
 };
 
+/**
+ * Форматирует описание записи аудита, подставляя русскоязычное название статуса заявки.
+ *
+ * @param description Исходный текст описания события аудита.
+ */
 function formatAuditDescription(description: string): string {
   if (!description) return "Без комментария";
   return description.replace(
@@ -78,6 +83,11 @@ function formatAuditDescription(description: string): string {
   );
 }
 
+/**
+ * Вычисляет возраст в полных годах по дате рождения в формате ISO (YYYY-MM-DD).
+ *
+ * @param isoDate Дата рождения в формате ISO или null.
+ */
 function calculateAgeFromIso(isoDate: string | null): number | null {
   if (!isoDate) return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
@@ -96,6 +106,7 @@ function calculateAgeFromIso(isoDate: string | null): number | null {
   return age >= 0 ? age : null;
 }
 
+/** Страница детального просмотра и обработки заявки клиента в CRM. */
 export function ApplicationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const appId = Number(id);

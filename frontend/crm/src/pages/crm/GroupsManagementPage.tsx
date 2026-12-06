@@ -29,6 +29,7 @@ import { GroupArchiveModal } from "../../components/StudyGroupModals";
 
 type GroupStatusTab = "all" | "active" | "open_set" | "archived";
 
+/** Страница управления учебными группами с фильтрами по языку, уровню и статусу. */
 export function GroupsManagementPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

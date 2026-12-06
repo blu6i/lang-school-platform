@@ -29,6 +29,12 @@ import { TeacherStatusModal } from "../../components/TeacherModals";
 
 type TeacherStatusTab = "all" | TeacherStatus;
 
+/**
+ * Форматирует период отсутствия преподавателя между двумя ISO-датами в вид ДД.ММ.ГГГГ – ДД.ММ.ГГГГ.
+ *
+ * @param isoFrom Дата начала периода в формате ISO.
+ * @param isoTo Дата окончания периода в формате ISO.
+ */
 function formatPeriodShort(isoFrom: string, isoTo: string): string {
   const from = new Date(isoFrom);
   const to = new Date(isoTo);
@@ -36,6 +42,7 @@ function formatPeriodShort(isoFrom: string, isoTo: string): string {
   return `${from.toLocaleDateString("ru-RU")} – ${to.toLocaleDateString("ru-RU")}`;
 }
 
+/** Страница реестра преподавателей с фильтрами по статусу, языкам и уровням квалификации. */
 export function TeachersListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

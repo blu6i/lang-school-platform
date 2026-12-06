@@ -37,6 +37,7 @@ import {
 } from "@lang-school/shared";
 import { CreatePlannedAbsenceModal } from "../../components/ClientLearningModals";
 
+/** Страница реестра клиентов с поиском, фильтрацией, просмотром контактов и групп. */
 export function ClientsListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

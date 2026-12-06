@@ -30,6 +30,7 @@ import {
 
 const PAGE_SIZE = 20;
 
+/** Страница реестра учебных планов с фильтрацией, копированием и архивацией. */
 export function StudyPlansListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
