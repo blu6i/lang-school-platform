@@ -11,6 +11,7 @@ import {
   Clock,
 } from "lucide-react";
 import {
+  AttendanceStatusBadge,
   Button,
   type ClientLearningGroupItem,
   type ClientLearningLessonRow,
@@ -435,36 +436,6 @@ const MODAL_META: Record<
   },
 };
 
-/**
- * Отображает бейдж статуса посещаемости занятия учеником.
- *
- * @param status Статус посещаемости занятия.
- */
-function renderAttendanceBadge(status: ClientLearningLessonRow["attendance_status"]) {
-  if (status === "present") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#ebf5f0] px-2.5 py-1 text-[12px] font-medium text-[#1e6b4d]">
-        <CheckCircle2 className="size-3.5" />
-        <span>Присутствовал</span>
-      </span>
-    );
-  }
-  if (status === "absent_excused") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#fffaf0] px-2.5 py-1 text-[12px] font-medium text-[#b7791f]">
-        <Clock className="size-3.5" />
-        <span>Уваж. пропуск</span>
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#fdf2f2] px-2.5 py-1 text-[12px] font-medium text-[#c0392b]">
-      <AlertCircle className="size-3.5" />
-      <span>Отсутствовал</span>
-    </span>
-  );
-}
-
 /** Универсальная модалка детализации KPI с пагинацией и фильтрами (макеты 278:2492..2655). */
 export function ClientLearningLessonsModal({
   open,
@@ -614,7 +585,7 @@ export function ClientLearningLessonsModal({
                       </span>
                       <span className="text-[#718096]">· {row.group_code}</span>
                     </div>
-                    {renderAttendanceBadge(row.attendance_status)}
+                    <AttendanceStatusBadge status={row.attendance_status} />
                   </div>
                   <p className="text-[13px] text-[#718096]">
                     {row.comment

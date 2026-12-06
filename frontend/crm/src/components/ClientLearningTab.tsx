@@ -1,7 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertCircle,
   ArrowRight,
   Calendar,
   Check,
@@ -12,9 +11,9 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
+  AttendanceStatusBadge,
   Button,
   type ClientLearningGroupItem,
-  type ClientLearningLessonRow,
   type ClientPlannedAbsenceItem,
   cn,
   DateRangePicker,
@@ -30,38 +29,6 @@ import {
   type LearningKpiCategory,
   RevokePlannedAbsenceModal,
 } from "./ClientLearningModals";
-
-/**
- * Отображает бейдж статуса посещаемости занятия в таблице группы.
- *
- * @param status Статус посещаемости занятия.
- */
-function renderLessonStatusBadge(
-  status: ClientLearningLessonRow["attendance_status"],
-) {
-  if (status === "present") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#ebf5f0] px-2.5 py-0.5 text-[12px] font-medium text-[#1e6b4d]">
-        <Check className="size-3.5" />
-        <span>Присутствовал</span>
-      </span>
-    );
-  }
-  if (status === "absent_excused") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#fffaf0] px-2.5 py-0.5 text-[12px] font-medium text-[#b7791f]">
-        <Clock className="size-3.5" />
-        <span>Уваж. пропуск</span>
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#fdf2f2] px-2.5 py-0.5 text-[12px] font-medium text-[#c0392b]">
-      <AlertCircle className="size-3.5" />
-      <span>Отсутствовал</span>
-    </span>
-  );
-}
 
 interface GroupAccordionCardProps {
   group: ClientLearningGroupItem;
@@ -166,7 +133,10 @@ function GroupAccordionCard({
                         <span className="text-[13px] font-semibold text-[#1a202c]">
                           {formatIsoCalendarDateRu(lesson.date)} ({lesson.weekday_label})
                         </span>
-                        {renderLessonStatusBadge(lesson.attendance_status)}
+                        <AttendanceStatusBadge
+                          status={lesson.attendance_status}
+                          compact
+                        />
                       </div>
 
                       {hasAnyGrade ? (

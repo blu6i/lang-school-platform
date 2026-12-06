@@ -217,6 +217,10 @@ export * from "./entities/dictionaries/api";
 export * from "./entities/dictionaries/types";
 export * from "./entities/group/api";
 export * from "./entities/group/types";
+export {
+  AttendanceStatusBadge,
+  type AttendanceStatusBadgeProps,
+} from "./entities/group/ui/AttendanceStatusBadge";
 export * from "./entities/lesson/api";
 export * from "./entities/lesson/types";
 export * from "./entities/study-plan/api";
