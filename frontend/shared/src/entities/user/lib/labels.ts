@@ -1,4 +1,5 @@
-import type { UserRole } from "../types";
+import type { StatusBadgeStatus } from "../../../shared/ui/status-badge";
+import type { ClientListItem, UserRole } from "../types";
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   admin: "Старший администратор",
@@ -15,4 +16,28 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
  */
 export function formatUserRole(role: UserRole): string {
   return USER_ROLE_LABELS[role];
+}
+
+export interface ClientLifecycleBadge {
+  /** Статус бейджа для компонента `StatusBadge`. */
+  status: StatusBadgeStatus;
+  /** Локализованная подпись статуса клиента. */
+  label: string;
+}
+
+/**
+ * Возвращает статус и подпись бейджа для жизненного цикла клиента или представителя.
+ *
+ * @param status Статус жизненного цикла клиента.
+ */
+export function getClientLifecycleBadge(
+  status: ClientListItem["lifecycle_status"],
+): ClientLifecycleBadge {
+  if (status === "active") {
+    return { status: "active", label: "Активный" };
+  }
+  if (status === "archived") {
+    return { status: "archived", label: "В архиве" };
+  }
+  return { status: "draft", label: "Черновик" };
 }

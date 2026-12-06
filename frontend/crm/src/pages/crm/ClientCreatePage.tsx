@@ -10,6 +10,7 @@ import {
   createClientChild,
   extractApiError,
   formatPhoneDisplay,
+  getClientLifecycleBadge,
   Input,
   normalizePhone,
   parseRuDateToIso,
@@ -22,21 +23,6 @@ import {
   CancelCreateModal,
   RepresentativeSelectModal,
 } from "../../components/ClientCreateModals";
-
-/**
- * Возвращает статус и подпись бейджа для жизненного цикла представителя клиента.
- *
- * @param status Статус жизненного цикла клиента.
- */
-function getRepresentativeBadge(status: ClientListItem["lifecycle_status"]) {
-  if (status === "active") {
-    return { status: "active" as const, label: "Активный" };
-  }
-  if (status === "archived") {
-    return { status: "archived" as const, label: "В архиве" };
-  }
-  return { status: "draft" as const, label: "Черновик" };
-}
 
 /** Страница создания нового клиента (взрослого или несовершеннолетнего с представителем). */
 export function ClientCreatePage() {
@@ -200,7 +186,7 @@ export function ClientCreatePage() {
     : "";
 
   const repBadge = selectedRepresentative
-    ? getRepresentativeBadge(selectedRepresentative.lifecycle_status)
+    ? getClientLifecycleBadge(selectedRepresentative.lifecycle_status)
     : null;
 
   const repMissingError = representativeAttempted && !selectedRepresentative;

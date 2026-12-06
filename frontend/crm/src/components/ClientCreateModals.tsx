@@ -8,24 +8,10 @@ import {
   Input,
   StatusBadge,
   formatPhoneDisplay,
+  getClientLifecycleBadge,
   getClients,
   type ClientListItem,
 } from "@lang-school/shared";
-
-/**
- * Возвращает статус и подпись бейджа для жизненного цикла клиента.
- *
- * @param status Статус жизненного цикла клиента.
- */
-function getClientStatusBadge(status: ClientListItem["lifecycle_status"]) {
-  if (status === "active") {
-    return { status: "active" as const, label: "Активный" };
-  }
-  if (status === "archived") {
-    return { status: "archived" as const, label: "В архиве" };
-  }
-  return { status: "draft" as const, label: "Черновик" };
-}
 
 export interface RepresentativeSelectModalProps {
   open: boolean;
@@ -119,7 +105,7 @@ export function RepresentativeSelectModal({
               const metaText = client.user.email
                 ? `${phoneText}  ·  ${client.user.email}`
                 : phoneText;
-              const badge = getClientStatusBadge(client.lifecycle_status);
+              const badge = getClientLifecycleBadge(client.lifecycle_status);
               const isSelected = selectedId === client.id;
 
               return (

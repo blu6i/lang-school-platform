@@ -233,7 +233,12 @@ export {
   formatUserFullName,
   type FullNameSource,
 } from "./entities/user/lib/formatUserName";
-export { formatUserRole, USER_ROLE_LABELS } from "./entities/user/lib/labels";
+export {
+  type ClientLifecycleBadge,
+  formatUserRole,
+  getClientLifecycleBadge,
+  USER_ROLE_LABELS,
+} from "./entities/user/lib/labels";
 export {
   UserWelcomeCard,
   type UserWelcomeCardProps,
