@@ -463,7 +463,7 @@ export function ApplicationDetailPage() {
     (isRejecting && !statusComment.trim());
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5 pb-10">
+    <div className="flex flex-col gap-5 pb-10">
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">

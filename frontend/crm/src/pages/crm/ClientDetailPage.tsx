@@ -277,7 +277,7 @@ export function ClientDetailPage() {
   const fullName = formatUserFullName(client.user);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+    <div className="flex flex-col gap-5">
       {/* Header (209:3629) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
