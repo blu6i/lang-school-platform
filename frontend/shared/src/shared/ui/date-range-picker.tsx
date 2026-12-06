@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   ChevronLeft,
@@ -163,24 +164,74 @@ export function DateRangePicker({
   );
 
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const popoverRef = React.useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = React.useState<{ top: number; left: number } | null>(
+    null,
+  );
 
   React.useEffect(() => {
     setDraftRange(value);
   }, [value]);
 
+  const updatePosition = React.useCallback(() => {
+    if (!isOpen || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const popoverWidth = popoverRef.current?.offsetWidth ?? 380;
+    const popoverHeight = popoverRef.current?.offsetHeight ?? 420;
+    const gap = 8;
+
+    // Открываем календарь вверх, если снизу не хватает места, и зажимаем в пределах окна
+    const openUp =
+      rect.bottom + gap + popoverHeight > window.innerHeight - 8 &&
+      rect.top - gap - popoverHeight >= 8;
+
+    const top = openUp
+      ? Math.max(8, rect.top - popoverHeight - gap)
+      : Math.max(
+          8,
+          Math.min(window.innerHeight - popoverHeight - 8, rect.bottom + gap),
+        );
+
+    const left = Math.max(
+      8,
+      Math.min(rect.left, window.innerWidth - popoverWidth - 8),
+    );
+
+    setCoords({ top, left });
+  }, [isOpen]);
+
+  React.useLayoutEffect(() => {
+    if (!isOpen) {
+      setCoords(null);
+      return;
+    }
+    updatePosition();
+  }, [isOpen, viewDate, presets.length, updatePosition]);
+
   React.useEffect(() => {
     if (!isOpen) return;
     const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
       if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
+        containerRef.current?.contains(target) ||
+        popoverRef.current?.contains(target)
       ) {
-        setIsOpen(false);
+        return;
       }
+      setIsOpen(false);
     };
+    const handleReposition = () => updatePosition();
+
     document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, [isOpen]);
+    window.addEventListener("resize", handleReposition);
+    window.addEventListener("scroll", handleReposition, true);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      window.removeEventListener("resize", handleReposition);
+      window.removeEventListener("scroll", handleReposition, true);
+    };
+  }, [isOpen, updatePosition]);
 
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
@@ -345,8 +396,21 @@ export function DateRangePicker({
         </div>
       )}
 
-      {isOpen && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-[380px] rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-4 shadow-[0px_12px_28px_rgba(26,32,44,0.12)]">
+      {isOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: "fixed",
+              top: coords?.top ?? -9999,
+              left: coords?.left ?? -9999,
+              zIndex: 60,
+              visibility: coords ? "visible" : "hidden",
+            }}
+            className="max-h-[calc(100vh-16px)] w-[380px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-4 shadow-[0px_12px_28px_rgba(26,32,44,0.12)]"
+          >
           {presets.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-1.5">
               {presets.map((preset) => (
@@ -440,8 +504,9 @@ export function DateRangePicker({
               Применить
             </Button>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </div>
   );
 }
