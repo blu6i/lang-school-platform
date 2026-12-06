@@ -2,6 +2,7 @@ export interface AuthLoadingScreenProps {
   message?: string;
 }
 
+/** Полноэкранный индикатор загрузки состояния авторизации. */
 export function AuthLoadingScreen({
   message = "Загрузка...",
 }: AuthLoadingScreenProps) {

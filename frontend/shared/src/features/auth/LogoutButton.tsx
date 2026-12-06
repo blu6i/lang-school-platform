@@ -8,6 +8,7 @@ export interface LogoutButtonProps
   showIcon?: boolean;
 }
 
+/** Кнопка выхода из текущей пользовательской сессии. */
 export function LogoutButton({
   label = "Выход",
   showIcon = true,

@@ -21,6 +21,10 @@ export interface AuthFlowProps {
   onSuccess?: () => void;
 }
 
+/**
+ * Форматирует до 10 цифр российского номера телефона по маске `(XXX) XXX-XX-XX`.
+ * @param rawDigits Строка с введёнными цифрами номера без кода страны.
+ */
 function formatRuPhoneMask(rawDigits: string): string {
   const digits = rawDigits.replace(/\D/g, "").slice(0, 10);
   const p1 = digits.slice(0, 3);
@@ -40,6 +44,7 @@ interface FieldErrorProps {
   message?: string;
 }
 
+/** Отображает сообщение об ошибке валидации под полем формы авторизации. */
 function FieldError({ message }: FieldErrorProps) {
   if (!message) return null;
   return (
@@ -50,6 +55,7 @@ function FieldError({ message }: FieldErrorProps) {
   );
 }
 
+/** Многошаговый сценарий авторизации, восстановления пароля и восстановления аккаунта. */
 export function AuthFlow({ title = "Вход в систему CRM", onSuccess }: AuthFlowProps) {
   const { login } = useAuth();
 
@@ -224,7 +230,7 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
             </button>
           </div>
 
-          {/* ErrorSlot (высота 40px зарезервирована как в Figma) */}
+          {/* Слот ошибки (высота 40px зарезервирована по макету Figma) */}
           <div className="flex h-[40px] w-full items-center">
             {generalError && (
               <div className="flex h-[40px] w-full items-center gap-[8px] rounded-[8px] border border-[#f5c6cb] bg-[#fdf0ed] px-[12px]">

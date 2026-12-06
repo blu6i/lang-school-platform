@@ -20,6 +20,10 @@ export interface RestoreAccountPayload {
   password: string;
 }
 
+/**
+ * Хук управления сессией авторизации текущего портала: профиль, вход, выход и проверка ролей.
+ * @returns Состояние текущего пользователя, флаги загрузки и методы авторизации.
+ */
 export function useAuth() {
   const queryClient = useQueryClient();
   const portal = getActivePortal();

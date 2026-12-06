@@ -4,6 +4,7 @@ export interface AuthErrorScreenProps {
   onRetry: () => void;
 }
 
+/** Экран ошибки загрузки профиля пользователя с кнопкой повторной попытки. */
 export function AuthErrorScreen({ onRetry }: AuthErrorScreenProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--surface-canvas,#f6f4ef)] p-6 font-['Inter',sans-serif]">

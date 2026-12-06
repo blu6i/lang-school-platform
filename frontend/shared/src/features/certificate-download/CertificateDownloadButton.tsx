@@ -8,6 +8,7 @@ export interface CertificateDownloadButtonProps {
   certificateNumber: string;
 }
 
+/** Кнопка скачивания PDF-файла сертификата по его идентификатору и номеру. */
 export function CertificateDownloadButton({
   certificateId,
   certificateNumber,

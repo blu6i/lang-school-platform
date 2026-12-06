@@ -17,6 +17,7 @@ export interface LoginFormProps {
   onSuccess?: () => void;
 }
 
+/** Базовая форма входа по электронной почте и паролю. */
 export function LoginForm({ onSuccess }: LoginFormProps) {
   const { login } = useAuth();
   const {

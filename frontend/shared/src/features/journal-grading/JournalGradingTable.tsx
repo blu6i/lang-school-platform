@@ -14,6 +14,7 @@ export interface JournalGradingTableProps {
   onChangeEntry?: (entry: GradebookEntry) => void;
 }
 
+/** Таблица журнала успеваемости для отметки посещаемости, оценок и комментариев учеников. */
 export function JournalGradingTable({ entries, onChangeEntry }: JournalGradingTableProps) {
   return (
     <Table>

@@ -33,6 +33,7 @@ const applicationSchema = z.object({
 
 type ApplicationFormValues = z.infer<typeof applicationSchema>;
 
+/** Публичная форма подачи заявки на обучение с валидацией и согласием на обработку ПДн. */
 export function ApplicationSubmitForm() {
   const { languages } = useDictionaries();
   const legalDocuments = useQuery({
