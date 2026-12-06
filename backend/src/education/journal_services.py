@@ -30,6 +30,16 @@ VALID_LESSON_SYMBOLS = {GradeSpecialSymbol.N, GradeSpecialSymbol.U}
 
 
 def _display_grade(grade_num: int | None, symbol: str | None) -> str:
+    """
+    Форматирует числовую оценку или спецсимвол для отображения и аудита.
+
+    Args:
+        grade_num (int | None): Числовая оценка от 2 до 5 или None.
+        symbol (str | None): Специальный символ (`Н` или `У`) или None.
+
+    Returns:
+        str: Строковое представление оценки либо пустая строка.
+    """
     if grade_num is not None:
         return str(grade_num)
     return symbol or ""
@@ -40,7 +50,19 @@ def _parse_grade_input(
     target_type: str,
     raw_value: str | None,
 ) -> tuple[int | None, str | None, bool]:
-    """Проверяет и преобразует входное значение оценки в `(grade_num, symbol, is_clear)`."""
+    """
+    Проверяет и преобразует входное значение оценки в нормализованный кортеж.
+
+    Args:
+        target_type (str): Тип оцениваемой ячейки (`lesson`, `homework`, `checkpoint`).
+        raw_value (str | None): Исходное значение оценки или None для очистки.
+
+    Raises:
+        ValidationError: Если значение не допускается для выбранного типа ячейки.
+
+    Returns:
+        tuple[int | None, str | None, bool]: Кортеж `(grade_num, symbol, is_clear)`.
+    """
     if raw_value is None or str(raw_value).strip() == "":
         return None, None, True
 
@@ -66,6 +88,18 @@ def _assert_group_and_entities(
     schedule: Schedule,
     client: ClientProfile,
 ) -> None:
+    """
+    Проверяет допустимость изменения журнала для группы, занятия и ученика.
+
+    Args:
+        group (StudyGroup): Учебная группа.
+        schedule (Schedule): Занятие в расписании группы.
+        client (ClientProfile): Профиль ученика.
+
+    Raises:
+        GroupConflictError: Если учебная группа находится в архиве.
+        ValidationError: Если занятие неактивно/чужое или ученик не состоит в группе.
+    """
     if group.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
         raise GroupConflictError("Нельзя изменять журнал архивной группы.")
     if schedule.group_id != group.id or schedule.status == ScheduleStatus.CANCELED:
@@ -319,7 +353,18 @@ def set_journal_comment(
     client: ClientProfile,
     comment: str,
 ) -> ElectronicJournal:
-    """Сохраняет комментарий преподавателя к уроку для конкретного ученика."""
+    """
+    Сохраняет комментарий преподавателя к уроку для конкретного ученика.
+
+    Args:
+        group (StudyGroup): Учебная группа.
+        schedule (Schedule): Занятие в расписании группы.
+        client (ClientProfile): Профиль ученика группы.
+        comment (str): Текст комментария преподавателя.
+
+    Returns:
+        ElectronicJournal: Обновлённая или созданная запись электронного журнала.
+    """
     locked_group = StudyGroup.objects.select_for_update().get(pk=group.pk)
     _assert_group_and_entities(group=locked_group, schedule=schedule, client=client)
 

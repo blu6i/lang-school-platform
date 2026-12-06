@@ -31,7 +31,16 @@ class IsManagerOrGroupTeacher(permissions.BasePermission):
     """Разрешает доступ менеджерам/админам и преподавателю своей группы."""
 
     def has_permission(self, request: Request, view: APIView) -> bool:
-        """Проверяет авторизацию и принадлежность к CRM-персоналу."""
+        """
+        Проверяет авторизацию и принадлежность пользователя к CRM-персоналу.
+
+        Args:
+            request (Request): Входящий HTTP-запрос.
+            view (APIView): Целевое DRF-представление.
+
+        Returns:
+            bool: True, если доступ к журналу разрешён, иначе False.
+        """
         user = request.user
         if not user or not user.is_authenticated:
             return False
@@ -44,6 +53,16 @@ class IsManagerOrGroupTeacher(permissions.BasePermission):
 
 
 def _get_journal_group(request: Request, pk: int) -> StudyGroup:
+    """
+    Возвращает учебную группу журнала с учётом ограничений роли преподавателя.
+
+    Args:
+        request (Request): Входящий HTTP-запрос с текущим пользователем.
+        pk (int): Идентификатор учебной группы.
+
+    Returns:
+        StudyGroup: Найденная учебная группа.
+    """
     qs = StudyGroup.objects.all()
     user = request.user
     emp = getattr(user, "employee_profile", None)
@@ -58,7 +77,17 @@ class GroupJournalView(APIView):
     permission_classes = (IsManagerOrGroupTeacher,)
 
     def get(self, request: Request, pk: int) -> Response:
-        """Возвращает уроки с ДЗ/КТ, активных учеников с процентом посещаемости и оценки."""
+        """
+        Возвращает матрицу уроков, учеников, посещаемости и оценок группы.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с фильтрами `date_from`,
+                `date_to` и `search`.
+            pk (int): Идентификатор учебной группы.
+
+        Returns:
+            Response: JSON-ответ со списками `lessons` и `students` электронного журнала.
+        """
         group = _get_journal_group(request, pk)
         params = request.query_params
 
@@ -232,7 +261,16 @@ class GroupJournalGradeView(APIView):
     permission_classes = (IsManagerOrGroupTeacher,)
 
     def post(self, request: Request, pk: int) -> Response:
-        """Сохраняет оценку РЗ/ДЗ/КТ или метку Н/У с аудитом изменений."""
+        """
+        Сохраняет оценку РЗ/ДЗ/КТ или метку Н/У с фиксацией в аудите изменений.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с параметрами оценки.
+            pk (int): Идентификатор учебной группы.
+
+        Returns:
+            Response: JSON-ответ с итоговым состоянием оценки или ошибкой конфликта.
+        """
         group = _get_journal_group(request, pk)
         serializer = JournalGradeInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -261,7 +299,17 @@ class GroupJournalCommentView(APIView):
     permission_classes = (IsManagerOrGroupTeacher,)
 
     def post(self, request: Request, pk: int) -> Response:
-        """Обновляет комментарий к уроку в электронном журнале."""
+        """
+        Обновляет комментарий преподавателя к уроку в электронном журнале.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с `schedule_id`, `client_id`
+                и `comment`.
+            pk (int): Идентификатор учебной группы.
+
+        Returns:
+            Response: JSON-ответ с сохранённым комментарием или ошибкой конфликта.
+        """
         group = _get_journal_group(request, pk)
         serializer = JournalCommentInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
