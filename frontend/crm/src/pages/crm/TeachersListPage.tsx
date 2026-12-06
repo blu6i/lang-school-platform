@@ -313,12 +313,12 @@ export function TeachersListPage() {
       >
         {actionsMenu && (
           <RowActionsMenu
-            title={actionsMenu.teacher.full_name}
+            title="Действия с преподавателем"
             onClose={() => setActionsMenu(null)}
             actions={[
               {
                 id: "open",
-                label: "Открыть профиль",
+                label: "Открыть запись",
                 icon: <Eye className="h-4 w-4" />,
                 onClick: () => {
                   const target = actionsMenu.teacher;

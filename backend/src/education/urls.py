@@ -1,8 +1,28 @@
 """Маршруты API учебного процесса."""
 from django.urls import path
 
+from src.education.group_schedule_views import (
+    GroupEligibleClientsView,
+    GroupMemberDeleteView,
+    GroupMembersListCreateView,
+    GroupSchedulesListView,
+    ScheduleCollisionCheckView,
+    ScheduleRescheduleView,
+)
+from src.education.group_views import (
+    StudyGroupArchiveView,
+    StudyGroupCollisionCheckView,
+    StudyGroupDetailView,
+    StudyGroupListCreateView,
+    StudyGroupNextCodeView,
+    StudyGroupOccupiedSlotsView,
+)
+from src.education.journal_views import (
+    GroupJournalCommentView,
+    GroupJournalGradeView,
+    GroupJournalView,
+)
 from src.education.views import (
-    StudyGroupListView,
     StudyPlanArchiveView,
     StudyPlanCopyView,
     StudyPlanDetailView,
@@ -11,7 +31,69 @@ from src.education.views import (
 )
 
 urlpatterns = [
-    path("groups/", StudyGroupListView.as_view(), name="study-group-list"),
+    path("groups/", StudyGroupListCreateView.as_view(), name="study-group-list"),
+    path("groups/next-code/", StudyGroupNextCodeView.as_view(), name="study-group-next-code"),
+    path(
+        "groups/check-collisions/",
+        StudyGroupCollisionCheckView.as_view(),
+        name="study-group-check-collisions",
+    ),
+    path(
+        "groups/occupied-slots/",
+        StudyGroupOccupiedSlotsView.as_view(),
+        name="study-group-occupied-slots",
+    ),
+    path("groups/<int:pk>/", StudyGroupDetailView.as_view(), name="study-group-detail"),
+    path(
+        "groups/<int:pk>/archive/",
+        StudyGroupArchiveView.as_view(),
+        name="study-group-archive",
+    ),
+    path(
+        "groups/<int:pk>/members/",
+        GroupMembersListCreateView.as_view(),
+        name="study-group-members",
+    ),
+    path(
+        "groups/<int:pk>/members/<int:member_id>/",
+        GroupMemberDeleteView.as_view(),
+        name="study-group-member-delete",
+    ),
+    path(
+        "groups/<int:pk>/eligible-clients/",
+        GroupEligibleClientsView.as_view(),
+        name="study-group-eligible-clients",
+    ),
+    path(
+        "groups/<int:pk>/schedules/",
+        GroupSchedulesListView.as_view(),
+        name="study-group-schedules",
+    ),
+    path(
+        "schedules/<int:schedule_id>/check-collisions/",
+        ScheduleCollisionCheckView.as_view(),
+        name="schedule-check-collisions",
+    ),
+    path(
+        "schedules/<int:schedule_id>/reschedule/",
+        ScheduleRescheduleView.as_view(),
+        name="schedule-reschedule",
+    ),
+    path(
+        "groups/<int:pk>/journal/",
+        GroupJournalView.as_view(),
+        name="study-group-journal",
+    ),
+    path(
+        "groups/<int:pk>/journal/grade/",
+        GroupJournalGradeView.as_view(),
+        name="study-group-journal-grade",
+    ),
+    path(
+        "groups/<int:pk>/journal/comment/",
+        GroupJournalCommentView.as_view(),
+        name="study-group-journal-comment",
+    ),
     path("study-plans/", StudyPlanListCreateView.as_view(), name="study-plan-list-create"),
     path("study-plans/<int:pk>/", StudyPlanDetailView.as_view(), name="study-plan-detail"),
     path(

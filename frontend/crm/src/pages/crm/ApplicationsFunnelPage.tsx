@@ -271,12 +271,12 @@ export function ApplicationsFunnelPage() {
       >
         {actionsMenu && (
           <RowActionsMenu
-            title={`Заявка #${actionsMenu.app.id}`}
+            title="Действия с заявкой"
             onClose={() => setActionsMenu(null)}
             actions={[
               {
                 id: "open",
-                label: "Открыть заявку",
+                label: "Открыть запись",
                 icon: <Eye className="size-4" />,
                 onClick: () => {
                   const id = actionsMenu.app.id;

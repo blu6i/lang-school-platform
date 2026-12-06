@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cn } from "../lib/utils";
 
-export type TooltipPlacement = "top" | "bottom" | "left" | "right";
+export type TooltipPlacement = "top" | "top-end" | "bottom" | "left" | "right";
 
 export interface TooltipProps {
   content?: React.ReactNode;
@@ -13,6 +13,7 @@ export interface TooltipProps {
 
 const POSITION_CLASSES: Record<TooltipPlacement, string> = {
   top: "bottom-full left-1/2 -translate-x-1/2 mb-2",
+  "top-end": "bottom-full right-0 mb-2",
   bottom: "top-full left-1/2 -translate-x-1/2 mt-2",
   left: "right-full top-1/2 -translate-y-1/2 mr-2",
   right: "left-full top-1/2 -translate-y-1/2 ml-2",
@@ -20,6 +21,8 @@ const POSITION_CLASSES: Record<TooltipPlacement, string> = {
 
 const ARROW_CLASSES: Record<TooltipPlacement, string> = {
   top: "top-full left-1/2 -translate-x-1/2 border-t-[var(--surface-sidebar,#1a202c)] border-x-transparent border-b-transparent border-t-[5px] border-x-[5px] border-b-0",
+  "top-end":
+    "top-full right-[2px] border-t-[var(--surface-sidebar,#1a202c)] border-x-transparent border-b-transparent border-t-[5px] border-x-[5px] border-b-0",
   bottom:
     "bottom-full left-1/2 -translate-x-1/2 border-b-[var(--surface-sidebar,#1a202c)] border-x-transparent border-t-transparent border-b-[5px] border-x-[5px] border-t-0",
   left: "left-full top-1/2 -translate-y-1/2 border-l-[var(--surface-sidebar,#1a202c)] border-y-transparent border-r-transparent border-l-[5px] border-y-[5px] border-r-0",

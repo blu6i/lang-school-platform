@@ -548,7 +548,7 @@ export function ClassroomsListPage() {
       >
         {actionsMenu && (
           <RowActionsMenu
-            title={actionsMenu.classroom.name}
+            title="Действия с аудиторией"
             onClose={() => setActionsMenu(null)}
             actions={[
               {

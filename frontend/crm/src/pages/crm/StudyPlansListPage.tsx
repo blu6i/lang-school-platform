@@ -352,11 +352,12 @@ export function StudyPlansListPage() {
       >
         {actionsMenu && (
           <RowActionsMenu
+            title="Действия с учебным планом"
             onClose={() => setActionsMenu(null)}
             actions={[
               {
                 id: "view",
-                label: "Открыть карточку",
+                label: "Открыть запись",
                 icon: <Eye className="size-4" />,
                 onClick: () => {
                   const targetId = actionsMenu.plan.id;
