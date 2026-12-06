@@ -23,6 +23,7 @@ import {
 
 import {
   StudyPlanArchiveModal,
+  StudyPlanCopyModal,
   StudyPlanFiltersDropdown,
 } from "../../components/StudyPlanModals";
 
@@ -45,6 +46,9 @@ export function StudyPlansListPage() {
 
   const [archiveTarget, setArchiveTarget] =
     React.useState<StudyPlanListItem | null>(null);
+  const [copyTarget, setCopyTarget] = React.useState<StudyPlanListItem | null>(
+    null,
+  );
   const [actionsMenu, setActionsMenu] = React.useState<{
     plan: StudyPlanListItem;
     anchorEl: HTMLElement;
@@ -345,9 +349,8 @@ export function StudyPlansListPage() {
                 label: "Сделать копию",
                 icon: <Copy className="size-4" />,
                 onClick: () => {
-                  const targetId = actionsMenu.plan.id;
+                  setCopyTarget(actionsMenu.plan);
                   setActionsMenu(null);
-                  navigate(`/study-plans/new?copyFrom=${targetId}`);
                 },
               },
               ...(actionsMenu.plan.is_active
@@ -380,6 +383,20 @@ export function StudyPlansListPage() {
           if (archiveTarget) {
             archiveMutation.mutate(archiveTarget.id);
           }
+        }}
+      />
+
+      <StudyPlanCopyModal
+        open={Boolean(copyTarget)}
+        onOpenChange={(open) => {
+          if (!open) setCopyTarget(null);
+        }}
+        plan={copyTarget}
+        onConfirm={() => {
+          if (!copyTarget) return;
+          const targetId = copyTarget.id;
+          setCopyTarget(null);
+          navigate(`/study-plans/new?copyFrom=${targetId}`);
         }}
       />
     </section>

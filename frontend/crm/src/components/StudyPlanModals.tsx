@@ -9,7 +9,6 @@ import {
   DialogFooter,
   DialogTitle,
   IconButton,
-  Input,
   type Language,
   type Level,
   MultiSelectFilterField,
@@ -84,123 +83,57 @@ export interface StudyPlanCopyModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   plan: StudyPlanListItem | null;
-  loading?: boolean;
-  onSubmit: (values: { name: string; code: string }) => void;
+  onConfirm: () => void;
 }
 
-/**
- * Модальное окно создания копии учебного плана с заданием нового названия и кода.
- */
+/** Модальное окно подтверждения создания копии учебного плана. */
 export function StudyPlanCopyModal({
   open,
   onOpenChange,
   plan,
-  loading = false,
-  onSubmit,
+  onConfirm,
 }: StudyPlanCopyModalProps) {
-  const [name, setName] = React.useState("");
-  const [code, setCode] = React.useState("");
-  const [nameError, setNameError] = React.useState<string | undefined>();
-  const [codeError, setCodeError] = React.useState<string | undefined>();
-
-  React.useEffect(() => {
-    if (open && plan) {
-      setName(`${plan.name} (Копия)`);
-      const suggestedCode = `${plan.code}-COPY`.slice(0, 64);
-      setCode(suggestedCode);
-      setNameError(undefined);
-      setCodeError(undefined);
-    }
-  }, [open, plan]);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmedName = name.trim();
-    const trimmedCode = code.trim();
-    let hasError = false;
-
-    if (!trimmedName) {
-      setNameError("Укажите название нового учебного плана.");
-      hasError = true;
-    } else if (trimmedName.length > 255) {
-      setNameError("Максимальная длина названия — 255 символов.");
-      hasError = true;
-    } else {
-      setNameError(undefined);
-    }
-
-    if (!trimmedCode) {
-      setCodeError("Укажите кодовое название.");
-      hasError = true;
-    } else if (trimmedCode.length > 64) {
-      setCodeError("Максимальная длина кодового названия — 64 символа.");
-      hasError = true;
-    } else {
-      setCodeError(undefined);
-    }
-
-    if (hasError) return;
-    onSubmit({ name: trimmedName, code: trimmedCode });
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex w-[min(460px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[14px] border border-[#e5e5e3] bg-white p-6 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
+      <DialogContent className="flex w-[min(460px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
         <div className="flex items-center justify-between gap-3">
-          <DialogTitle className="text-[18px] font-semibold leading-6 text-[#1c2129]">
-            Копирование учебного плана
+          <DialogTitle className="text-[18px] font-semibold leading-6 text-[var(--text-primary,#1a202c)]">
+            Создать копию учебного плана?
           </DialogTitle>
           <IconButton
             variant="ghost"
             size="sm"
             aria-label="Закрыть"
-            disabled={loading}
             onClick={() => onOpenChange(false)}
           >
             <X className="size-4 text-[#737a85]" />
           </IconButton>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <Input
-            label="Название нового плана"
-            required
-            maxLength={255}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Английский — Уровень 1 (Копия)"
-            error={nameError}
-          />
-          <Input
-            label="Кодовое название"
-            required
-            maxLength={64}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="UP-ENG-LVL1-18-COPY"
-            error={codeError}
-          />
+        <p className="text-[14px] leading-[1.5] text-[var(--text-secondary,#4a5568)]">
+          Откроется конструктор нового учебного плана с предзаполненными
+          параметрами, оснащением и поурочной программой
+          {plan ? ` плана «${plan.name}»` : ""} без прикреплённых групп.
+        </p>
 
-          <DialogFooter className="mt-0 flex items-center justify-end gap-2 sm:space-x-0">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled={loading}
-              onClick={() => onOpenChange(false)}
-            >
-              Отмена
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              loading={loading}
-            >
-              Создать копию
-            </Button>
-          </DialogFooter>
-        </form>
+        <DialogFooter className="mt-0 flex items-center justify-end gap-2 pt-2 sm:space-x-0">
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            onClick={() => onOpenChange(false)}
+          >
+            Отмена
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={onConfirm}
+          >
+            Создать копию
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

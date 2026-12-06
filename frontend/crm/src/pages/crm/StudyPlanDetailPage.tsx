@@ -22,7 +22,10 @@ import {
   useToast,
 } from "@lang-school/shared";
 
-import { StudyPlanArchiveModal } from "../../components/StudyPlanModals";
+import {
+  StudyPlanArchiveModal,
+  StudyPlanCopyModal,
+} from "../../components/StudyPlanModals";
 
 type DetailTab = "passport" | "lessons" | "groups";
 
@@ -68,6 +71,7 @@ export function StudyPlanDetailPage() {
     React.useState<HTMLElement | null>(null);
 
   const [archiveModalOpen, setArchiveModalOpen] = React.useState(false);
+  const [copyModalOpen, setCopyModalOpen] = React.useState(false);
 
   const planQuery = useQuery({
     queryKey: ["education", "study-plans", "detail", planId],
@@ -193,7 +197,7 @@ export function StudyPlanDetailPage() {
               variant="secondary"
               size="sm"
               leadingIcon={<Copy className="size-3.5" />}
-              onClick={() => navigate(`/study-plans/new?copyFrom=${plan.id}`)}
+              onClick={() => setCopyModalOpen(true)}
             >
               Сделать копию
             </Button>
@@ -656,6 +660,16 @@ export function StudyPlanDetailPage() {
         plan={plan}
         loading={archiveMutation.isPending}
         onConfirm={() => archiveMutation.mutate()}
+      />
+
+      <StudyPlanCopyModal
+        open={copyModalOpen}
+        onOpenChange={setCopyModalOpen}
+        plan={plan}
+        onConfirm={() => {
+          setCopyModalOpen(false);
+          navigate(`/study-plans/new?copyFrom=${plan.id}`);
+        }}
       />
     </section>
   );
