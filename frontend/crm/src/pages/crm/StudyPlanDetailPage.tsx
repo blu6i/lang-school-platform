@@ -360,8 +360,15 @@ export function StudyPlanDetailPage() {
                     key={lesson.id}
                     className="space-y-3 rounded-[12px] border border-[#ebe8df] bg-[#fcfbf9] px-4.5 py-3.5"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[14px] font-semibold text-[#1c211f]">
+                    <div className="flex items-center justify-between gap-3">
+                      <p
+                        className={
+                          isExpanded
+                            ? "min-w-0 flex-1 text-[14px] font-semibold text-[#1c211f]"
+                            : "min-w-0 flex-1 overflow-hidden whitespace-nowrap text-[14px] font-semibold text-[#1c211f] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]"
+                        }
+                        title={lesson.topic}
+                      >
                         Урок № {padTwo(lesson.lesson_number)} · {lesson.topic}
                       </p>
                       <CollapseToggleButton

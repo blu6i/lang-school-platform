@@ -655,17 +655,23 @@ export function StudyPlanCreatePage() {
                   </div>
 
                   {/* Lesson Card */}
-                  <div className="flex-1 space-y-3.5 rounded-[12px] border border-[#ebe8df] bg-[#fcfbf9] px-4 py-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-[14px] font-semibold text-[#1c211f] whitespace-nowrap">
+                  <div className="min-w-0 flex-1 space-y-3.5 rounded-[12px] border border-[#ebe8df] bg-[#fcfbf9] px-4 py-3.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <span className="shrink-0 whitespace-nowrap text-[14px] font-semibold text-[#1c211f]">
                           Урок № {padTwo(lessonIndex + 1)}
                         </span>
                         {lesson.collapsed && lesson.topic.trim() && (
-                          <span className="truncate text-[13px] text-[#737875]">
+                          <span
+                            className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-[13px] text-[#737875] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]"
+                            title={lesson.topic.trim()}
+                          >
                             · {lesson.topic.trim()}
                           </span>
                         )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-[50px]">
                         <Button
                           type="button"
                           variant="secondary"
@@ -674,17 +680,16 @@ export function StudyPlanCreatePage() {
                         >
                           Удалить
                         </Button>
+                        <CollapseToggleButton
+                          collapsed={lesson.collapsed}
+                          onClick={() =>
+                            updateLesson(lesson.id, (prev) => ({
+                              ...prev,
+                              collapsed: !prev.collapsed,
+                            }))
+                          }
+                        />
                       </div>
-
-                      <CollapseToggleButton
-                        collapsed={lesson.collapsed}
-                        onClick={() =>
-                          updateLesson(lesson.id, (prev) => ({
-                            ...prev,
-                            collapsed: !prev.collapsed,
-                          }))
-                        }
-                      />
                     </div>
 
                     {!lesson.collapsed && (
