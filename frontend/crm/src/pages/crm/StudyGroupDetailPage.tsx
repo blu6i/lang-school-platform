@@ -75,6 +75,9 @@ export function StudyGroupDetailPage() {
   const canManage = hasRole(["admin", "manager"]);
 
   const [activeTab, setActiveTab] = React.useState<GroupTabId>("passport");
+  const [focusScheduleId, setFocusScheduleId] = React.useState<number | null>(
+    null,
+  );
   const [archiveOpen, setArchiveOpen] = React.useState(false);
 
   // Members tab state
@@ -518,11 +521,26 @@ export function StudyGroupDetailPage() {
                         </span>
                       )}
                     </div>
-                    {item.description && (
-                      <span className="text-[12px] text-[#4a5568]">
-                        Причина: {item.description}
-                      </span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-3">
+                      {item.description && (
+                        <span className="text-[12px] text-[#4a5568]">
+                          Причина: {item.description}
+                        </span>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-[#2d5a4c]"
+                        onClick={() => {
+                          setFocusScheduleId(item.schedule_id);
+                          setActiveTab("schedules");
+                        }}
+                      >
+                        <span>Перейти к уроку</span>
+                        <ArrowRight className="size-3.5" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -576,6 +594,8 @@ export function StudyGroupDetailPage() {
           isArchived={isArchived}
           canManage={canManage}
           onOpenInJournal={() => setActiveTab("journal")}
+          focusScheduleId={focusScheduleId}
+          onFocusScheduleHandled={() => setFocusScheduleId(null)}
         />
       )}
 

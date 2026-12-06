@@ -639,6 +639,8 @@ export interface StudyGroupSchedulesTabProps {
   isArchived: boolean;
   canManage: boolean;
   onOpenInJournal: () => void;
+  focusScheduleId?: number | null;
+  onFocusScheduleHandled?: () => void;
 }
 
 export function StudyGroupSchedulesTab({
@@ -646,6 +648,8 @@ export function StudyGroupSchedulesTab({
   isArchived,
   canManage,
   onOpenInJournal,
+  focusScheduleId,
+  onFocusScheduleHandled,
 }: StudyGroupSchedulesTabProps) {
   const [statusFilter, setStatusFilter] =
     React.useState<ScheduleStatusFilter>("all");
@@ -656,6 +660,7 @@ export function StudyGroupSchedulesTab({
   const [selectedScheduleId, setSelectedScheduleId] = React.useState<
     number | null
   >(null);
+  const lessonRefs = React.useRef<Record<number, HTMLButtonElement | null>>({});
   const [rescheduleTarget, setRescheduleTarget] =
     React.useState<LessonActionTarget | null>(null);
   const [cancelTarget, setCancelTarget] =
@@ -688,9 +693,31 @@ export function StudyGroupSchedulesTab({
     canceled: 0,
   };
 
+  // При переходе к конкретному уроку сбрасываем фильтры и выбираем нужную карточку
+  React.useEffect(() => {
+    if (!focusScheduleId) return;
+    setStatusFilter("all");
+    setDateRange({ start: null, end: null });
+    setSelectedScheduleId(focusScheduleId);
+  }, [focusScheduleId]);
+
+  React.useEffect(() => {
+    if (!focusScheduleId || schedules.length === 0) return;
+    if (!schedules.some((s) => s.id === focusScheduleId)) return;
+    setSelectedScheduleId(focusScheduleId);
+    lessonRefs.current[focusScheduleId]?.scrollIntoView({
+      block: "nearest",
+      behavior: "smooth",
+    });
+    onFocusScheduleHandled?.();
+  }, [schedules, focusScheduleId, onFocusScheduleHandled]);
+
   React.useEffect(() => {
     if (schedules.length === 0) {
       setSelectedScheduleId(null);
+      return;
+    }
+    if (focusScheduleId && schedules.some((s) => s.id === focusScheduleId)) {
       return;
     }
     const stillExists = schedules.some((s) => s.id === selectedScheduleId);
@@ -698,7 +725,7 @@ export function StudyGroupSchedulesTab({
       const firstPlanned = schedules.find((s) => s.status === "planned");
       setSelectedScheduleId((firstPlanned ?? schedules[0]).id);
     }
-  }, [schedules, selectedScheduleId]);
+  }, [schedules, selectedScheduleId, focusScheduleId]);
 
   const selectedLesson = React.useMemo(
     () => schedules.find((s) => s.id === selectedScheduleId) ?? null,
@@ -765,6 +792,9 @@ export function StudyGroupSchedulesTab({
                 return (
                   <button
                     key={item.id}
+                    ref={(el) => {
+                      lessonRefs.current[item.id] = el;
+                    }}
                     type="button"
                     onClick={() => setSelectedScheduleId(item.id)}
                     className={
