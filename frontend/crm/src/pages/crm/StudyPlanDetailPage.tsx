@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Copy, ExternalLink, Filter } from "lucide-react";
+import { ArrowLeft, ArrowRight, Copy, ExternalLink, Filter } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AnchoredDropdown,
@@ -561,9 +561,9 @@ export function StudyPlanDetailPage() {
                   <th className="px-4 py-2.5">Название группы</th>
                   <th className="px-4 py-2.5">Преподаватель</th>
                   <th className="px-4 py-2.5">Аудитория</th>
-                  <th className="px-4 py-2.5">Расписание</th>
                   <th className="px-4 py-2.5">Заполняемость</th>
                   <th className="px-4 py-2.5">Статус</th>
+                  <th className="px-4 py-2.5 text-right" />
                 </tr>
               </thead>
               <tbody>
@@ -601,9 +601,6 @@ export function StudyPlanDetailPage() {
                         {group.classroom_name || "Не назначена"}
                       </td>
                       <td className="px-4 py-3 text-[#1c211f]">
-                        {group.schedule_summary || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-[#1c211f]">
                         {group.enrolled_count} / {group.capacity}
                       </td>
                       <td className="px-4 py-3">
@@ -614,6 +611,18 @@ export function StudyPlanDetailPage() {
                             group.lifecycle_status
                           }
                         />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-[#2d5a4c]"
+                          onClick={() => navigate(`/groups/${group.id}`)}
+                        >
+                          <span>К группе</span>
+                          <ArrowRight className="size-3.5" />
+                        </Button>
                       </td>
                     </tr>
                   ))
