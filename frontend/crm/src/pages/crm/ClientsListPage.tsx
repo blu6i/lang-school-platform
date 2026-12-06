@@ -2,6 +2,7 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
+  CalendarOff,
   Edit3,
   Eye,
   Plus,
@@ -34,6 +35,7 @@ import {
   StatusBadge,
   TableFilterMenu,
 } from "@lang-school/shared";
+import { CreatePlannedAbsenceModal } from "../../components/ClientLearningModals";
 
 export function ClientsListPage() {
   const navigate = useNavigate();
@@ -60,6 +62,10 @@ export function ClientsListPage() {
   const [actionsMenu, setActionsMenu] = React.useState<{
     client: ClientListItem;
     anchorEl: HTMLElement;
+  } | null>(null);
+  const [absenceTarget, setAbsenceTarget] = React.useState<{
+    clientId: number;
+    clientName: string;
   } | null>(null);
 
   const singleCategory =
@@ -514,6 +520,25 @@ export function ClientsListPage() {
                 },
               },
               {
+                id: "absence",
+                label: "Оформить пропуск",
+                icon: <CalendarOff className="size-4" />,
+                disabled: actionsMenu.client.lifecycle_status === "archived",
+                onClick: () => {
+                  const client = actionsMenu.client;
+                  const clientName =
+                    [
+                      client.user.last_name,
+                      client.user.first_name,
+                      client.user.middle_name,
+                    ]
+                      .filter(Boolean)
+                      .join(" ") || (client.user.email ?? "");
+                  setAbsenceTarget({ clientId: client.id, clientName });
+                  setActionsMenu(null);
+                },
+              },
+              {
                 id: "archive",
                 label: "Архивировать",
                 icon: <Archive className="size-4" />,
@@ -525,6 +550,15 @@ export function ClientsListPage() {
           />
         )}
       </AnchoredDropdown>
+
+      <CreatePlannedAbsenceModal
+        open={Boolean(absenceTarget)}
+        onOpenChange={(open) => {
+          if (!open) setAbsenceTarget(null);
+        }}
+        clientId={absenceTarget?.clientId ?? 0}
+        clientName={absenceTarget?.clientName ?? ""}
+      />
     </section>
   );
 }
