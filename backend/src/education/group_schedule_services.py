@@ -248,6 +248,42 @@ def _check_interval_collisions(
             }
         )
 
+    group_busy = (
+        Schedule.objects.filter(
+            group_id=schedule.group_id,
+            status__in=active_statuses,
+            scheduled_start_at__lt=slot_end,
+            scheduled_end_at__gt=slot_start,
+        )
+        .exclude(pk=schedule.pk)
+        .exists()
+    )
+    if group_busy:
+        group_label = schedule.group.code or schedule.group.name
+        collisions.append(
+            {
+                **base_item,
+                "type": "group_busy",
+                "detail": f"Учебная группа {group_label} уже занята в это время.",
+            }
+        )
+
+    active_members_count = GroupMember.objects.filter(
+        group_id=schedule.group_id,
+        is_active=True,
+    ).count()
+    if active_members_count > classroom.capacity:
+        collisions.append(
+            {
+                **base_item,
+                "type": "classroom_capacity_exceeded",
+                "detail": (
+                    f"Вместимость аудитории {classroom.name} ({classroom.capacity} мест) "
+                    f"меньше размера группы ({active_members_count} уч.)."
+                ),
+            }
+        )
+
     return {
         "has_collisions": len(collisions) > 0,
         "collisions": collisions,
