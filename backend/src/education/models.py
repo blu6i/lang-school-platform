@@ -625,6 +625,7 @@ class ScheduleChangeType(models.TextChoices):
     TEACHER_CHANGED = "teacher_changed", "Teacher changed"
     CLASSROOM_CHANGED = "classroom_changed", "Classroom changed"
     CANCELED = "canceled", "Canceled"
+    RESTORED = "restored", "Restored"
 
 
 class ScheduleChangeAudit(models.Model):

@@ -16,15 +16,18 @@ from src.education.group_schedule_serializers import (
     EligibleClientSerializer,
     GroupMemberItemSerializer,
     GroupScheduleItemSerializer,
+    ScheduleCancelRestoreSerializer,
     ScheduleRescheduleCheckSerializer,
     ScheduleRescheduleSerializer,
 )
 from src.education.group_schedule_services import (
     add_group_member,
+    cancel_lesson,
     check_single_schedule_collisions,
     get_group_age_bounds,
     remove_group_member,
     reschedule_lesson,
+    restore_lesson,
 )
 from src.education.group_services import GroupConflictError, get_order_violated_schedule_ids
 from src.education.group_views import IsManagerOrTeacherRead
@@ -246,6 +249,7 @@ class GroupSchedulesListView(APIView):
             "all": qs.count(),
             "upcoming": qs.filter(status=ScheduleStatus.PLANNED).count(),
             "completed": qs.filter(status=ScheduleStatus.COMPLETED).count(),
+            "canceled": qs.filter(status=ScheduleStatus.CANCELED).count(),
         }
 
         status_filter = (params.get("status") or "all").strip().lower()
@@ -294,6 +298,22 @@ class ScheduleCollisionCheckView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if schedule.status == ScheduleStatus.CANCELED:
+            tz = timezone.get_current_timezone()
+            slot_start = timezone.make_aware(
+                datetime.combine(data["date"], data["bell_slot"].start_time),
+                tz,
+            )
+            if slot_start <= timezone.now():
+                return Response(
+                    {
+                        "date": [
+                            "Нельзя восстановить отменённое занятие на прошедшую дату и время."
+                        ]
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         result = check_single_schedule_collisions(
             schedule=schedule,
             target_date=data["date"],
@@ -335,6 +355,77 @@ class ScheduleRescheduleView(APIView):
                 classroom=classroom,
                 teacher=teacher,
                 description=data.get("description", ""),
+                actor_employee=actor,
+            )
+        except GroupConflictError as exc:
+            body: dict[str, object] = {"detail": str(exc)}
+            if exc.collisions:
+                body["collisions"] = exc.collisions
+            return Response(body, status=status.HTTP_409_CONFLICT)
+
+        refreshed = _schedules_queryset(updated.group).get(pk=updated.pk)
+        violated_ids = get_order_violated_schedule_ids(updated.group)
+        return Response(
+            GroupScheduleItemSerializer(
+                refreshed,
+                context={"order_violated_ids": violated_ids},
+            ).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class ScheduleCancelView(APIView):
+    """Отмена запланированного занятия с фиксацией причины в аудите."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, schedule_id: int) -> Response:
+        """Переводит занятие из статуса `planned` в `canceled`."""
+        schedule = get_object_or_404(
+            Schedule.objects.select_related("group", "actual_classroom", "actual_teacher"),
+            pk=schedule_id,
+        )
+        serializer = ScheduleCancelRestoreSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        actor = getattr(request.user, "employee_profile", None)
+        try:
+            updated = cancel_lesson(
+                schedule=schedule,
+                description=serializer.validated_data.get("description", ""),
+                actor_employee=actor,
+            )
+        except GroupConflictError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+
+        refreshed = _schedules_queryset(updated.group).get(pk=updated.pk)
+        violated_ids = get_order_violated_schedule_ids(updated.group)
+        return Response(
+            GroupScheduleItemSerializer(
+                refreshed,
+                context={"order_violated_ids": violated_ids},
+            ).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class ScheduleRestoreView(APIView):
+    """Восстановление отменённого занятия в прежний слот с проверкой коллизий."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, schedule_id: int) -> Response:
+        """Возвращает занятие из статуса `canceled` в `planned`, если слот свободен и не в прошлом."""
+        schedule = get_object_or_404(
+            Schedule.objects.select_related("group", "actual_classroom", "actual_teacher"),
+            pk=schedule_id,
+        )
+        serializer = ScheduleCancelRestoreSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        actor = getattr(request.user, "employee_profile", None)
+        try:
+            updated = restore_lesson(
+                schedule=schedule,
+                description=serializer.validated_data.get("description", ""),
                 actor_employee=actor,
             )
         except GroupConflictError as exc:
