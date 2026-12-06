@@ -1,6 +1,10 @@
 import * as React from "react";
 
-/** Возвращает значение с задержкой обновления (debounce) в миллисекундах. */
+/**
+ * Возвращает значение с задержкой обновления (debounce) в миллисекундах.
+ * @param value Исходное отслеживаемое значение.
+ * @param delayMs Задержка перед применением нового значения в миллисекундах.
+ */
 export function useDebouncedValue<T>(value: T, delayMs = 200): T {
   const [debounced, setDebounced] = React.useState<T>(value);
 

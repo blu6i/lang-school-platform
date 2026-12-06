@@ -1,4 +1,7 @@
-/** Formats a Russian lesson count with the correct noun form. */
+/**
+ * Форматирует количество уроков с корректным склонением существительного в русском языке.
+ * @param count Количество уроков.
+ */
 export function formatLessonsCount(count: number): string {
   const mod100 = count % 100;
   const mod10 = count % 10;

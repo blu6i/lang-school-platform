@@ -6,17 +6,29 @@ interface ApiErrorData {
   request_id?: unknown;
 }
 
+/**
+ * Извлекает HTTP-статус ответа из ошибки Axios.
+ * @param err Перехваченный объект ошибки.
+ */
 function getStatus(err: unknown): number | undefined {
   return axios.isAxiosError(err) ? err.response?.status : undefined;
 }
 
+/**
+ * Извлекает тело ответа об ошибке API в виде объекта.
+ * @param err Перехваченный объект ошибки.
+ */
 function getData(err: unknown): ApiErrorData | null {
   if (!axios.isAxiosError(err) || !err.response?.data) return null;
   const data: unknown = err.response.data;
   return data && typeof data === "object" ? (data as ApiErrorData) : null;
 }
 
-/** Returns a safe, user-facing message for an API error. */
+/**
+ * Возвращает безопасное для показа пользователю сообщение об ошибке API.
+ * @param err Перехваченный объект ошибки запроса.
+ * @param fallback Резервное сообщение, если текст ошибки не удалось извлечь.
+ */
 export function extractApiError(err: unknown, fallback: string): string {
   const status = getStatus(err);
   if (status === 401) return "Сессия завершена. Войдите снова.";

@@ -10,11 +10,16 @@ export type PortalScope = "crm" | "cabinet";
 let activePortal: PortalScope = "cabinet";
 let activeStorageKey = "lang_school_cabinet_tokens";
 
+/**
+ * Настраивает активный портал и ключ хранения токенов в `localStorage` для HTTP-клиента.
+ * @param config Параметры портала и опциональный ключ хранилища токенов.
+ */
 export function configureAuthClient(config: { portal: PortalScope; storageKey?: string }): void {
   activePortal = config.portal;
   activeStorageKey = config.storageKey ?? `lang_school_${config.portal}_tokens`;
 }
 
+/** Возвращает активный идентификатор портала (`crm` или `cabinet`). */
 export function getActivePortal(): PortalScope {
   return activePortal;
 }
@@ -64,6 +69,7 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 let refreshPromise: Promise<StoredTokens | null> | null = null;
 
+/** Обновляет пару JWT-токенов через refresh-токен и сохраняет их в локальном хранилище. */
 async function refreshAccessToken(): Promise<StoredTokens | null> {
   const current = tokenStorage.get();
   if (!current?.refresh) {

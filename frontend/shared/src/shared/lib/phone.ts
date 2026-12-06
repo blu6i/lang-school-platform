@@ -1,7 +1,7 @@
 /**
- * Strips a Russian country/national prefix (`+7`, `7`, or `8`) from a phone
- * string and returns the 10-digit national number, or `null` if the input is
- * empty, uses a non-`+7` international prefix, or does not contain 10 digits.
+ * Удаляет российский префикс (`+7`, `7` или `8`) и возвращает 10 цифр национального номера
+ * либо `null`, если строка пуста, содержит иной международный код или неверную длину.
+ * @param raw Исходная строка с номером телефона.
  */
 export function extractPhoneDigits(raw: string): string | null {
   const trimmed = raw.trim();
@@ -25,8 +25,9 @@ export function extractPhoneDigits(raw: string): string | null {
 }
 
 /**
- * Normalizes a Russian phone number into E.164 `+7XXXXXXXXXX` format for API
- * requests, or returns `null` when the input is empty or invalid.
+ * Приводит российский номер телефона к формату E.164 (`+7XXXXXXXXXX`) для запросов API
+ * либо возвращает `null`, если ввод пустой или некорректный.
+ * @param raw Исходная строка с номером телефона.
  */
 export function normalizePhone(raw: string): string | null {
   const digits = extractPhoneDigits(raw);
@@ -34,8 +35,9 @@ export function normalizePhone(raw: string): string | null {
 }
 
 /**
- * Formats a phone input value as `(XXX) XXX-XX-XX`, strictly limiting it to
- * 10 national digits while stripping `+7`, `7`, or `8` on full-number paste.
+ * Форматирует вводимый номер телефона по маске `(XXX) XXX-XX-XX`, ограничивая его 10 цифрами
+ * и отбрасывая префикс `+7`, `7` или `8` при вставке полного номера.
+ * @param raw Текущее значение поля ввода телефона.
  */
 export function formatPhoneMask(raw: string): string {
   const trimmed = raw.trim();
@@ -75,8 +77,9 @@ export function formatPhoneMask(raw: string): string {
 }
 
 /**
- * Formats a phone string into a fixed `(___) ___-__-__` template with `_`
- * placeholders for unfilled digits, stripping `+7`, `7`, or `8` prefixes.
+ * Форматирует номер телефона по фиксированному шаблону `(___) ___-__-__` с символом `_`
+ * на месте незаполненных цифр и отбрасыванием префиксов `+7`, `7` или `8`.
+ * @param raw Текущее значение номера телефона.
  */
 export function formatPhoneMaskWithSlots(raw: string): string {
   const trimmed = raw.trim();
@@ -103,7 +106,11 @@ export function formatPhoneMaskWithSlots(raw: string): string {
   return `(${padded.slice(0, 3)}) ${padded.slice(3, 6)}-${padded.slice(6, 8)}-${padded.slice(8, 10)}`;
 }
 
-/** Formats a phone number for read-only UI output. */
+/**
+ * Форматирует номер телефона для отображения в интерфейсе в режиме чтения.
+ * @param raw Номер телефона из API или пользовательского ввода.
+ * @param fallback Значение-заглушка при отсутствии номера.
+ */
 export function formatPhoneDisplay(raw: string | null | undefined, fallback = "—"): string {
   if (!raw) return fallback;
   const digits = extractPhoneDigits(raw);

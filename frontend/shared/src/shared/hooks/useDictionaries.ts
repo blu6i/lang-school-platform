@@ -15,6 +15,7 @@ import {
   getStudyFormats,
 } from "../../entities/dictionaries/api";
 
+/** Загружает и кэширует справочник языков обучения. */
 export function useLanguages() {
   return useQuery({
     queryKey: ["dictionaries", "languages"],
@@ -23,6 +24,7 @@ export function useLanguages() {
   });
 }
 
+/** Загружает и кэширует справочник уровней владения языком. */
 export function useLevels() {
   return useQuery({
     queryKey: ["dictionaries", "levels"],
@@ -31,6 +33,7 @@ export function useLevels() {
   });
 }
 
+/** Загружает и кэширует справочник учебных аудиторий. */
 export function useClassrooms() {
   return useQuery({
     queryKey: ["dictionaries", "classrooms"],
@@ -39,6 +42,7 @@ export function useClassrooms() {
   });
 }
 
+/** Загружает и кэширует справочник форматов обучения. */
 export function useStudyFormats() {
   return useQuery({
     queryKey: ["dictionaries", "study-formats"],
@@ -47,6 +51,7 @@ export function useStudyFormats() {
   });
 }
 
+/** Загружает и кэширует справочник типов контактов. */
 export function useContactTypes() {
   return useQuery({
     queryKey: ["dictionaries", "contact-types"],
@@ -55,6 +60,7 @@ export function useContactTypes() {
   });
 }
 
+/** Загружает и кэширует справочник типов родственных связей. */
 export function useRelationTypes() {
   return useQuery({
     queryKey: ["dictionaries", "relation-types"],
@@ -63,6 +69,7 @@ export function useRelationTypes() {
   });
 }
 
+/** Загружает и кэширует справочник возрастных категорий. */
 export function useAgeCategories() {
   return useQuery({
     queryKey: ["dictionaries", "age-categories"],
@@ -71,6 +78,7 @@ export function useAgeCategories() {
   });
 }
 
+/** Загружает и кэширует справочник оборудования аудиторий. */
 export function useClassroomEquipment() {
   return useQuery({
     queryKey: ["dictionaries", "classroom-equipment"],
@@ -79,6 +87,7 @@ export function useClassroomEquipment() {
   });
 }
 
+/** Загружает и кэширует справочник типов контрольных точек. */
 export function useCheckpointTypes() {
   return useQuery({
     queryKey: ["dictionaries", "checkpoint-types"],
@@ -87,6 +96,7 @@ export function useCheckpointTypes() {
   });
 }
 
+/** Загружает и кэширует справочник должностей сотрудников. */
 export function useStaffPositions() {
   return useQuery({
     queryKey: ["dictionaries", "staff-positions"],
@@ -95,6 +105,7 @@ export function useStaffPositions() {
   });
 }
 
+/** Загружает и кэширует справочник расписания звонков. */
 export function useBellSchedules() {
   return useQuery({
     queryKey: ["dictionaries", "bell-schedules"],
@@ -103,6 +114,7 @@ export function useBellSchedules() {
   });
 }
 
+/** Загружает и кэширует общие сведения о языковой школе. */
 export function useSchoolInfo() {
   return useQuery({
     queryKey: ["dictionaries", "school-info"],
@@ -111,6 +123,7 @@ export function useSchoolInfo() {
   });
 }
 
+/** Агрегирует запросы основных справочников и общий флаг их загрузки. */
 export function useDictionaries() {
   const languages = useLanguages();
   const levels = useLevels();
