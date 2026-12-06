@@ -29,11 +29,17 @@ import type {
   User,
 } from "./types";
 
+/** Возвращает профиль текущего авторизованного пользователя. */
 export async function getCurrentUser(): Promise<User> {
   const { data } = await apiClient.get<unknown>("/users/me/");
   return parseApiResponse(UserSchema, data, "GET /users/me/");
 }
 
+/**
+ * Возвращает постраничный список клиентов с поддержкой поиска и фильтров.
+ *
+ * @param params Необязательные параметры фильтрации и пагинации клиентов.
+ */
 export async function getClients(
   params?: ClientListParams,
 ): Promise<PaginatedResponse<ClientListItem>> {
@@ -44,6 +50,11 @@ export async function getClients(
   return data;
 }
 
+/**
+ * Создаёт профиль нового клиента и при необходимости связывает с представителем.
+ *
+ * @param payload Данные для создания клиента.
+ */
 export async function createClient(
   payload: CreateClientPayload,
 ): Promise<CreateClientResponse> {
@@ -54,11 +65,22 @@ export async function createClient(
   return data;
 }
 
+/**
+ * Возвращает подробную карточку клиента по его идентификатору.
+ *
+ * @param id Идентификатор клиента.
+ */
 export async function getClientById(id: number): Promise<ClientDetail> {
   const { data } = await apiClient.get<ClientDetail>(`/users/clients/${id}/`);
   return data;
 }
 
+/**
+ * Частично обновляет данные карточки клиента.
+ *
+ * @param id Идентификатор клиента.
+ * @param payload Поля клиента для обновления.
+ */
 export async function updateClient(
   id: number,
   payload: ClientUpdatePayload,
@@ -70,6 +92,12 @@ export async function updateClient(
   return data;
 }
 
+/**
+ * Подтверждает согласие клиента на обработку персональных данных (ПДн).
+ *
+ * @param id Идентификатор клиента.
+ * @param payload Необязательные параметры подтверждения согласия на ПДн.
+ */
 export async function confirmClientPdn(
   id: number,
   payload?: ConfirmPdnPayload,
@@ -85,6 +113,11 @@ export async function confirmClientPdn(
   );
 }
 
+/**
+ * Переводит профиль клиента в архивный статус.
+ *
+ * @param id Идентификатор клиента.
+ */
 export async function archiveClient(id: number): Promise<ClientProfile> {
   const { data } = await apiClient.post<unknown>(
     `/users/clients/${id}/archive/`,
@@ -97,6 +130,11 @@ export async function archiveClient(id: number): Promise<ClientProfile> {
   );
 }
 
+/**
+ * Возвращает список учебных групп, в которых состоит клиент.
+ *
+ * @param id Идентификатор клиента.
+ */
 export async function getClientGroups(
   id: number,
 ): Promise<ClientGroupMembership[]> {
@@ -111,6 +149,12 @@ const AddChildToParentResponseSchema = z.object({
   parent: ClientProfileSchema,
 });
 
+/**
+ * Создаёт профиль ребёнка и привязывает его к клиенту-родителю.
+ *
+ * @param parentId Идентификатор клиента-родителя (законного представителя).
+ * @param payload Данные создаваемого профиля ребёнка.
+ */
 export async function createClientChild(
   parentId: number,
   payload: AddChildToParentPayload,
@@ -127,6 +171,11 @@ export async function createClientChild(
   return parsed.child;
 }
 
+/**
+ * Возвращает актуальные версии юридических документов (оферт, согласий и политик).
+ *
+ * @param docType Необязательный фильтр по типу документа.
+ */
 export async function getLegalDocuments(
   docType?: string,
 ): Promise<LegalDocumentVersion[]> {
@@ -140,6 +189,11 @@ export async function getLegalDocuments(
   );
 }
 
+/**
+ * Возвращает список договоров и согласий, оформленных на клиента.
+ *
+ * @param id Идентификатор клиента.
+ */
 export async function getClientContracts(
   id: number,
 ): Promise<ClientContract[]> {
@@ -153,6 +207,12 @@ export async function getClientContracts(
   );
 }
 
+/**
+ * Фиксирует подтверждение юридического согласия клиента в журнале аудита.
+ *
+ * @param id Идентификатор клиента.
+ * @param payload Параметры подтверждаемого согласия.
+ */
 export async function confirmClientConsent(
   id: number,
   payload: ClientConsentActionPayload,
@@ -168,6 +228,12 @@ export async function confirmClientConsent(
   );
 }
 
+/**
+ * Фиксирует отзыв ранее выданного юридического согласия клиента.
+ *
+ * @param id Идентификатор клиента.
+ * @param payload Параметры отзываемого согласия и причина отзыва.
+ */
 export async function revokeClientConsent(
   id: number,
   payload: ClientRevokeConsentPayload,

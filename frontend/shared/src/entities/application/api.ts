@@ -25,6 +25,11 @@ import type {
   RelatedApplicationBrief,
 } from "./types";
 
+/**
+ * Отправляет публичную заявку на обучение от гостевого заявителя.
+ *
+ * @param payload Данные публичной заявки.
+ */
 export async function createPublicApplication(
   payload: PublicApplicationCreatePayload,
 ): Promise<GroupApplication> {
@@ -39,6 +44,11 @@ export async function createPublicApplication(
   );
 }
 
+/**
+ * Возвращает список заявок на обучение с учётом фильтров.
+ *
+ * @param params Необязательные параметры фильтрации списка заявок.
+ */
 export async function getApplicationsList(params?: {
   phone?: string;
   email?: string;
@@ -57,6 +67,11 @@ export async function getApplicationsList(params?: {
   );
 }
 
+/**
+ * Возвращает подробную карточку заявки по её идентификатору.
+ *
+ * @param id Идентификатор заявки.
+ */
 export async function getApplicationById(
   id: number,
 ): Promise<GroupApplicationDetail> {
@@ -70,6 +85,12 @@ export async function getApplicationById(
   );
 }
 
+/**
+ * Частично обновляет данные заявки на обучение.
+ *
+ * @param id Идентификатор заявки.
+ * @param payload Поля заявки для обновления.
+ */
 export async function updateApplication(
   id: number,
   payload: ApplicationUpdatePayload,
@@ -85,6 +106,11 @@ export async function updateApplication(
   );
 }
 
+/**
+ * Возвращает краткий список связанных заявок для указанной заявки.
+ *
+ * @param id Идентификатор заявки.
+ */
 export async function getRelatedApplications(
   id: number,
 ): Promise<RelatedApplicationBrief[]> {
@@ -98,6 +124,12 @@ export async function getRelatedApplications(
   );
 }
 
+/**
+ * Переводит заявку в новый статус по правилам воронки.
+ *
+ * @param id Идентификатор заявки.
+ * @param payload Данные перехода статуса заявки.
+ */
 export async function transitionApplicationStatus(
   id: number,
   payload: ApplicationStatusTransitionPayload,
@@ -113,6 +145,12 @@ export async function transitionApplicationStatus(
   );
 }
 
+/**
+ * Создаёт профиль клиента из данных заявки на обучение.
+ *
+ * @param id Идентификатор заявки.
+ * @param payload Параметры создания клиента из заявки.
+ */
 export async function createClientFromApplication(
   id: number,
   payload: ApplicationCreateClientPayload,
@@ -128,6 +166,12 @@ export async function createClientFromApplication(
   );
 }
 
+/**
+ * Зачисляет заявителя по заявке в выбранную учебную группу.
+ *
+ * @param id Идентификатор заявки.
+ * @param payload Данные зачисления в учебную группу.
+ */
 export async function enrollApplication(
   id: number,
   payload: ApplicationEnrollPayload,
@@ -143,6 +187,11 @@ export async function enrollApplication(
   );
 }
 
+/**
+ * Создаёт дубликат существующей заявки на обучение.
+ *
+ * @param id Идентификатор исходной заявки.
+ */
 export async function duplicateApplication(
   id: number,
 ): Promise<GroupApplicationDetail> {
@@ -157,6 +206,12 @@ export async function duplicateApplication(
   );
 }
 
+/**
+ * Добавляет заметку сотрудника в журнал аудита заявки.
+ *
+ * @param id Идентификатор заявки.
+ * @param payload Текст и параметры добавляемой заметки.
+ */
 export async function addApplicationNote(
   id: number,
   payload: ApplicationNotePayload,
@@ -172,6 +227,11 @@ export async function addApplicationNote(
   );
 }
 
+/**
+ * Берёт заявку в работу, устанавливая блокировку на текущего сотрудника.
+ *
+ * @param id Идентификатор заявки.
+ */
 export async function takeApplicationInWork(
   id: number,
 ): Promise<GroupApplicationDetail> {
@@ -186,6 +246,11 @@ export async function takeApplicationInWork(
   );
 }
 
+/**
+ * Снимает блокировку обработки с указанной заявки.
+ *
+ * @param id Идентификатор заявки.
+ */
 export async function releaseApplicationLock(
   id: number,
 ): Promise<GroupApplicationDetail> {

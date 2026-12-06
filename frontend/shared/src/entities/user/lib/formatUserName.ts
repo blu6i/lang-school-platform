@@ -5,6 +5,12 @@ export interface FullNameSource {
   email?: string | null;
 }
 
+/**
+ * Форматирует полное имя пользователя (ФИО) с откатом на email или значение по умолчанию.
+ *
+ * @param user Объект с частями ФИО и email пользователя.
+ * @param fallback Значение по умолчанию, если имя и email отсутствуют.
+ */
 export function formatUserFullName(
   user: FullNameSource | null | undefined,
   fallback = "Пользователь",

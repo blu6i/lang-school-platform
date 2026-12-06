@@ -13,6 +13,11 @@ import type {
   UpdateTeacherPayload,
 } from "./types";
 
+/**
+ * Возвращает список преподавателей с поиском, фильтрацией и пагинацией.
+ *
+ * @param params Необязательные параметры фильтрации списка преподавателей.
+ */
 export async function getTeachers(
   params?: TeacherListParams,
 ): Promise<TeacherListResponse> {
@@ -23,6 +28,11 @@ export async function getTeachers(
   return data;
 }
 
+/**
+ * Возвращает подробную карточку преподавателя по его идентификатору.
+ *
+ * @param id Идентификатор преподавателя.
+ */
 export async function getTeacherById(id: number): Promise<TeacherDetail> {
   const { data } = await apiClient.get<TeacherDetail>(
     `/users/teachers/${id}/`,
@@ -30,6 +40,11 @@ export async function getTeacherById(id: number): Promise<TeacherDetail> {
   return data;
 }
 
+/**
+ * Создаёт профиль нового преподавателя и учётную запись сотрудника.
+ *
+ * @param payload Данные для создания преподавателя.
+ */
 export async function createTeacher(
   payload: CreateTeacherPayload,
 ): Promise<TeacherDetail> {
@@ -40,6 +55,12 @@ export async function createTeacher(
   return data;
 }
 
+/**
+ * Частично обновляет данные карточки преподавателя.
+ *
+ * @param id Идентификатор преподавателя.
+ * @param payload Поля профиля преподавателя для обновления.
+ */
 export async function updateTeacher(
   id: number,
   payload: UpdateTeacherPayload,
@@ -51,6 +72,12 @@ export async function updateTeacher(
   return data;
 }
 
+/**
+ * Изменяет рабочий статус преподавателя с фиксацией периода и причины.
+ *
+ * @param id Идентификатор преподавателя.
+ * @param payload Параметры смены статуса преподавателя.
+ */
 export async function changeTeacherStatus(
   id: number,
   payload: ChangeTeacherStatusPayload,
@@ -62,6 +89,12 @@ export async function changeTeacherStatus(
   return data;
 }
 
+/**
+ * Добавляет квалификацию (язык, уровень, возрастную категорию) преподавателю.
+ *
+ * @param teacherId Идентификатор преподавателя.
+ * @param payload Данные добавляемой квалификации.
+ */
 export async function addTeacherQualification(
   teacherId: number,
   payload: TeacherQualificationInput,
@@ -73,6 +106,13 @@ export async function addTeacherQualification(
   return data;
 }
 
+/**
+ * Обновляет существующую квалификацию преподавателя.
+ *
+ * @param teacherId Идентификатор преподавателя.
+ * @param qualificationId Идентификатор записи квалификации.
+ * @param payload Обновляемые данные квалификации.
+ */
 export async function updateTeacherQualification(
   teacherId: number,
   qualificationId: number,
@@ -85,6 +125,12 @@ export async function updateTeacherQualification(
   return data;
 }
 
+/**
+ * Удаляет запись о квалификации преподавателя.
+ *
+ * @param teacherId Идентификатор преподавателя.
+ * @param qualificationId Идентификатор записи квалификации.
+ */
 export async function deleteTeacherQualification(
   teacherId: number,
   qualificationId: number,
@@ -94,6 +140,12 @@ export async function deleteTeacherQualification(
   );
 }
 
+/**
+ * Возвращает матрицу доступности и занятости преподавателя за период.
+ *
+ * @param teacherId Идентификатор преподавателя.
+ * @param params Необязательный диапазон дат (`date_from`, `date_to`).
+ */
 export async function getTeacherAvailability(
   teacherId: number,
   params?: { date_from?: string; date_to?: string },
@@ -105,6 +157,12 @@ export async function getTeacherAvailability(
   return data;
 }
 
+/**
+ * Возвращает список учебных групп, закреплённых за преподавателем.
+ *
+ * @param teacherId Идентификатор преподавателя.
+ * @param params Необязательные параметры фильтрации групп преподавателя.
+ */
 export async function getTeacherGroups(
   teacherId: number,
   params?: TeacherGroupsParams,

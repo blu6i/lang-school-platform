@@ -18,6 +18,7 @@ export interface UserWelcomeCardProps {
   className?: string;
 }
 
+/** Приветственная карточка пользователя с отображением ФИО, контактов и роли. */
 export function UserWelcomeCard({
   user,
   title = "Добро пожаловать",

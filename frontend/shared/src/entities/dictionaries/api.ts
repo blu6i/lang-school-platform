@@ -20,6 +20,11 @@ import type {
   StudyFormat,
 } from "./types";
 
+/**
+ * Создаёт стандартный набор CRUD-мутаций (create, update, remove) для ресурса справочника.
+ *
+ * @param resource Имя сегмента URL ресурса в `/dictionaries/<resource>/`.
+ */
 function createDictionaryMutations<TItem, TCreate, TUpdate>(resource: string) {
   return {
     create: async (payload: TCreate): Promise<TItem> => {
@@ -42,6 +47,7 @@ function createDictionaryMutations<TItem, TCreate, TUpdate>(resource: string) {
   };
 }
 
+/** Возвращает список языков обучения из справочника. */
 export async function getLanguages(): Promise<Language[]> {
   const { data } = await apiClient.get<Language[]>("/dictionaries/languages/");
   return data;
@@ -57,6 +63,7 @@ export const createLanguage = languageMutations.create;
 export const updateLanguage = languageMutations.update;
 export const deleteLanguage = languageMutations.remove;
 
+/** Возвращает список уровней владения языком из справочника. */
 export async function getLevels(): Promise<Level[]> {
   const { data } = await apiClient.get<Level[]>("/dictionaries/levels/");
   return data;
@@ -78,6 +85,11 @@ export interface ClassroomListParams {
   under_repair?: "true" | "false";
 }
 
+/**
+ * Возвращает список учебных аудиторий с поддержкой поиска и фильтрации.
+ *
+ * @param params Необязательные параметры фильтрации аудиторий.
+ */
 export async function getClassrooms(
   params?: ClassroomListParams,
 ): Promise<Classroom[]> {
@@ -88,6 +100,11 @@ export async function getClassrooms(
   return data;
 }
 
+/**
+ * Возвращает данные учебной аудитории по её идентификатору.
+ *
+ * @param id Идентификатор аудитории.
+ */
 export async function getClassroomById(id: number): Promise<Classroom> {
   const { data } = await apiClient.get<Classroom>(
     `/dictionaries/classrooms/${id}/`,
@@ -117,6 +134,11 @@ export const createClassroom = classroomMutations.create;
 export const updateClassroom = classroomMutations.update;
 export const deleteClassroom = classroomMutations.remove;
 
+/**
+ * Возвращает список привязанного к аудитории оборудования.
+ *
+ * @param classroomId Идентификатор аудитории.
+ */
 export async function getClassroomEquipmentLinks(
   classroomId: number,
 ): Promise<ClassroomEquipmentLink[]> {
@@ -126,6 +148,13 @@ export async function getClassroomEquipmentLinks(
   return data;
 }
 
+/**
+ * Привязывает тип оборудования к аудитории с указанным количеством.
+ *
+ * @param classroomId Идентификатор аудитории.
+ * @param equipmentTypeId Идентификатор типа оборудования из справочника.
+ * @param quantity Количество единиц оборудования (по умолчанию 1).
+ */
 export async function addClassroomEquipmentLink(
   classroomId: number,
   equipmentTypeId: number,
@@ -138,6 +167,13 @@ export async function addClassroomEquipmentLink(
   return data;
 }
 
+/**
+ * Обновляет количество оборудования в существующей привязке аудитории.
+ *
+ * @param classroomId Идентификатор аудитории.
+ * @param linkId Идентификатор привязки оборудования.
+ * @param quantity Новое количество единиц оборудования.
+ */
 export async function updateClassroomEquipmentLink(
   classroomId: number,
   linkId: number,
@@ -150,6 +186,12 @@ export async function updateClassroomEquipmentLink(
   return data;
 }
 
+/**
+ * Удаляет привязку оборудования от аудитории.
+ *
+ * @param classroomId Идентификатор аудитории.
+ * @param linkId Идентификатор привязки оборудования.
+ */
 export async function removeClassroomEquipmentLink(
   classroomId: number,
   linkId: number,
@@ -159,6 +201,11 @@ export async function removeClassroomEquipmentLink(
   );
 }
 
+/**
+ * Возвращает историю и активные периоды недоступности аудитории.
+ *
+ * @param classroomId Идентификатор аудитории.
+ */
 export async function getClassroomUnavailability(
   classroomId: number,
 ): Promise<ClassroomUnavailabilityAudit[]> {
@@ -168,6 +215,12 @@ export async function getClassroomUnavailability(
   return data;
 }
 
+/**
+ * Создаёт запись о периоде недоступности (ремонте) аудитории.
+ *
+ * @param classroomId Идентификатор аудитории.
+ * @param payload Даты начала/окончания и причина недоступности.
+ */
 export async function createClassroomUnavailability(
   classroomId: number,
   payload: {
@@ -183,6 +236,13 @@ export async function createClassroomUnavailability(
   return data;
 }
 
+/**
+ * Частично обновляет запись о периоде недоступности аудитории.
+ *
+ * @param classroomId Идентификатор аудитории.
+ * @param auditId Идентификатор записи недоступности.
+ * @param payload Обновляемые поля периода недоступности.
+ */
 export async function updateClassroomUnavailability(
   classroomId: number,
   auditId: number,
@@ -199,6 +259,12 @@ export async function updateClassroomUnavailability(
   return data;
 }
 
+/**
+ * Удаляет запись о периоде недоступности аудитории.
+ *
+ * @param classroomId Идентификатор аудитории.
+ * @param auditId Идентификатор записи недоступности.
+ */
 export async function deleteClassroomUnavailability(
   classroomId: number,
   auditId: number,
@@ -208,6 +274,12 @@ export async function deleteClassroomUnavailability(
   );
 }
 
+/**
+ * Возвращает список учебных групп, занимающихся в указанной аудитории.
+ *
+ * @param classroomId Идентификатор аудитории.
+ * @param params Необязательные параметры поиска и фильтрации по статусу группы.
+ */
 export async function getClassroomGroups(
   classroomId: number,
   params?: { search?: string; lifecycle_status?: string },
@@ -219,6 +291,12 @@ export async function getClassroomGroups(
   return data;
 }
 
+/**
+ * Возвращает матрицу занятости и доступности аудитории за период.
+ *
+ * @param classroomId Идентификатор аудитории.
+ * @param params Необязательный диапазон дат (`date_from`, `date_to`).
+ */
 export async function getClassroomAvailability(
   classroomId: number,
   params?: { date_from?: string; date_to?: string },
@@ -230,6 +308,7 @@ export async function getClassroomAvailability(
   return data;
 }
 
+/** Возвращает список форматов обучения из справочника. */
 export async function getStudyFormats(): Promise<StudyFormat[]> {
   const { data } = await apiClient.get<StudyFormat[]>(
     "/dictionaries/study-formats/",
@@ -237,6 +316,7 @@ export async function getStudyFormats(): Promise<StudyFormat[]> {
   return data;
 }
 
+/** Возвращает список типов контактов из справочника. */
 export async function getContactTypes(): Promise<ContactType[]> {
   const { data } = await apiClient.get<ContactType[]>(
     "/dictionaries/contact-types/",
@@ -264,6 +344,7 @@ export const createContactType = contactTypeMutations.create;
 export const updateContactType = contactTypeMutations.update;
 export const deleteContactType = contactTypeMutations.remove;
 
+/** Возвращает список типов родственных/представительских связей. */
 export async function getRelationTypes(): Promise<RelationType[]> {
   const { data } = await apiClient.get<RelationType[]>(
     "/dictionaries/relation-types/",
@@ -271,6 +352,7 @@ export async function getRelationTypes(): Promise<RelationType[]> {
   return data;
 }
 
+/** Возвращает список возрастных категорий учеников из справочника. */
 export async function getAgeCategories(): Promise<AgeCategory[]> {
   const { data } = await apiClient.get<AgeCategory[]>(
     "/dictionaries/age-categories/",
@@ -300,6 +382,7 @@ export const createAgeCategory = ageCategoryMutations.create;
 export const updateAgeCategory = ageCategoryMutations.update;
 export const deleteAgeCategory = ageCategoryMutations.remove;
 
+/** Возвращает справочник типов оборудования для аудиторий. */
 export async function getClassroomEquipment(): Promise<ClassroomEquipment[]> {
   const { data } = await apiClient.get<ClassroomEquipment[]>(
     "/dictionaries/classroom-equipment/",
@@ -317,6 +400,7 @@ export const createClassroomEquipment = classroomEquipmentMutations.create;
 export const updateClassroomEquipment = classroomEquipmentMutations.update;
 export const deleteClassroomEquipment = classroomEquipmentMutations.remove;
 
+/** Возвращает справочник типов контрольных точек обучения. */
 export async function getCheckpointTypes(): Promise<CheckpointType[]> {
   const { data } = await apiClient.get<CheckpointType[]>(
     "/dictionaries/checkpoint-types/",
@@ -334,6 +418,7 @@ export const createCheckpointType = checkpointTypeMutations.create;
 export const updateCheckpointType = checkpointTypeMutations.update;
 export const deleteCheckpointType = checkpointTypeMutations.remove;
 
+/** Возвращает справочник должностей сотрудников школы. */
 export async function getStaffPositions(): Promise<StaffPosition[]> {
   const { data } = await apiClient.get<StaffPosition[]>(
     "/dictionaries/staff-positions/",
@@ -351,6 +436,7 @@ export const createStaffPosition = staffPositionMutations.create;
 export const updateStaffPosition = staffPositionMutations.update;
 export const deleteStaffPosition = staffPositionMutations.remove;
 
+/** Возвращает список слотов расписания звонков. */
 export async function getBellSchedules(): Promise<BellSchedule[]> {
   const { data } = await apiClient.get<BellSchedule[]>(
     "/dictionaries/bell-schedules/",
@@ -378,6 +464,7 @@ export const createBellSchedule = bellScheduleMutations.create;
 export const updateBellSchedule = bellScheduleMutations.update;
 export const deleteBellSchedule = bellScheduleMutations.remove;
 
+/** Возвращает общие сведения о языковой школе. */
 export async function getSchoolInfo(): Promise<SchoolInfo> {
   const { data } = await apiClient.get<SchoolInfo>(
     "/dictionaries/school-info/",
@@ -385,6 +472,11 @@ export async function getSchoolInfo(): Promise<SchoolInfo> {
   return data;
 }
 
+/**
+ * Частично обновляет общие сведения о языковой школе.
+ *
+ * @param payload Обновляемые реквизиты и контактные данные школы.
+ */
 export async function updateSchoolInfo(
   payload: SchoolInfoUpdatePayload,
 ): Promise<SchoolInfo> {

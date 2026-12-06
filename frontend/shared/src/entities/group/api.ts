@@ -28,11 +28,17 @@ import type {
   StudyGroupOccupiedSlotsResponse,
 } from "./types";
 
+/** Возвращает краткий список всех учебных групп. */
 export async function getGroups(): Promise<Group[]> {
   const { data } = await apiClient.get<Group[]>("/education/groups/");
   return data;
 }
 
+/**
+ * Возвращает список учебных групп с пагинацией, поиском и фильтрами.
+ *
+ * @param params Необязательные параметры фильтрации и пагинации списка групп.
+ */
 export async function getStudyGroups(
   params?: StudyGroupListParams,
 ): Promise<StudyGroupListResponse> {
@@ -43,11 +49,21 @@ export async function getStudyGroups(
   return data;
 }
 
+/**
+ * Возвращает краткие данные учебной группы по её идентификатору.
+ *
+ * @param id Идентификатор учебной группы.
+ */
 export async function getGroupById(id: number): Promise<Group> {
   const { data } = await apiClient.get<Group>(`/education/groups/${id}/`);
   return data;
 }
 
+/**
+ * Возвращает детальную карточку учебной группы по её идентификатору.
+ *
+ * @param id Идентификатор учебной группы.
+ */
 export async function getStudyGroupDetail(id: number): Promise<StudyGroupDetail> {
   const { data } = await apiClient.get<StudyGroupDetail>(
     `/education/groups/${id}/`,
@@ -55,6 +71,11 @@ export async function getStudyGroupDetail(id: number): Promise<StudyGroupDetail>
   return data;
 }
 
+/**
+ * Генерирует следующий доступный код учебной группы для выбранного учебного плана.
+ *
+ * @param studyPlanId Идентификатор учебного плана.
+ */
 export async function getNextStudyGroupCode(
   studyPlanId: number,
 ): Promise<NextGroupCodeResponse> {
@@ -65,6 +86,11 @@ export async function getNextStudyGroupCode(
   return data;
 }
 
+/**
+ * Проверяет конфликты расписания перед созданием учебной группы.
+ *
+ * @param payload Параметры планируемого расписания и ресурсов группы.
+ */
 export async function checkStudyGroupCollisions(
   payload: StudyGroupCollisionCheckPayload,
 ): Promise<StudyGroupCollisionCheckResponse> {
@@ -75,6 +101,11 @@ export async function checkStudyGroupCollisions(
   return data;
 }
 
+/**
+ * Возвращает занятые слоты преподавателя и аудитории для подбора расписания группы.
+ *
+ * @param payload Параметры расчёта занятых слотов.
+ */
 export async function getStudyGroupOccupiedSlots(
   payload: StudyGroupOccupiedSlotsPayload,
 ): Promise<StudyGroupOccupiedSlotsResponse> {
@@ -85,6 +116,11 @@ export async function getStudyGroupOccupiedSlots(
   return data;
 }
 
+/**
+ * Создаёт новую учебную группу и генерирует её расписание.
+ *
+ * @param payload Данные для создания учебной группы.
+ */
 export async function createStudyGroup(
   payload: CreateStudyGroupPayload,
 ): Promise<StudyGroupDetail> {
@@ -95,6 +131,11 @@ export async function createStudyGroup(
   return data;
 }
 
+/**
+ * Переводит учебную группу в архивный статус.
+ *
+ * @param id Идентификатор учебной группы.
+ */
 export async function archiveStudyGroup(id: number): Promise<StudyGroupDetail> {
   const { data } = await apiClient.post<StudyGroupDetail>(
     `/education/groups/${id}/archive/`,
@@ -103,6 +144,12 @@ export async function archiveStudyGroup(id: number): Promise<StudyGroupDetail> {
   return data;
 }
 
+/**
+ * Возвращает список участников учебной группы.
+ *
+ * @param groupId Идентификатор учебной группы.
+ * @param params Необязательные параметры поиска участников.
+ */
 export async function getGroupMembers(
   groupId: number,
   params?: { search?: string },
@@ -114,6 +161,12 @@ export async function getGroupMembers(
   return data;
 }
 
+/**
+ * Возвращает список клиентов, подходящих для добавления в учебную группу.
+ *
+ * @param groupId Идентификатор учебной группы.
+ * @param params Необязательные параметры поиска клиентов.
+ */
 export async function getEligibleGroupClients(
   groupId: number,
   params?: { search?: string },
@@ -125,6 +178,12 @@ export async function getEligibleGroupClients(
   return data;
 }
 
+/**
+ * Зачисляет клиента в состав учебной группы.
+ *
+ * @param groupId Идентификатор учебной группы.
+ * @param clientId Идентификатор клиента.
+ */
 export async function addGroupMember(
   groupId: number,
   clientId: number,
@@ -136,6 +195,13 @@ export async function addGroupMember(
   return data;
 }
 
+/**
+ * Исключает участника из состава учебной группы с указанием причины.
+ *
+ * @param groupId Идентификатор учебной группы.
+ * @param memberId Идентификатор записи участника группы.
+ * @param reason Причина исключения участника (по умолчанию пустая строка).
+ */
 export async function removeGroupMember(
   groupId: number,
   memberId: number,
@@ -146,6 +212,12 @@ export async function removeGroupMember(
   });
 }
 
+/**
+ * Возвращает расписание занятий учебной группы с учётом фильтров.
+ *
+ * @param groupId Идентификатор учебной группы.
+ * @param params Необязательные фильтры по статусу и диапазону дат.
+ */
 export async function getGroupSchedules(
   groupId: number,
   params?: { status?: string; date_from?: string; date_to?: string },
@@ -157,6 +229,12 @@ export async function getGroupSchedules(
   return data;
 }
 
+/**
+ * Проверяет наличие коллизий при переносе конкретного занятия в расписании.
+ *
+ * @param scheduleId Идентификатор занятия в расписании.
+ * @param payload Новые дата, слот, преподаватель или аудитория для проверки.
+ */
 export async function checkScheduleCollisions(
   scheduleId: number,
   payload: ScheduleRescheduleCheckPayload,
@@ -168,6 +246,12 @@ export async function checkScheduleCollisions(
   return data;
 }
 
+/**
+ * Переносит занятие учебной группы на новое время, дату или аудиторию.
+ *
+ * @param scheduleId Идентификатор занятия в расписании.
+ * @param payload Параметры переноса занятия.
+ */
 export async function rescheduleGroupLesson(
   scheduleId: number,
   payload: ScheduleReschedulePayload,
@@ -179,6 +263,12 @@ export async function rescheduleGroupLesson(
   return data;
 }
 
+/**
+ * Отменяет запланированное занятие учебной группы.
+ *
+ * @param scheduleId Идентификатор занятия в расписании.
+ * @param payload Необязательный комментарий с причиной отмены.
+ */
 export async function cancelGroupLesson(
   scheduleId: number,
   payload: { description?: string } = {},
@@ -190,6 +280,12 @@ export async function cancelGroupLesson(
   return data;
 }
 
+/**
+ * Восстанавливает ранее отменённое занятие учебной группы.
+ *
+ * @param scheduleId Идентификатор занятия в расписании.
+ * @param payload Необязательный комментарий с причиной восстановления.
+ */
 export async function restoreGroupLesson(
   scheduleId: number,
   payload: { description?: string } = {},
@@ -201,6 +297,12 @@ export async function restoreGroupLesson(
   return data;
 }
 
+/**
+ * Возвращает журнал посещаемости и оценок учебной группы.
+ *
+ * @param groupId Идентификатор учебной группы.
+ * @param params Необязательные параметры поиска и диапазона дат журнала.
+ */
 export async function getGroupJournal(
   groupId: number,
   params?: { search?: string; date_from?: string; date_to?: string },
@@ -212,6 +314,12 @@ export async function getGroupJournal(
   return data;
 }
 
+/**
+ * Выставляет или изменяет оценку/отметку посещаемости в журнале группы.
+ *
+ * @param groupId Идентификатор учебной группы.
+ * @param payload Данные выставляемой оценки или отметки.
+ */
 export async function setGroupJournalGrade(
   groupId: number,
   payload: SetJournalGradePayload,
@@ -225,6 +333,12 @@ export async function setGroupJournalGrade(
   return data;
 }
 
+/**
+ * Сохраняет комментарий преподавателя к ячейке журнала учебной группы.
+ *
+ * @param groupId Идентификатор учебной группы.
+ * @param payload Идентификаторы занятия/ученика и текст комментария.
+ */
 export async function setGroupJournalComment(
   groupId: number,
   payload: SetJournalCommentPayload,
@@ -237,6 +351,11 @@ export async function setGroupJournalComment(
   return data;
 }
 
+/**
+ * Возвращает сводный календарь занятий по дням выбранного месяца.
+ *
+ * @param month Месяц в формате `YYYY-MM`.
+ */
 export async function getScheduleCalendar(
   month: string,
 ): Promise<ScheduleCalendarResponse> {
@@ -247,6 +366,11 @@ export async function getScheduleCalendar(
   return data;
 }
 
+/**
+ * Возвращает список занятий расписания на конкретную дату с фильтрами.
+ *
+ * @param params Дата и необязательные фильтры по статусу, поиску, преподавателю, аудитории и языку.
+ */
 export async function getScheduleDayLessons(params: {
   date: string;
   status?: string;
@@ -262,6 +386,11 @@ export async function getScheduleDayLessons(params: {
   return data;
 }
 
+/**
+ * Возвращает матрицу загрузки преподавателей и аудиторий на выбранную дату.
+ *
+ * @param date Дата в формате `YYYY-MM-DD`.
+ */
 export async function getScheduleOccupancy(
   date: string,
 ): Promise<ScheduleOccupancyResponse> {
@@ -272,6 +401,12 @@ export async function getScheduleOccupancy(
   return data;
 }
 
+/**
+ * Возвращает сводку обучения, посещаемости и запланированных пропусков клиента.
+ *
+ * @param clientId Идентификатор клиента.
+ * @param params Необязательный диапазон дат (`date_from`, `date_to`).
+ */
 export async function getClientLearningOverview(
   clientId: number,
   params?: { date_from?: string; date_to?: string },
@@ -283,6 +418,12 @@ export async function getClientLearningOverview(
   return data;
 }
 
+/**
+ * Возвращает постраничный список занятий клиента с фильтрацией по посещаемости и группе.
+ *
+ * @param clientId Идентификатор клиента.
+ * @param params Необязательные параметры фильтрации и пагинации занятий.
+ */
 export async function getClientLearningLessons(
   clientId: number,
   params?: {
@@ -301,6 +442,12 @@ export async function getClientLearningLessons(
   return data;
 }
 
+/**
+ * Создаёт запись о запланированном пропуске занятий клиентом.
+ *
+ * @param clientId Идентификатор клиента.
+ * @param payload Период отсутствия, список групп и необязательный комментарий.
+ */
 export async function createClientPlannedAbsence(
   clientId: number,
   payload: {
@@ -317,6 +464,12 @@ export async function createClientPlannedAbsence(
   return data;
 }
 
+/**
+ * Отзывает ранее оформленный запланированный пропуск клиента.
+ *
+ * @param absenceId Идентификатор запланированного пропуска.
+ * @param payload Причина отзыва и необязательный комментарий.
+ */
 export async function revokeClientPlannedAbsence(
   absenceId: number,
   payload: {
