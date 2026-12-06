@@ -31,8 +31,9 @@ from src.education.models import (
     StudyGroupLifecycleStatus,
     StudyPlan,
 )
+from src.core.query_params import parse_int_list
 from src.education.serializers import StudyGroupListSerializer
-from src.education.views import _parse_int_list, _parse_str_list
+from src.education.views import _parse_str_list
 from src.users.models import EmployeeRole
 
 
@@ -120,11 +121,11 @@ class StudyGroupListCreateView(APIView):
             qs = qs.filter(default_teacher=emp)
 
         params = request.query_params
-        if language_ids := _parse_int_list(params, "language"):
+        if language_ids := parse_int_list(params, "language"):
             qs = qs.filter(language_id__in=language_ids)
-        if level_ids := _parse_int_list(params, "level"):
+        if level_ids := parse_int_list(params, "level"):
             qs = qs.filter(level_id__in=level_ids)
-        if age_category_ids := _parse_int_list(params, "age_category"):
+        if age_category_ids := parse_int_list(params, "age_category"):
             qs = qs.filter(
                 Q(age_category_ref_id__in=age_category_ids)
                 | Q(study_plan__age_category_id__in=age_category_ids)

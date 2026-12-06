@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from src.core.pagination import StandardResultsSetPagination
 from src.core.permissions import IsManager
+from src.core.query_params import parse_int_list
 from src.dictionaries.models import BellSchedule
 from src.education.models import StudyGroup, StudyGroupLifecycleStatus
 from src.education.serializers import StudyGroupListSerializer
@@ -39,29 +40,6 @@ from src.users.teacher_services import (
     resolve_teacher_status,
     update_teacher_personal_info,
 )
-
-
-def _parse_int_list(params, key: str) -> list[int]:
-    """
-    Извлекает список целых чисел из повторяющихся или разделённых запятыми query-параметров.
-
-    Args:
-        params (QueryDict | Mapping[str, Any]): Словарь query-параметров запроса.
-        key (str): Имя параметра для разбора.
-
-    Returns:
-        list[int]: Список распарсенных неотрицательных целых идентификаторов.
-    """
-    raw_values = params.getlist(key) if hasattr(params, "getlist") else []
-    if not raw_values and (single := params.get(key)):
-        raw_values = [single]
-    result: list[int] = []
-    for raw in raw_values:
-        for part in str(raw).split(","):
-            token = part.strip()
-            if token.isdigit():
-                result.append(int(token))
-    return result
 
 
 class IsManagerOrSelfTeacher(permissions.BasePermission):
@@ -127,9 +105,9 @@ class TeacherListCreateView(APIView):
         qs = _base_teachers_queryset()
         params = request.query_params
 
-        if language_ids := _parse_int_list(params, "language"):
+        if language_ids := parse_int_list(params, "language"):
             qs = qs.filter(qualifications__language_id__in=language_ids)
-        if level_ids := _parse_int_list(params, "level"):
+        if level_ids := parse_int_list(params, "level"):
             qs = qs.filter(qualifications__level_id__in=level_ids)
         if search := params.get("search"):
             s = search.strip()
