@@ -27,10 +27,14 @@ help:
 	@echo "  frontend-build          Собрать Docker-образы frontend (crm и client)"
 	@echo "  frontend-up             Пересобрать и запустить контейнеры crm и client"
 	@echo "  frontend-logs           Выводить журналы контейнеров crm и client"
+	@echo "  backend-map             Построить карту backend (.docs/backend/*.md) в контейнере backend"
+	@echo "  backend-map-check       То же, но с ошибкой (exit 1), если есть невалидные docstrings"
+	@echo "  check_comment           Алиас backend-map-check (проверка docstrings backend в Docker)"
+	@echo "  frontend-map            Построить карту фронтенда (.docs/frontend/*.md) через TypeScript AST в контейнере crm"
+	@echo "  frontend-map-check      То же, но с ошибкой (exit 1), если есть невалидный обязательный JSDoc"
 	@echo "  crm-dev                 Запустить Vite dev-сервер CRM в Docker (порт 5173)"
 	@echo "  client-dev              Запустить Vite dev-сервер Client в Docker (порт 5174)"
 	@echo "  clean                   Остановить контейнеры и удалить тома"
-	@echo "  check_comment           Проверка на наличие валидных комментариев в Python коде"
 
 .env:
 	@test -f .env || cp .env.example .env
@@ -120,6 +124,35 @@ frontend-up: .env
 frontend-logs:
 	$(COMPOSE) logs -f crm client
 
+# Карта фронтенда: скрипт запускается в образе dev-сервиса crm (node + typescript из /app/node_modules);
+# корень репозитория монтируется в /repo, чтобы скрипт скилла и каталог .docs были доступны в контейнере.
+FRONTEND_MAP_RUN = $(COMPOSE_DEV) run --rm --no-deps -T -v "$(CURDIR):/repo" crm \
+	node /repo/.agents/skills/frontend-map-builder/scripts/generate_frontend_map.mjs \
+	--frontend-dir /app --output-dir /repo/.docs/frontend --display-prefix frontend
+
+BACKEND_MAP_RUN = $(COMPOSE) run --rm --no-deps --entrypoint "" -T -v "$(CURDIR):/repo" backend \
+	uv run python /repo/.agents/skills/project-map-builder/scripts/generate_project_map.py \
+	--root /app --output-dir /repo/.docs/backend
+
+.PHONY: backend-map
+backend-map:
+	$(BACKEND_MAP_RUN)
+
+.PHONY: backend-map-check
+backend-map-check:
+	$(BACKEND_MAP_RUN) --strict
+
+.PHONY: check_comment
+check_comment: backend-map-check
+
+.PHONY: frontend-map
+frontend-map:
+	$(FRONTEND_MAP_RUN)
+
+.PHONY: frontend-map-check
+frontend-map-check:
+	$(FRONTEND_MAP_RUN) --strict
+
 .PHONY: crm-dev
 crm-dev:
 	docker run --rm -it -v "$(CURDIR)/frontend:/app" -w /app -p 5173:5173 node:22-alpine sh -c "npm install && npm run dev:crm -- --host 0.0.0.0"
@@ -131,11 +164,4 @@ client-dev:
 .PHONY: clean
 clean:
 	$(COMPOSE) down -v
-
-.PHONY: check_comment
-check_comment:
-	python .agents/skills/project-map-builder/scripts/generate_project_map.py --root "E:\Projects\lang-school-platform\backend" --output-dir "E:\Projects\lang-school-platform\.tmp"
-
-.PHONY: get_endpoints
-get_endpoints:
-	uv run python backend/scripts/export_endpoints.py "E:\Projects\lang-school-platform\backend" "E:\Projects\lang-school-platform\.tmp\endpoints.md"
+	

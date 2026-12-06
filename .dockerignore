@@ -24,3 +24,5 @@ frontend/**/*.tsbuildinfo
 coverage/
 *.log
 .DS_Store
+
+.docs/
