@@ -111,7 +111,7 @@ export function ScheduleLessonInfoModal({
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="text-[12px] text-[#718096]">Название урока</span>
-              <span className="text-[14px] font-semibold text-[#1a202c]">
+              <span className="text-[14px] font-normal text-[#1a202c]">
                 Урок № {lesson.lesson_number ?? "—"} ·{" "}
                 {lesson.topic || "Без темы"}
               </span>
