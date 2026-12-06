@@ -697,7 +697,7 @@ export function StudyPlanCreatePage() {
                       <div className="flex shrink-0 items-center gap-[50px]">
                         <Button
                           type="button"
-                          variant="secondary"
+                          variant="danger"
                           size="sm"
                           onClick={() => removeLesson(lesson.id)}
                         >
