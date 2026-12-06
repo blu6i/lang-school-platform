@@ -156,6 +156,16 @@ export {
 } from "./shared/ui/in-development-stub";
 export { PropertyItem, type PropertyItemProps } from "./shared/ui/property-item";
 export {
+  ScheduleHeatmapCalendar,
+  type ScheduleHeatmapCalendarProps,
+} from "./shared/ui/schedule-heatmap-calendar";
+export {
+  OccupancyMatrixGrid,
+  type OccupancyBellSlot,
+  type OccupancyGridRow,
+  type OccupancyMatrixGridProps,
+} from "./shared/ui/occupancy-matrix-grid";
+export {
   DayToggle,
   SlotBuilder,
   TimeChip,

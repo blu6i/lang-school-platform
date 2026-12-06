@@ -312,3 +312,83 @@ export interface SetJournalCommentPayload {
   client_id: number;
   comment: string;
 }
+
+export type ScheduleEffectiveStatus =
+  | "planned"
+  | "in_progress"
+  | "completed"
+  | "canceled";
+
+export interface ScheduleCalendarDay {
+  date: string;
+  lessons_count: number;
+}
+
+export interface ScheduleCalendarResponse {
+  month: string;
+  max_lessons_count: number;
+  days: ScheduleCalendarDay[];
+}
+
+export interface ScheduleOverviewLesson {
+  id: number;
+  group_id: number;
+  group_code: string;
+  group_name: string;
+  group_archived: boolean;
+  language_name: string;
+  level_code: string;
+  level_name: string;
+  lesson_number: number | null;
+  topic: string;
+  teacher_id: number | null;
+  teacher_name: string | null;
+  classroom_id: number | null;
+  classroom_name: string | null;
+  classroom_capacity: number | null;
+  bell_slot_id: number | null;
+  scheduled_start_at: string;
+  scheduled_end_at: string;
+  status: "planned" | "completed" | "canceled";
+  effective_status: ScheduleEffectiveStatus;
+  is_rescheduled: boolean;
+  is_order_violated?: boolean;
+  enrolled_count: number;
+  attendance_present?: number;
+  attendance_marked?: number;
+  attendance_total?: number;
+  attendance_percent?: number | null;
+}
+
+export interface ScheduleDayLessonsResponse {
+  date: string;
+  count: number;
+  counts: {
+    all: number;
+    planned: number;
+    in_progress: number;
+    completed: number;
+    canceled: number;
+  };
+  results: ScheduleOverviewLesson[];
+}
+
+export interface ScheduleOccupancyResponse {
+  date: string;
+  bell_slots: {
+    id: number;
+    lesson_number: number;
+    start_time: string;
+    end_time: string;
+  }[];
+  classrooms: {
+    id: number;
+    name: string;
+    capacity: number;
+  }[];
+  teachers: {
+    id: number;
+    full_name: string;
+  }[];
+  lessons: ScheduleOverviewLesson[];
+}
