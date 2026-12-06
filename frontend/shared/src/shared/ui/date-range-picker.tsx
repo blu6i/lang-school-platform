@@ -31,6 +31,11 @@ export interface DateRangePresetOption {
   getRange: () => DateRangeValue;
 }
 
+/**
+ * Форматирует объект Date в строку формата ДД.ММ.ГГГГ.
+ *
+ * @param date Исходная дата или пустое значение.
+ */
 export function formatRuDate(date: Date | null | undefined): string {
   if (!date) return "";
   const d = String(date.getDate()).padStart(2, "0");
@@ -83,6 +88,7 @@ export const DEFAULT_DATE_PRESETS: DateRangePresetOption[] = [
   },
 ];
 
+/** Возвращает диапазон дат текущей календарной недели (с понедельника по воскресенье). */
 export function getCurrentWeekDateRange(): DateRangeValue {
   const now = new Date();
   const dayOffset = (now.getDay() + 6) % 7;
@@ -106,6 +112,7 @@ export interface CurrentWeekButtonProps
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
 }
 
+/** Кнопка быстрого выбора диапазона текущей календарной недели. */
 export function CurrentWeekButton({
   label = "Текущая неделя",
   onSelectRange,
@@ -144,6 +151,7 @@ export interface DateRangePickerProps {
   className?: string;
 }
 
+/** Поле выбора диапазона дат с всплывающим календарём и набором быстрых пресетов. */
 export function DateRangePicker({
   label = "Период:",
   value = { start: null, end: null },

@@ -142,6 +142,7 @@ export interface StatusBadgeProps extends React.HTMLAttributes<HTMLSpanElement> 
   disabled?: boolean;
 }
 
+/** Статусный бейдж с преднастроенной палитрой, иконкой и поддержкой интерактивного режима. */
 export function StatusBadge({
   status,
   label,

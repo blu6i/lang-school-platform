@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { cn } from "../lib/utils";
 
+/** Базовый компонент HTML-таблицы в контейнере с горизонтальной прокруткой. */
 export const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
@@ -12,6 +13,7 @@ export const Table = React.forwardRef<
 ));
 Table.displayName = "Table";
 
+/** Секция заголовка (`thead`) базовой таблицы. */
 export const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
@@ -20,6 +22,7 @@ export const TableHeader = React.forwardRef<
 ));
 TableHeader.displayName = "TableHeader";
 
+/** Основное тело (`tbody`) базовой таблицы. */
 export const TableBody = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
@@ -28,6 +31,7 @@ export const TableBody = React.forwardRef<
 ));
 TableBody.displayName = "TableBody";
 
+/** Строка (`tr`) базовой таблицы с подсветкой при наведении. */
 export const TableRow = React.forwardRef<
   HTMLTableRowElement,
   React.HTMLAttributes<HTMLTableRowElement>
@@ -40,6 +44,7 @@ export const TableRow = React.forwardRef<
 ));
 TableRow.displayName = "TableRow";
 
+/** Заголовочная ячейка (`th`) столбца базовой таблицы. */
 export const TableHead = React.forwardRef<
   HTMLTableCellElement,
   React.ThHTMLAttributes<HTMLTableCellElement>
@@ -55,6 +60,7 @@ export const TableHead = React.forwardRef<
 ));
 TableHead.displayName = "TableHead";
 
+/** Ячейка данных (`td`) базовой таблицы. */
 export const TableCell = React.forwardRef<
   HTMLTableCellElement,
   React.TdHTMLAttributes<HTMLTableCellElement>

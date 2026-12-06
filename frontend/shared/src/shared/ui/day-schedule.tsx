@@ -14,6 +14,7 @@ export interface ScheduleSlotCellProps {
   className?: string;
 }
 
+/** Ячейка временного слота в дневном расписании аудиторий. */
 export function ScheduleSlotCell({
   status,
   span = 1,
@@ -71,6 +72,7 @@ export interface DayScheduleProps {
   className?: string;
 }
 
+/** Таблица дневного расписания с сеткой аудиторий по временным слотам. */
 export function DaySchedule({
   dateLabel,
   summaryText,

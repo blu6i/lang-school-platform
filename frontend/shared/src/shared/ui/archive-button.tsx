@@ -10,6 +10,7 @@ export interface ArchiveButtonProps
   size?: "sm" | "md";
 }
 
+/** Кнопка архивации сущности с иконкой архива и состоянием загрузки. */
 export const ArchiveButton = React.forwardRef<
   HTMLButtonElement,
   ArchiveButtonProps

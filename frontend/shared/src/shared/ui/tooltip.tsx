@@ -30,6 +30,7 @@ const ARROW_CLASSES: Record<TooltipPlacement, string> = {
     "right-full top-1/2 -translate-y-1/2 border-r-[var(--surface-sidebar,#1a202c)] border-y-transparent border-l-transparent border-r-[5px] border-y-[5px] border-l-0",
 };
 
+/** Всплывающая текстовая подсказка (tooltip), отображаемая при наведении или фокусе. */
 export function Tooltip({
   content,
   placement = "top",

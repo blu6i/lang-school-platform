@@ -25,6 +25,7 @@ export interface InputHeaderProps {
   className?: string;
 }
 
+/** Заголовок (label) поля ввода с необязательным индикатором обязательности. */
 export function InputHeader({
   label,
   required = false,
@@ -56,6 +57,7 @@ export interface InputSupportingTextProps {
   className?: string;
 }
 
+/** Вспомогательный текст или сообщение об ошибке под полем ввода. */
 export function InputSupportingText({
   id,
   message,
@@ -128,6 +130,11 @@ const DEFAULT_PLACEHOLDERS: Record<InputFieldType, string> = {
   time: "__:__",
 };
 
+/**
+ * Форматирует строку цифр или ISO-дату в формат ДД.ММ.ГГГГ по мере ввода.
+ *
+ * @param raw Исходная строка ввода или ISO-дата.
+ */
 function formatDateDigits(raw: string): string {
   const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
   if (isoMatch) {
@@ -144,6 +151,11 @@ function formatDateDigits(raw: string): string {
   return out;
 }
 
+/**
+ * Преобразует строку даты в формате ДД.ММ.ГГГГ в объект Date с проверкой календарной корректности.
+ *
+ * @param ruDate Дата в формате ДД.ММ.ГГГГ.
+ */
 function parseRuDateToDate(ruDate: string): Date | null {
   const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(ruDate.trim());
   if (!match) return null;
@@ -161,6 +173,11 @@ function parseRuDateToDate(ruDate: string): Date | null {
   return dt;
 }
 
+/**
+ * Форматирует объект Date в строку формата ДД.ММ.ГГГГ.
+ *
+ * @param date Объект даты.
+ */
 function formatDateToRu(date: Date): string {
   const d = String(date.getDate()).padStart(2, "0");
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -168,6 +185,11 @@ function formatDateToRu(date: Date): string {
   return `${d}.${m}.${y}`;
 }
 
+/**
+ * Форматирует введённые цифры времени в формат ЧЧ:ММ.
+ *
+ * @param raw Исходная строка времени.
+ */
 function formatTimeDigits(raw: string): string {
   const digits = raw.replace(/\D/g, "").slice(0, 4);
   if (!digits) return "";
@@ -176,12 +198,18 @@ function formatTimeDigits(raw: string): string {
   return m ? `${h}:${m}` : h;
 }
 
+/**
+ * Форматирует строку времени по маске `__:__` с подстановкой символов-заполнителей.
+ *
+ * @param raw Исходная строка времени.
+ */
 function formatTimeMaskWithSlots(raw: string): string {
   const digits = raw.replace(/\D/g, "").slice(0, 4);
   const padded = digits.padEnd(4, "_");
   return `${padded.slice(0, 2)}:${padded.slice(2, 4)}`;
 }
 
+/** Универсальное поле ввода с поддержкой типов (текст, пароль, email, телефон, дата, время, select), масок и валидации. */
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   (
     {

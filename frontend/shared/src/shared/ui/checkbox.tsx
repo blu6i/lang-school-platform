@@ -14,6 +14,7 @@ export interface CheckboxProps
   labelClassName?: string;
 }
 
+/** Управляемый и неуправляемый чекбокс с поддержкой неопределённого состояния, подписи и описания. */
 export const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
   (
     {

@@ -29,6 +29,12 @@ const MONTH_NAMES_NOMINATIVE = [
   "Декабрь",
 ];
 
+/**
+ * Форматирует подпись количества уроков для ячейки теплового календаря с учётом выходного дня.
+ *
+ * @param count Количество уроков за день.
+ * @param isSunday Признак воскресенья (для отображения подписи «Выходной» при нуле уроков).
+ */
 function formatLessonsLabel(count: number, isSunday: boolean): string {
   if (count <= 0) return isSunday ? "Выходной" : "Нет уроков";
   const mod10 = count % 10;
@@ -40,6 +46,12 @@ function formatLessonsLabel(count: number, isSunday: boolean): string {
   return `${count} уроков`;
 }
 
+/**
+ * Вычисляет уровень интенсивности тепловой карты (0–4) по отношению числа уроков к максимуму за месяц.
+ *
+ * @param count Количество уроков в выбранный день.
+ * @param maxCount Максимальное количество уроков за день в текущем месяце.
+ */
 function getHeatLevel(count: number, maxCount: number): 0 | 1 | 2 | 3 | 4 {
   if (count <= 0) return 0;
   if (maxCount <= 1) return 4;
@@ -80,12 +92,19 @@ export interface ScheduleHeatmapCalendarProps {
   onSelectDate: (isoDate: string) => void;
 }
 
+/**
+ * Сдвигает строку месяца формата YYYY-MM на заданное число месяцев.
+ *
+ * @param monthIso Исходный месяц в формате YYYY-MM.
+ * @param delta Сдвиг в месяцах (может быть положительным или отрицательным).
+ */
 function shiftMonth(monthIso: string, delta: number): string {
   const [y, m] = monthIso.split("-").map(Number);
   const d = new Date(y, m - 1 + delta, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Возвращает сегодняшнюю локальную дату в формате YYYY-MM-DD. */
 function getTodayIsoLocal(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;

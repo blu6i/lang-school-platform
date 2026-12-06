@@ -31,6 +31,12 @@ const LEVEL_STYLES: Record<ActivityLevel, string> = {
     "bg-[var(--surface-card-subtle,#faf9f5)] border-[var(--border-subtle,#ebe8df)] text-[var(--text-muted,#718096)]",
 };
 
+/**
+ * Форматирует подпись количества уроков для ячейки календаря активности.
+ *
+ * @param count Количество уроков за день.
+ * @param level Уровень активности дня.
+ */
 function formatLessonsLabel(count: number, level: ActivityLevel): string {
   if (level === "weekend") return "Выходной";
   if (count === 0) return "Нет уроков";
@@ -43,6 +49,7 @@ function formatLessonsLabel(count: number, level: ActivityLevel): string {
   return `${count} уроков`;
 }
 
+/** Ячейка одного дня в календаре активности с цветовой индикацией нагрузки. */
 export function ActivityDayCell({
   day,
   onClick,
@@ -88,6 +95,7 @@ export interface ActivityCalendarProps {
   className?: string;
 }
 
+/** Календарь активности с переключением масштаба (неделя/месяц) и легендой нагрузки. */
 export function ActivityCalendar({
   scale = "month",
   onScaleChange,

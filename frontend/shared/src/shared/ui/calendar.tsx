@@ -46,6 +46,7 @@ export interface CalendarDayProps
   isToday?: boolean;
 }
 
+/** Кнопка одного дня в сетке календаря с отображением состояния выбора и текущего дня. */
 export function CalendarDay({
   day,
   state = "default",
@@ -99,6 +100,7 @@ export interface DatePresetProps
   selected?: boolean;
 }
 
+/** Кнопка быстрого выбора пресета даты или периода. */
 export function DatePreset({
   label,
   selected = false,
@@ -125,6 +127,12 @@ export function DatePreset({
   );
 }
 
+/**
+ * Формирует массив из 42 дат (6 недель, начиная с понедельника) для отображения месяца в календаре.
+ *
+ * @param year Год (четырёхзначный).
+ * @param month Индекс месяца (0–11).
+ */
 export function getMonthGridDates(year: number, month: number): Date[] {
   const firstDay = new Date(year, month, 1);
   // Monday = 0, ..., Sunday = 6
@@ -143,6 +151,12 @@ export function getMonthGridDates(year: number, month: number): Date[] {
   return days;
 }
 
+/**
+ * Проверяет, относятся ли две даты к одному и тому же календарному дню.
+ *
+ * @param a Первая дата.
+ * @param b Вторая дата.
+ */
 export function isSameCalendarDay(a?: Date | null, b?: Date | null): boolean {
   if (!a || !b) return false;
   return (
@@ -162,6 +176,7 @@ export interface CalendarDatePickerProps {
   className?: string;
 }
 
+/** Всплывающий календарь для выбора одиночной даты с переключением месяца и года. */
 export function CalendarDatePicker({
   value,
   onChange,

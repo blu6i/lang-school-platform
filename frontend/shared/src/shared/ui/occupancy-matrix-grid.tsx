@@ -29,6 +29,11 @@ export interface OccupancyMatrixGridProps {
   onLessonClick: (lesson: ScheduleOverviewLesson) => void;
 }
 
+/**
+ * Возвращает CSS-классы оформления ячейки урока в зависимости от его статуса и признака переноса.
+ *
+ * @param lesson Данные урока для отображения в ячейке матрицы занятости.
+ */
 function getCellStyleClasses(lesson: ScheduleOverviewLesson): string {
   if (lesson.effective_status === "in_progress") {
     return "border-[#1f4e43] bg-[#1f4e43] text-white";

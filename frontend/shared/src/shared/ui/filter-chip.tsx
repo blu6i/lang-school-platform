@@ -11,6 +11,7 @@ export interface FilterChipProps {
   className?: string;
 }
 
+/** Чип активного фильтра в формате «Название: Значение» с кнопкой удаления. */
 export function FilterChip({
   label,
   value,

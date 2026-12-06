@@ -53,6 +53,7 @@ export interface ButtonProps
   trailingIcon?: React.ReactNode;
 }
 
+/** Базовая кнопка дизайн-системы с вариантами стиля, размерами, иконками и состоянием загрузки. */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
@@ -133,6 +134,7 @@ export interface IconButtonProps
   icon?: React.ReactNode;
 }
 
+/** Квадратная кнопка-иконка с поддержкой вариантов стиля, размеров и состояния загрузки. */
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
   (
     {

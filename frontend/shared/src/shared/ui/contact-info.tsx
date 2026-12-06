@@ -9,6 +9,7 @@ export interface ContactInfoProps {
   className?: string;
 }
 
+/** Компактный блок отображения телефона и электронной почты с иконками. */
 export function ContactInfo({ phone, email, className }: ContactInfoProps) {
   const formattedPhone = phone ? formatPhoneDisplay(phone) : "—";
   return (

@@ -14,6 +14,7 @@ export interface AnchoredDropdownProps {
   children: React.ReactNode;
 }
 
+/** Портал выпадающего меню, позиционируемый относительно якорного DOM-элемента с учётом границ окна. */
 export function AnchoredDropdown({
   open,
   anchorEl,
@@ -137,6 +138,7 @@ export interface RowActionsTriggerProps
   active?: boolean;
 }
 
+/** Кнопка-триггер контекстного меню действий строки таблицы. */
 export const RowActionsTrigger = React.forwardRef<
   HTMLButtonElement,
   RowActionsTriggerProps
@@ -157,6 +159,7 @@ export const RowActionsTrigger = React.forwardRef<
 ));
 RowActionsTrigger.displayName = "RowActionsTrigger";
 
+/** Выпадающее меню действий для строки таблицы с поддержкой опасных и отключённых пунктов. */
 export function RowActionsMenu({
   title = "Действия",
   actions,
@@ -218,6 +221,7 @@ export interface TableFilterMenuProps {
   className?: string;
 }
 
+/** Контейнер всплывающей панели фильтров таблицы с кнопками сброса и применения. */
 export function TableFilterMenu({
   title = "Выбор фильтра",
   onClose,
@@ -286,6 +290,7 @@ export interface FilterSelectDropdownProps {
   className?: string;
 }
 
+/** Список опций с чекбоксами и пунктом «Выбрать все» для фильтрации. */
 export function FilterSelectDropdown({
   options,
   selectedValues,
@@ -375,6 +380,7 @@ export interface MultiSelectFilterFieldProps {
   className?: string;
 }
 
+/** Поле множественного выбора для фильтров с выпадающим списком чекбоксов и сводкой выбранных значений. */
 export function MultiSelectFilterField({
   label,
   placeholder = "Все",

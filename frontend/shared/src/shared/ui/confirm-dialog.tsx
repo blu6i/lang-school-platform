@@ -18,6 +18,7 @@ export interface ConfirmDialogProps {
   onConfirm: () => void;
 }
 
+/** Модальное окно подтверждения действия с опциональным блоком предупреждения и состоянием загрузки. */
 export function ConfirmDialog({
   open,
   onOpenChange,

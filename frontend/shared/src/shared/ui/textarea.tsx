@@ -12,6 +12,7 @@ export interface TextareaProps
   containerClassName?: string;
 }
 
+/** Многострочное текстовое поле с заголовком, дополнительным слотом шапки, подсказкой и отображением ошибки. */
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
   (
     {

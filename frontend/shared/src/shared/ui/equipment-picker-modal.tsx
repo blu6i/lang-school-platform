@@ -16,6 +16,7 @@ export interface EquipmentPickerModalProps {
   onConfirm: (selectedIds: number[]) => void;
 }
 
+/** Модальное окно множественного выбора оборудования аудитории с поиском по названию и коду. */
 export function EquipmentPickerModal({
   open,
   onOpenChange,

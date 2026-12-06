@@ -12,6 +12,7 @@ export interface InDevelopmentStubProps {
   className?: string;
 }
 
+/** Заглушка для разделов интерфейса, находящихся в разработке. */
 export function InDevelopmentStub({
   title = "Раздел в разработке",
   description = "Функциональность этого раздела находится в разработке и скоро станет доступна.",

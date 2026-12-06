@@ -45,6 +45,7 @@ export interface DataTableProps<T> {
   className?: string;
 }
 
+/** Универсальная таблица данных с вкладками фильтрации, поиском, выпадающим меню фильтров и пагинацией. */
 export function DataTable<T>({
   data,
   columns,

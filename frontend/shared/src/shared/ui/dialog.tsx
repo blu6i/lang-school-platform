@@ -8,6 +8,7 @@ export interface DialogProps {
   children: React.ReactNode;
 }
 
+/** Корневой контейнер модального окна с затемнённым фоном и закрытием по клику снаружи. */
 export function Dialog({ open, onOpenChange, children }: DialogProps) {
   if (!open) return null;
 
@@ -21,6 +22,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
   );
 }
 
+/** Внутренняя карточка содержимого модального окна. */
 export function DialogContent({
   className,
   children,
@@ -37,6 +39,7 @@ export function DialogContent({
   );
 }
 
+/** Шапка модального окна для заголовка и описания. */
 export function DialogHeader({
   className,
   ...props
@@ -44,6 +47,7 @@ export function DialogHeader({
   return <div className={cn("flex flex-col space-y-1.5 text-left", className)} {...props} />;
 }
 
+/** Заголовок модального окна. */
 export function DialogTitle({
   className,
   ...props
@@ -51,6 +55,7 @@ export function DialogTitle({
   return <h2 className={cn("text-lg font-semibold leading-none tracking-tight", className)} {...props} />;
 }
 
+/** Текст описания в шапке модального окна. */
 export function DialogDescription({
   className,
   ...props
@@ -58,6 +63,7 @@ export function DialogDescription({
   return <p className={cn("text-sm text-slate-500", className)} {...props} />;
 }
 
+/** Нижняя панель модального окна для кнопок действий. */
 export function DialogFooter({
   className,
   ...props

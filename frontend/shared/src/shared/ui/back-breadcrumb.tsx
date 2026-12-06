@@ -10,6 +10,7 @@ export interface BackBreadcrumbProps {
   className?: string;
 }
 
+/** Навигационная строка возврата к родительскому разделу с опциональным текущим заголовком. */
 export function BackBreadcrumb({
   backTo,
   backLabel,

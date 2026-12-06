@@ -21,6 +21,7 @@ interface ToastContextValue {
 
 const ToastContext = React.createContext<ToastContextValue | null>(null);
 
+/** Провайдер контекста всплывающих уведомлений (toast) с автоматическим скрытием. */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<ToastItem[]>([]);
 
@@ -104,6 +105,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Хук доступа к методам показа всплывающих уведомлений (`notify`, `error`, `success`, `info`). */
 export function useToast(): ToastContextValue {
   const ctx = React.useContext(ToastContext);
   if (!ctx) {

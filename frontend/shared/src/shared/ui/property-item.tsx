@@ -7,6 +7,7 @@ export interface PropertyItemProps extends React.HTMLAttributes<HTMLDivElement> 
   children: React.ReactNode;
 }
 
+/** Компактная карточка пары «название свойства — значение» в единой рамке. */
 export function PropertyItem({
   label,
   children,

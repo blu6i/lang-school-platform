@@ -50,6 +50,11 @@ export interface AvailabilityMatrixProps {
   emptyText?: string;
 }
 
+/**
+ * Форматирует ISO-дату в короткий заголовок столбца на русском языке.
+ *
+ * @param isoDate Дата в формате YYYY-MM-DD.
+ */
 function formatDayHeaderRu(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
@@ -60,6 +65,11 @@ function formatDayHeaderRu(isoDate: string): string {
   });
 }
 
+/**
+ * Отрисовывает содержимое ячейки матрицы доступности в зависимости от её статуса.
+ *
+ * @param cell Данные ячейки матрицы доступности.
+ */
 function renderCellContent(cell: AvailabilityMatrixCell) {
   if (cell.status === "occupied") {
     return (
@@ -110,6 +120,7 @@ function renderCellContent(cell: AvailabilityMatrixCell) {
   );
 }
 
+/** Матрица доступности по слотам расписания и датам с выбором периода и легендой. */
 export function AvailabilityMatrix({
   dates,
   rows,

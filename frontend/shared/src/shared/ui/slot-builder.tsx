@@ -13,6 +13,7 @@ export interface DayToggleProps
   interactive?: boolean;
 }
 
+/** Кнопка-переключатель дня недели в конструкторе расписания с поддержкой состояния конфликта. */
 export function DayToggle({
   label,
   selected = false,
@@ -64,6 +65,7 @@ export interface TimeChipProps
   clickable?: boolean;
 }
 
+/** Кнопка-чип временного слота с отображением доступности, выбора или занятости. */
 export function TimeChip({
   timeRange,
   state = "available",
@@ -129,6 +131,7 @@ export interface SlotBuilderProps {
   className?: string;
 }
 
+/** Конструктор регулярного расписания с выбором дней недели и временных слотов. */
 export function SlotBuilder({
   title = "Дни недели и временные слоты",
   rows,
