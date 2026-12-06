@@ -127,6 +127,25 @@ export function StudyPlanCreatePage() {
   const [cancelConfirmOpen, setCancelConfirmOpen] = React.useState(false);
   const [createConfirmOpen, setCreateConfirmOpen] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const lessonRefs = React.useRef<Record<string, HTMLDivElement | null>>({});
+  const [pendingScrollLessonId, setPendingScrollLessonId] = React.useState<
+    string | null
+  >(null);
+
+  React.useEffect(() => {
+    if (!pendingScrollLessonId) return;
+    const el = lessonRefs.current[pendingScrollLessonId];
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setPendingScrollLessonId(null);
+    }
+  }, [lessons, pendingScrollLessonId]);
+
+  const handleAddLesson = () => {
+    const nextLesson = createEmptyLesson();
+    setLessons((prev) => [...prev, nextLesson]);
+    setPendingScrollLessonId(nextLesson.id);
+  };
 
   // Предзаполняем конструктор данными родительского плана при открытии в режиме копирования
   React.useEffect(() => {
@@ -615,9 +634,7 @@ export function StudyPlanCreatePage() {
               variant="secondary"
               size="sm"
               leadingIcon={<Plus className="size-3.5" />}
-              onClick={() =>
-                setLessons((prev) => [...prev, createEmptyLesson()])
-              }
+              onClick={handleAddLesson}
             >
               Добавить урок
             </Button>
@@ -631,7 +648,13 @@ export function StudyPlanCreatePage() {
           ) : (
             <div className="space-y-4">
               {lessons.map((lesson, lessonIndex) => (
-                <div key={lesson.id} className="flex items-stretch gap-2">
+                <div
+                  key={lesson.id}
+                  ref={(el) => {
+                    lessonRefs.current[lesson.id] = el;
+                  }}
+                  className="flex items-stretch gap-2"
+                >
                   {/* Shift Up / Down Controls */}
                   <div className="flex w-8 shrink-0 flex-col gap-1">
                     <button
@@ -1275,18 +1298,18 @@ export function StudyPlanCreatePage() {
             </div>
           )}
 
-          <div className="pt-1">
+          <div className="flex items-center gap-3 pt-2">
+            <div className="h-px flex-1 bg-[#ebe8df]" />
             <Button
               type="button"
               variant="secondary"
               size="md"
               leadingIcon={<Plus className="size-4" />}
-              onClick={() =>
-                setLessons((prev) => [...prev, createEmptyLesson()])
-              }
+              onClick={handleAddLesson}
             >
               Добавить урок
             </Button>
+            <div className="h-px flex-1 bg-[#ebe8df]" />
           </div>
         </div>
 
