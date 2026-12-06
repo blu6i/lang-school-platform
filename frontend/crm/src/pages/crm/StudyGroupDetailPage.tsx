@@ -13,6 +13,7 @@ import {
   DataTable,
   type DataTableColumn,
   extractApiError,
+  formatAgeRu,
   formatIsoDateRu,
   formatIsoDateTimeRu,
   formatLessonTitle,
@@ -37,21 +38,6 @@ import {
 } from "../../components/StudyGroupModals";
 
 type GroupTabId = "passport" | "members" | "schedules" | "journal";
-
-/**
- * Форматирует возраст в годах с корректным русскоязычным склонением.
- *
- * @param age Возраст в полных годах или null.
- */
-function formatAgeRu(age: number | null): string {
-  if (age === null) return "—";
-  const mod100 = age % 100;
-  const mod10 = age % 10;
-  if (mod100 >= 11 && mod100 <= 19) return `${age} лет`;
-  if (mod10 === 1) return `${age} год`;
-  if (mod10 >= 2 && mod10 <= 4) return `${age} года`;
-  return `${age} лет`;
-}
 
 /** Страница карточки учебной группы с паспортом, составом, расписанием и журналом. */
 export function StudyGroupDetailPage() {

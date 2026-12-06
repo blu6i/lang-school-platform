@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   type EligibleClientItem,
+  formatAgeRu,
   formatPhoneDisplay,
   getEligibleGroupClients,
   type GroupMemberItem,
@@ -15,21 +16,6 @@ import {
   StatusBadge,
   type StudyGroupDetail,
 } from "@lang-school/shared";
-
-/**
- * Форматирует возраст в годах с корректным русским склонением или возвращает «—».
- *
- * @param age Возраст ученика в полных годах.
- */
-function formatAgeRu(age: number | null | undefined): string {
-  if (age === null || age === undefined) return "—";
-  const mod100 = age % 100;
-  const mod10 = age % 10;
-  if (mod100 >= 11 && mod100 <= 19) return `${age} лет`;
-  if (mod10 === 1) return `${age} год`;
-  if (mod10 >= 2 && mod10 <= 4) return `${age} года`;
-  return `${age} лет`;
-}
 
 export interface GroupCreateConfirmModalProps {
   open: boolean;
