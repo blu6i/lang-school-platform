@@ -1,5 +1,6 @@
 import { Input, PropertyItem, StatusBadge, useAuth } from "@lang-school/shared";
 
+/** Страница профиля текущего пользователя в личном кабинете ученика. */
 export function ProfilePage() {
   const { user } = useAuth();
 

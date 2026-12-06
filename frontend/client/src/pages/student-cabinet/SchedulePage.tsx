@@ -1,5 +1,6 @@
 import { InDevelopmentStub } from "@lang-school/shared";
 
+/** Страница «Моё расписание» в личном кабинете ученика. */
 export function SchedulePage() {
   return (
     <section className="space-y-4">

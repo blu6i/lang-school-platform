@@ -1,5 +1,6 @@
 import { InDevelopmentStub } from "@lang-school/shared";
 
+/** Страница «Мои сертификаты» в личном кабинете ученика. */
 export function CertificatesPage() {
   return (
     <section className="space-y-4">

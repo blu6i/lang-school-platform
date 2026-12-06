@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { GuestApplicationSection } from "../components/GuestApplicationSection";
 
+/** Публичная страница обратной связи и подачи гостевой заявки на обучение. */
 export function FeedbackPage() {
   return (
     <div className="min-h-screen bg-[var(--surface-canvas,#f6f4ef)] text-[var(--text-primary,#1a202c)]">

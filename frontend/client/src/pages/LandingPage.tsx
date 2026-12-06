@@ -11,6 +11,7 @@ import {
 
 import { GuestApplicationSection } from "../components/GuestApplicationSection";
 
+/** Публичная посадочная страница языковой школы с описанием программ, форматов обучения и формой заявки. */
 export function LandingPage() {
   const navigate = useNavigate();
   const languages = useLanguages();

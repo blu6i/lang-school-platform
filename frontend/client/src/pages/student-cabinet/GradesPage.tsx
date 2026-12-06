@@ -1,5 +1,6 @@
 import { InDevelopmentStub } from "@lang-school/shared";
 
+/** Страница «Успеваемость» в личном кабинете ученика. */
 export function GradesPage() {
   return (
     <section className="space-y-4">

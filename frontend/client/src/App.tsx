@@ -26,6 +26,7 @@ import { WelcomePage } from "./pages/student-cabinet/WelcomePage";
 
 const queryClient = new QueryClient();
 
+/** Оболочка клиентского портала: маршрутизация публичных страниц, проверка авторизации и каркас личного кабинета ученика. */
 function ClientAppShell() {
   const location = useLocation();
   const {
@@ -128,6 +129,7 @@ function ClientAppShell() {
   );
 }
 
+/** Корневой компонент клиентского приложения с провайдерами React Query и маршрутизатора. */
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>

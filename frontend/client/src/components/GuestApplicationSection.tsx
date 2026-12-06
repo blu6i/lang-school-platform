@@ -16,6 +16,7 @@ import {
   Textarea,
 } from "@lang-school/shared";
 
+/** Секция подачи первичной гостевой заявки на обучение с валидацией, согласиями и модальным окном подтверждения. */
 export function GuestApplicationSection() {
   const [name, setName] = React.useState("");
   const [phone, setPhone] = React.useState("");

@@ -1,5 +1,6 @@
 import { LogoutButton, UserWelcomeCard, useAuth } from "@lang-school/shared";
 
+/** Стартовая приветственная страница личного кабинета ученика. */
 export function WelcomePage() {
   const { user } = useAuth();
 
