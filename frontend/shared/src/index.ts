@@ -28,7 +28,7 @@ export {
   formatPhoneMask,
   normalizePhone,
 } from "./shared/lib/phone";
-export { parseRuDateToIso } from "./shared/lib/date";
+export { parseRuDateToIso, toIsoDateLocal } from "./shared/lib/date";
 export { useDebouncedValue } from "./shared/lib/useDebouncedValue";
 export { formatLessonsCount } from "./shared/lib/plural";
 export { formatLessonTitle } from "./shared/lib/lesson";

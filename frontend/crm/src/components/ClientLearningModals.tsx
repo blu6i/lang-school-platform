@@ -29,16 +29,9 @@ import {
   Input,
   revokeClientPlannedAbsence,
   Textarea,
+  toIsoDateLocal,
   useToast,
 } from "@lang-school/shared";
-
-/** Форматирует локальный объект Date в строку YYYY-MM-DD без смещения часового пояса. */
-function toIsoDateLocal(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 /**
  * Преобразует дату формата YYYY-MM-DD в строку ДД.ММ.ГГГГ.

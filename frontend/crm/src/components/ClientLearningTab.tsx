@@ -20,6 +20,7 @@ import {
   DateRangePicker,
   type DateRangeValue,
   getClientLearningOverview,
+  toIsoDateLocal,
 } from "@lang-school/shared";
 
 import {
@@ -38,18 +39,6 @@ function formatDateRu(iso: string): string {
   const parts = iso.split("-");
   if (parts.length !== 3) return iso;
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
-}
-
-/**
- * Форматирует локальный объект Date в строку YYYY-MM-DD без смещения часового пояса.
- *
- * @param d Локальная дата.
- */
-function toIsoDateLocal(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 /**

@@ -40,6 +40,7 @@ import {
   TableFilterMenu,
   type TeacherQualification,
   type TeacherQualificationInput,
+  toIsoDateLocal,
   updateTeacher,
   updateTeacherQualification,
   useAuth,
@@ -53,18 +54,6 @@ import {
 } from "../../components/TeacherModals";
 
 type DetailTabId = "passport" | "availability" | "groups";
-
-/**
- * Преобразует локальный объект Date в строку формата YYYY-MM-DD.
- *
- * @param d Локальная дата.
- */
-function toIsoDateLocal(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 /**
  * Форматирует ISO-дату в русскоязычный формат (ДД.ММ.ГГГГ).

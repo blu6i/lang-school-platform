@@ -36,24 +36,13 @@ import {
   restoreGroupLesson,
   StatusBadge,
   Textarea,
+  toIsoDateLocal,
   useDebouncedValue,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
 
 type ScheduleStatusFilter = "all" | "upcoming" | "completed" | "canceled";
-
-/**
- * Форматирует локальный объект Date в строку YYYY-MM-DD без смещения часового пояса.
- *
- * @param d Локальная дата.
- */
-function toIsoDateLocal(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 /**
  * Форматирует ISO-дату в локализованную строку с кратким днём недели и датой ДД.ММ.ГГГГ.

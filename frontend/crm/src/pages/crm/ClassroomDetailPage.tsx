@@ -26,6 +26,7 @@ import {
   removeClassroomEquipmentLink,
   StatusBadge,
   TableFilterMenu,
+  toIsoDateLocal,
   updateClassroom,
   updateClassroomEquipmentLink,
   useDictionaries,
@@ -94,18 +95,6 @@ function parseIsoDateLocal(iso: string): Date | null {
   const [y, m, d] = parts.map(Number);
   if (!y || !m || !d) return null;
   return new Date(y, m - 1, d);
-}
-
-/**
- * Преобразует локальный объект Date в строку формата YYYY-MM-DD.
- *
- * @param d Локальная дата.
- */
-function toIsoDateLocal(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 /** Возвращает диапазон дат (понедельник–воскресенье) текущей недели в формате YYYY-MM-DD. */
