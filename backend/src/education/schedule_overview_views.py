@@ -11,6 +11,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from src.core.date_parsing import parse_iso_date
 from src.dictionaries.models import BellSchedule, Classroom
 from src.education.group_services import get_order_violated_schedule_ids
 from src.education.group_views import IsManagerOrTeacherRead
@@ -87,10 +88,7 @@ def _parse_iso_date(raw: str | None, default_date: date) -> date | None:
     """
     if not raw:
         return default_date
-    try:
-        return date.fromisoformat(raw.strip())
-    except ValueError:
-        return None
+    return parse_iso_date(raw)
 
 
 def _base_day_queryset(target_date: date, teacher_emp: EmployeeProfile | None) -> QuerySet[Schedule]:

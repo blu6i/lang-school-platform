@@ -9,6 +9,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from src.core.date_parsing import parse_iso_date
 from src.core.pagination import StandardResultsSetPagination
 from src.core.permissions import IsManager
 from src.education.client_learning_services import (
@@ -86,10 +87,8 @@ def _parse_optional_iso_date(raw: str | None) -> tuple[date | None, bool]:
     """
     if not raw or not raw.strip():
         return None, True
-    try:
-        return date.fromisoformat(raw.strip()), True
-    except ValueError:
-        return None, False
+    parsed = parse_iso_date(raw)
+    return parsed, parsed is not None
 
 
 def _resolve_lesson_attendance(
