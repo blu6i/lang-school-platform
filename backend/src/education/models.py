@@ -733,6 +733,7 @@ class ElectronicJournal(models.Model):
         choices=AttendanceStatus.choices,
         default=AttendanceStatus.PRESENT,
     )
+    is_auto_absence = models.BooleanField(default=False)
     comment = models.TextField(blank=True, default="")
 
     class Meta:
@@ -974,3 +975,57 @@ class CheckpointGradeChangeAudit(models.Model):
     class Meta:
         db_table = "checkpoint_grade_change_audits"
         ordering = ("-changed_at", "-id")
+
+
+class PlannedAbsenceStatus(models.TextChoices):
+    """Статусы планируемого пропуска ученика."""
+
+    ACTIVE = "active", "Active"
+    ENDED_EARLY = "ended_early", "Ended early"
+    CANCELED = "canceled", "Canceled"
+
+
+class ClientPlannedAbsence(TimestampedModel):
+    """Планируемый пропуск занятий учеником (`client_planned_absences`)."""
+
+    client = models.ForeignKey(
+        ClientProfile,
+        on_delete=models.CASCADE,
+        related_name="planned_absences",
+    )
+    groups = models.ManyToManyField(
+        StudyGroup,
+        related_name="client_planned_absences",
+    )
+    absent_from = models.DateField()
+    absent_to = models.DateField()
+    description = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=32,
+        choices=PlannedAbsenceStatus.choices,
+        default=PlannedAbsenceStatus.ACTIVE,
+    )
+    registered_employee = models.ForeignKey(
+        EmployeeProfile,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="registered_client_absences",
+    )
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_employee = models.ForeignKey(
+        EmployeeProfile,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="revoked_client_absences",
+    )
+    revoke_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "client_planned_absences"
+        ordering = ("-absent_from", "-id")
+
+    def __str__(self) -> str:
+        """Возвращает строковое представление планируемого пропуска клиента."""
+        return f"Absence({self.client_id}: {self.absent_from}..{self.absent_to}, {self.status})"

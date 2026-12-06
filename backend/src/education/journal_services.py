@@ -122,7 +122,8 @@ def set_journal_grade(
             journal.attendance_status = AttendanceStatus.ABSENT_EXCUSED
         else:
             journal.attendance_status = AttendanceStatus.PRESENT
-        journal.save(update_fields=["attendance_status"])
+        journal.is_auto_absence = False
+        journal.save(update_fields=["attendance_status", "is_auto_absence"])
 
         existing = LessonGrade.objects.select_for_update().filter(
             electronic_journal=journal,

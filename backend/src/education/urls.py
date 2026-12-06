@@ -1,6 +1,12 @@
 """Маршруты API учебного процесса."""
 from django.urls import path
 
+from src.education.client_learning_views import (
+    ClientLearningLessonsListView,
+    ClientLearningOverviewView,
+    ClientPlannedAbsenceCreateView,
+    ClientPlannedAbsenceRevokeView,
+)
 from src.education.group_schedule_views import (
     GroupEligibleClientsView,
     GroupMemberDeleteView,
@@ -125,6 +131,26 @@ urlpatterns = [
         "schedule/occupancy/",
         ScheduleOccupancyGridView.as_view(),
         name="schedule-occupancy-grid",
+    ),
+    path(
+        "clients/<int:client_id>/learning/",
+        ClientLearningOverviewView.as_view(),
+        name="client-learning-overview",
+    ),
+    path(
+        "clients/<int:client_id>/learning/lessons/",
+        ClientLearningLessonsListView.as_view(),
+        name="client-learning-lessons",
+    ),
+    path(
+        "clients/<int:client_id>/absences/",
+        ClientPlannedAbsenceCreateView.as_view(),
+        name="client-planned-absence-create",
+    ),
+    path(
+        "absences/<int:absence_id>/revoke/",
+        ClientPlannedAbsenceRevokeView.as_view(),
+        name="client-planned-absence-revoke",
     ),
     path("study-plans/", StudyPlanListCreateView.as_view(), name="study-plan-list-create"),
     path("study-plans/<int:pk>/", StudyPlanDetailView.as_view(), name="study-plan-detail"),
