@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ChevronDown,
@@ -7,13 +7,14 @@ import {
   Plus,
   X,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Button,
   ConfirmDialog,
   createStudyPlan,
   EquipmentPickerModal,
   extractApiError,
+  getStudyPlanById,
   Input,
   padTwo,
   type StudyPlanCreatePayload,
@@ -90,10 +91,22 @@ function isValidHttpUrl(raw: string): boolean {
 /** Страница создания нового учебного плана с конструктором программы уроков и заданий. */
 export function StudyPlanCreatePage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const toast = useToast();
   const { languages, levels, ageCategories, classroomEquipment } =
     useDictionaries();
+
+  const copyFromRaw = searchParams.get("copyFrom");
+  const copyFromId = copyFromRaw ? Number(copyFromRaw) : NaN;
+  const isCopyMode = Number.isFinite(copyFromId) && copyFromId > 0;
+  const prefilledFromIdRef = React.useRef<number | null>(null);
+
+  const sourcePlanQuery = useQuery({
+    queryKey: ["education", "study-plans", "detail", copyFromId],
+    queryFn: () => getStudyPlanById(copyFromId),
+    enabled: isCopyMode,
+  });
 
   const [name, setName] = React.useState("");
   const [code, setCode] = React.useState("");
@@ -113,6 +126,59 @@ export function StudyPlanCreatePage() {
   const [cancelConfirmOpen, setCancelConfirmOpen] = React.useState(false);
   const [createConfirmOpen, setCreateConfirmOpen] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  // Предзаполняем конструктор данными родительского плана при открытии в режиме копирования
+  React.useEffect(() => {
+    const src = sourcePlanQuery.data;
+    if (!isCopyMode || !src || prefilledFromIdRef.current === src.id) return;
+    prefilledFromIdRef.current = src.id;
+
+    const nameSuffix = " (копия)";
+    const codeSuffix = "-copy";
+    setName(`${src.name.slice(0, 255 - nameSuffix.length)}${nameSuffix}`);
+    setCode(`${src.code.slice(0, 64 - codeSuffix.length)}${codeSuffix}`);
+    setLanguageId(String(src.language));
+    setLevelId(String(src.level));
+    setAgeCategoryId(String(src.age_category));
+    setMaxStudents(src.max_students !== null ? String(src.max_students) : "");
+    setDescription(src.description ?? "");
+    setSelectedEquipmentIds(src.equipment.map((eq) => eq.equipment_type));
+    setLessons(
+      src.lessons.length > 0
+        ? src.lessons.map((lesson, idx) => ({
+            id: makeUid(),
+            topic: lesson.topic,
+            description: lesson.description ?? "",
+            collapsed: idx > 0,
+            links: lesson.links.map((l) => ({
+              id: makeUid(),
+              title: l.title,
+              url: l.url,
+            })),
+            homeworks: lesson.homeworks.map((hw) => ({
+              id: makeUid(),
+              title: hw.title,
+              description: hw.description ?? "",
+              links: hw.links.map((l) => ({
+                id: makeUid(),
+                title: l.title,
+                url: l.url,
+              })),
+            })),
+            checkpoints: lesson.checkpoints.map((cp) => ({
+              id: makeUid(),
+              title: cp.title,
+              description: cp.description ?? "",
+              links: cp.links.map((l) => ({
+                id: makeUid(),
+                title: l.title,
+                url: l.url,
+              })),
+            })),
+          }))
+        : [createEmptyLesson()],
+    );
+  }, [isCopyMode, sourcePlanQuery.data]);
 
   const equipmentOptions = classroomEquipment.data ?? [];
   const selectedEquipmentItems = React.useMemo(() => {
@@ -335,6 +401,32 @@ export function StudyPlanCreatePage() {
     setLessons((prev) => prev.filter((item) => item.id !== lessonId));
   };
 
+  if (isCopyMode && sourcePlanQuery.isLoading) {
+    return (
+      <section className="rounded-[16px] border border-[#ebe8df] bg-white p-8 text-center text-[14px] text-[#737875]">
+        Загрузка данных родительского учебного плана...
+      </section>
+    );
+  }
+
+  if (isCopyMode && (sourcePlanQuery.isError || !sourcePlanQuery.data)) {
+    return (
+      <section className="space-y-4 rounded-[16px] border border-[#ebe8df] bg-white p-8 text-center">
+        <p className="text-[14px] text-[#c0392b]">
+          Не удалось загрузить родительский учебный план для копирования.
+        </p>
+        <Button
+          type="button"
+          variant="secondary"
+          size="md"
+          onClick={() => navigate("/study-plans")}
+        >
+          К списку учебных планов
+        </Button>
+      </section>
+    );
+  }
+
   return (
     <section className="space-y-5 pb-10">
       <div className="flex flex-wrap items-center gap-2">
@@ -347,8 +439,15 @@ export function StudyPlanCreatePage() {
         </Link>
         <span className="text-[14px] text-[#a6a8a6]">/</span>
         <h1 className="text-[22px] font-bold text-[#1c211f]">
-          Создание учебного плана
+          {isCopyMode
+            ? "Создание копии учебного плана"
+            : "Создание учебного плана"}
         </h1>
+        {isCopyMode && sourcePlanQuery.data && (
+          <span className="text-[13px] text-[#737875]">
+            · на основе «{sourcePlanQuery.data.name}»
+          </span>
+        )}
       </div>
 
       <form onSubmit={handleOpenCreateConfirm} className="space-y-5">

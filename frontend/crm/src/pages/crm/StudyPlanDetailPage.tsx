@@ -7,7 +7,6 @@ import {
   ArchiveButton,
   archiveStudyPlan,
   Button,
-  copyStudyPlan,
   extractApiError,
   formatLessonsCount,
   FilterChip,
@@ -22,10 +21,7 @@ import {
   useToast,
 } from "@lang-school/shared";
 
-import {
-  StudyPlanArchiveModal,
-  StudyPlanCopyModal,
-} from "../../components/StudyPlanModals";
+import { StudyPlanArchiveModal } from "../../components/StudyPlanModals";
 
 type DetailTab = "passport" | "lessons" | "groups";
 
@@ -71,7 +67,6 @@ export function StudyPlanDetailPage() {
     React.useState<HTMLElement | null>(null);
 
   const [archiveModalOpen, setArchiveModalOpen] = React.useState(false);
-  const [copyModalOpen, setCopyModalOpen] = React.useState(false);
 
   const planQuery = useQuery({
     queryKey: ["education", "study-plans", "detail", planId],
@@ -124,22 +119,6 @@ export function StudyPlanDetailPage() {
     onError: (err) => {
       toast.error(
         extractApiError(err, "Не удалось архивировать учебный план."),
-      );
-    },
-  });
-
-  const copyMutation = useMutation({
-    mutationFn: (payload: { name: string; code: string }) =>
-      copyStudyPlan(planId, payload),
-    onSuccess: (created) => {
-      toast.success("Копия учебного плана создана.");
-      setCopyModalOpen(false);
-      invalidateAll();
-      navigate(`/study-plans/${created.id}`);
-    },
-    onError: (err) => {
-      toast.error(
-        extractApiError(err, "Не удалось создать копию учебного плана."),
       );
     },
   });
@@ -213,7 +192,7 @@ export function StudyPlanDetailPage() {
               variant="secondary"
               size="sm"
               leadingIcon={<Copy className="size-3.5" />}
-              onClick={() => setCopyModalOpen(true)}
+              onClick={() => navigate(`/study-plans/new?copyFrom=${plan.id}`)}
             >
               Сделать копию
             </Button>
@@ -673,14 +652,6 @@ export function StudyPlanDetailPage() {
         plan={plan}
         loading={archiveMutation.isPending}
         onConfirm={() => archiveMutation.mutate()}
-      />
-
-      <StudyPlanCopyModal
-        open={copyModalOpen}
-        onOpenChange={setCopyModalOpen}
-        plan={plan}
-        loading={copyMutation.isPending}
-        onSubmit={(values) => copyMutation.mutate(values)}
       />
     </section>
   );

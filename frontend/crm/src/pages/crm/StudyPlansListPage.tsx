@@ -6,7 +6,6 @@ import {
   AnchoredDropdown,
   archiveStudyPlan,
   Button,
-  copyStudyPlan,
   DataTable,
   type DataTableColumn,
   extractApiError,
@@ -24,7 +23,6 @@ import {
 
 import {
   StudyPlanArchiveModal,
-  StudyPlanCopyModal,
   StudyPlanFiltersDropdown,
 } from "../../components/StudyPlanModals";
 
@@ -47,9 +45,6 @@ export function StudyPlansListPage() {
 
   const [archiveTarget, setArchiveTarget] =
     React.useState<StudyPlanListItem | null>(null);
-  const [copyTarget, setCopyTarget] = React.useState<StudyPlanListItem | null>(
-    null,
-  );
   const [actionsMenu, setActionsMenu] = React.useState<{
     plan: StudyPlanListItem;
     anchorEl: HTMLElement;
@@ -90,27 +85,6 @@ export function StudyPlansListPage() {
     onError: (err) => {
       toast.error(
         extractApiError(err, "Не удалось архивировать учебный план."),
-      );
-    },
-  });
-
-  const copyMutation = useMutation({
-    mutationFn: ({
-      id,
-      payload,
-    }: {
-      id: number;
-      payload: { name: string; code: string };
-    }) => copyStudyPlan(id, payload),
-    onSuccess: (created) => {
-      toast.success("Копия учебного плана создана.");
-      setCopyTarget(null);
-      invalidatePlans();
-      navigate(`/study-plans/${created.id}`);
-    },
-    onError: (err) => {
-      toast.error(
-        extractApiError(err, "Не удалось создать копию учебного плана."),
       );
     },
   });
@@ -371,8 +345,9 @@ export function StudyPlansListPage() {
                 label: "Сделать копию",
                 icon: <Copy className="size-4" />,
                 onClick: () => {
-                  setCopyTarget(actionsMenu.plan);
+                  const targetId = actionsMenu.plan.id;
                   setActionsMenu(null);
+                  navigate(`/study-plans/new?copyFrom=${targetId}`);
                 },
               },
               ...(actionsMenu.plan.is_active
@@ -404,20 +379,6 @@ export function StudyPlansListPage() {
         onConfirm={() => {
           if (archiveTarget) {
             archiveMutation.mutate(archiveTarget.id);
-          }
-        }}
-      />
-
-      <StudyPlanCopyModal
-        open={Boolean(copyTarget)}
-        onOpenChange={(open) => {
-          if (!open) setCopyTarget(null);
-        }}
-        plan={copyTarget}
-        loading={copyMutation.isPending}
-        onSubmit={(values) => {
-          if (copyTarget) {
-            copyMutation.mutate({ id: copyTarget.id, payload: values });
           }
         }}
       />
