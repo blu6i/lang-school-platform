@@ -787,7 +787,7 @@ export function StudyGroupSchedulesTab({
             <h3 className="text-[15px] font-semibold text-[#1a202c]">
               Ближайшие занятия
             </h3>
-            <div className="flex max-h-[540px] flex-col gap-2.5 overflow-y-auto pr-1">
+            <div className="flex max-h-[540px] flex-col gap-2.5 overflow-y-auto pr-3">
               {schedules.map((item) => {
                 const isSelected = item.id === selectedScheduleId;
                 return (
