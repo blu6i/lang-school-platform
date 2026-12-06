@@ -10,13 +10,15 @@ export interface AttendanceStatusBadgeProps {
   compact?: boolean;
 }
 
-const ATTENDANCE_STATUS_CONFIG: Record<
-  ClientLearningLessonRow["attendance_status"],
-  {
-    label: string;
-    badgeClass: string;
-    icon: "present" | "absent_excused" | "absent_unexcused";
-  }
+const ATTENDANCE_STATUS_CONFIG: Partial<
+  Record<
+    ClientLearningLessonRow["attendance_status"],
+    {
+      label: string;
+      badgeClass: string;
+      icon: "present" | "absent_excused" | "absent_unexcused";
+    }
+  >
 > = {
   present: {
     label: "Присутствовал",
@@ -35,6 +37,12 @@ const ATTENDANCE_STATUS_CONFIG: Record<
   },
 };
 
+const DEFAULT_ATTENDANCE_CONFIG = {
+  label: "Отсутствовал",
+  badgeClass: "bg-[#fdf2f2] text-[#c0392b]",
+  icon: "absent_unexcused" as const,
+};
+
 /**
  * Отображает визуальный бейдж статуса посещаемости занятия учеником.
  * @param props Свойства компонента бейджа посещаемости.
@@ -43,9 +51,7 @@ export function AttendanceStatusBadge({
   status,
   compact = false,
 }: AttendanceStatusBadgeProps) {
-  const config =
-    ATTENDANCE_STATUS_CONFIG[status] ??
-    ATTENDANCE_STATUS_CONFIG.absent_unexcused;
+  const config = ATTENDANCE_STATUS_CONFIG[status] ?? DEFAULT_ATTENDANCE_CONFIG;
 
   return (
     <span
