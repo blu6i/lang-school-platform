@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Edit3, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, Edit3, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import {
   addClassroomEquipmentLink,
@@ -862,7 +862,7 @@ export function ClassroomDetailPage() {
                           aria-label={`Удалить ${item.equipment_name}`}
                           onClick={() => removeEquipmentMutation.mutate(item.id)}
                         >
-                          <X className="size-4" />
+                          <Trash2 className="size-4" />
                         </IconButton>
                       </div>
                     )}

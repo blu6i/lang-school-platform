@@ -5,7 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Plus,
-  X,
+  Trash2,
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -832,7 +832,7 @@ export function StudyPlanCreatePage() {
                                     }))
                                   }
                                 >
-                                  <X className="size-4" />
+                                  <Trash2 className="size-4" />
                                 </Button>
                               </div>
                             ))}
@@ -1055,7 +1055,7 @@ export function StudyPlanCreatePage() {
                                         }))
                                       }
                                     >
-                                      <X className="size-4" />
+                                      <Trash2 className="size-4" />
                                     </Button>
                                   </div>
                                 ))}
@@ -1282,7 +1282,7 @@ export function StudyPlanCreatePage() {
                                         }))
                                       }
                                     >
-                                      <X className="size-4" />
+                                      <Trash2 className="size-4" />
                                     </Button>
                                   </div>
                                 ))}

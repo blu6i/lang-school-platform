@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, X } from "lucide-react";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   addClassroomEquipmentLink,
@@ -254,7 +254,7 @@ export function ClassroomCreatePage() {
                         )
                       }
                     >
-                      <X className="size-4" />
+                      <Trash2 className="size-4" />
                     </IconButton>
                   </div>
                 </div>
