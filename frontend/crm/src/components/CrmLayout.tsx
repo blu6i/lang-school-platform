@@ -38,6 +38,12 @@ const NAV_GROUPS: NavGroup[] = [
         icon: figmaIcons.inbox,
         roles: MANAGER_ROLES,
       },
+      {
+        label: "Расписание и календарь",
+        to: "/schedule",
+        icon: figmaIcons.calendar,
+        roles: ["admin", "manager", "teacher"],
+      },
     ],
   },
   {
