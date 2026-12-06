@@ -68,9 +68,11 @@ export {
 export {
   Button,
   buttonVariants,
+  CollapseToggleButton,
   IconButton,
   iconButtonVariants,
   type ButtonProps,
+  type CollapseToggleButtonProps,
   type IconButtonProps,
 } from "./shared/ui/button";
 export {

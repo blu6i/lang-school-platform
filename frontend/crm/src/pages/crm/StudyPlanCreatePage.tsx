@@ -10,6 +10,7 @@ import {
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Button,
+  CollapseToggleButton,
   ConfirmDialog,
   createStudyPlan,
   EquipmentPickerModal,
@@ -675,19 +676,15 @@ export function StudyPlanCreatePage() {
                         </Button>
                       </div>
 
-                      <Button
-                        type="button"
-                        variant="tertiary"
-                        size="sm"
+                      <CollapseToggleButton
+                        collapsed={lesson.collapsed}
                         onClick={() =>
                           updateLesson(lesson.id, (prev) => ({
                             ...prev,
                             collapsed: !prev.collapsed,
                           }))
                         }
-                      >
-                        {lesson.collapsed ? "Развернуть" : "Свернуть"}
-                      </Button>
+                      />
                     </div>
 
                     {!lesson.collapsed && (

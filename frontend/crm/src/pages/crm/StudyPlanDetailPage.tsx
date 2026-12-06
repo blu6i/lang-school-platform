@@ -7,6 +7,7 @@ import {
   ArchiveButton,
   archiveStudyPlan,
   Button,
+  CollapseToggleButton,
   extractApiError,
   formatLessonsCount,
   FilterChip,
@@ -363,14 +364,10 @@ export function StudyPlanDetailPage() {
                       <p className="text-[14px] font-semibold text-[#1c211f]">
                         Урок № {padTwo(lesson.lesson_number)} · {lesson.topic}
                       </p>
-                      <Button
-                        type="button"
-                        variant="tertiary"
-                        size="sm"
+                      <CollapseToggleButton
+                        collapsed={!isExpanded}
                         onClick={() => toggleLesson(lesson.id)}
-                      >
-                        {isExpanded ? "Свернуть" : "Развернуть"}
-                      </Button>
+                      />
                     </div>
 
                     {isExpanded && (

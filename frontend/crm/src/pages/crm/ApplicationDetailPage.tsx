@@ -2,8 +2,6 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Copy,
   Eye,
@@ -19,6 +17,7 @@ import {
   addApplicationNote,
   type ApplicationStatus,
   Button,
+  CollapseToggleButton,
   createClientChild,
   createClientFromApplication,
   duplicateApplication,
@@ -671,21 +670,10 @@ export function ApplicationDetailPage() {
 
             {items.length > 3 && (
               <div className="flex justify-end">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
+                <CollapseToggleButton
+                  collapsed={!showAllRelated}
                   onClick={() => setShowAllRelated((prev) => !prev)}
-                  trailingIcon={
-                    showAllRelated ? (
-                      <ChevronUp className="size-4" />
-                    ) : (
-                      <ChevronDown className="size-4" />
-                    )
-                  }
-                >
-                  {showAllRelated ? "Свернуть" : "Развернуть"}
-                </Button>
+                />
               </div>
             )}
           </div>

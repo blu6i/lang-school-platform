@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 
 import { cn } from "../lib/utils";
 
@@ -175,3 +175,38 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
   },
 );
 IconButton.displayName = "IconButton";
+
+export interface CollapseToggleButtonProps
+  extends Omit<IconButtonProps, "icon" | "variant"> {
+  collapsed: boolean;
+  collapsedLabel?: string;
+  expandedLabel?: string;
+}
+
+/** Ghost-кнопка-иконка для сворачивания и разворачивания секций и карточек. */
+export function CollapseToggleButton({
+  collapsed,
+  collapsedLabel = "Развернуть",
+  expandedLabel = "Свернуть",
+  size = "sm",
+  ...props
+}: CollapseToggleButtonProps) {
+  const label = collapsed ? collapsedLabel : expandedLabel;
+  return (
+    <IconButton
+      type="button"
+      variant="ghost"
+      size={size}
+      aria-label={label}
+      title={label}
+      icon={
+        collapsed ? (
+          <ChevronDown className="size-4" />
+        ) : (
+          <ChevronUp className="size-4" />
+        )
+      }
+      {...props}
+    />
+  );
+}

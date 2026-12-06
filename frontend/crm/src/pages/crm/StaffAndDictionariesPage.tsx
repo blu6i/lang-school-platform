@@ -1,8 +1,6 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronDown,
-  ChevronUp,
   Edit3,
   Plus,
   Trash2,
@@ -12,6 +10,7 @@ import {
   AnchoredDropdown,
   type BellSchedule,
   Button,
+  CollapseToggleButton,
   type ContactType,
   type ContactValidationType,
   createAgeCategory,
@@ -204,18 +203,10 @@ function DictionaryTableCard<TRow extends { id: number }>({
           >
             Добавить запись
           </Button>
-          <button
-            type="button"
+          <CollapseToggleButton
+            collapsed={collapsed}
             onClick={() => setCollapsed((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-1.5 py-1 text-[12px] font-medium text-[var(--text-secondary,#4a5568)] transition-colors hover:bg-[var(--surface-card-subtle,#faf9f5)] hover:text-[var(--text-primary,#1a202c)]"
-          >
-            {collapsed ? (
-              <ChevronDown className="size-3.5" />
-            ) : (
-              <ChevronUp className="size-3.5" />
-            )}
-            <span>{collapsed ? "Развернуть" : "Свернуть"}</span>
-          </button>
+          />
         </div>
       </div>
 
