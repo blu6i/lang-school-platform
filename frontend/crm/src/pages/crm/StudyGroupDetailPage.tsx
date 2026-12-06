@@ -13,6 +13,7 @@ import {
   DataTable,
   type DataTableColumn,
   extractApiError,
+  formatLessonTitle,
   formatPhoneDisplay,
   getGroupMembers,
   getStudyGroupDetail,
@@ -501,7 +502,7 @@ export function StudyGroupDetailPage() {
                     <div className="flex flex-col gap-0.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-[#1a202c]">
-                          Урок № {item.lesson_number ?? "—"} · {item.topic}
+                          {formatLessonTitle(item.lesson_number, item.topic)}
                         </span>
                         {item.is_order_violated && (
                           <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#d69e2e]/50 bg-[#fefcbf]/70 px-2 py-0.5 text-[11px] font-medium text-[#975a16]">

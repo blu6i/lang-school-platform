@@ -31,6 +31,7 @@ export {
 export { parseRuDateToIso } from "./shared/lib/date";
 export { useDebouncedValue } from "./shared/lib/useDebouncedValue";
 export { formatLessonsCount } from "./shared/lib/plural";
+export { formatLessonTitle } from "./shared/lib/lesson";
 export {
   ActivityCalendar,
   ActivityDayCell,

@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
   extractApiError,
+  formatLessonTitle,
   getBellSchedules,
   getGroupSchedules,
   getTeachers,
@@ -245,7 +246,7 @@ export function RescheduleLessonModal({
 
           <div className="flex flex-col gap-1 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
             <span className="text-[14px] font-semibold text-[#1a202c]">
-              Урок № {schedule.lesson_number ?? "—"} · {schedule.topic}
+              {formatLessonTitle(schedule.lesson_number, schedule.topic)}
             </span>
             <span className="text-[12px] text-[#718096]">
               Текущая дата: {formatDateRu(schedule.scheduled_start_at)} ·{" "}
@@ -443,7 +444,7 @@ export function CancelLessonModal({
 
           <div className="flex flex-col gap-1 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
             <span className="text-[14px] font-semibold text-[#1a202c]">
-              Урок № {schedule.lesson_number ?? "—"} · {schedule.topic}
+              {formatLessonTitle(schedule.lesson_number, schedule.topic)}
             </span>
             <span className="text-[12px] text-[#718096]">
               {formatDateRu(schedule.scheduled_start_at)} ·{" "}
@@ -562,7 +563,7 @@ export function RestoreLessonModal({
 
           <div className="flex flex-col gap-1 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
             <span className="text-[14px] font-semibold text-[#1a202c]">
-              Урок № {schedule.lesson_number ?? "—"} · {schedule.topic}
+              {formatLessonTitle(schedule.lesson_number, schedule.topic)}
             </span>
             <span className="text-[12px] text-[#718096]">
               Прежний слот: {formatDateRu(schedule.scheduled_start_at)} ·{" "}
@@ -811,7 +812,7 @@ export function StudyGroupSchedulesTab({
                             : "text-[13px] font-semibold text-[#1a202c]"
                         }
                       >
-                        Урок № {item.lesson_number ?? "—"} · {item.topic}
+                        {formatLessonTitle(item.lesson_number, item.topic)}
                       </span>
                       <StatusBadge
                         status={
@@ -857,8 +858,10 @@ export function StudyGroupSchedulesTab({
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-[18px] font-bold text-[#1a202c]">
-                    Урок № {selectedLesson.lesson_number ?? "—"} ·{" "}
-                    {selectedLesson.topic}
+                    {formatLessonTitle(
+                      selectedLesson.lesson_number,
+                      selectedLesson.topic,
+                    )}
                   </h3>
                   <StatusBadge
                     status={
