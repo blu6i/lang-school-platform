@@ -108,26 +108,34 @@ export function OccupancyMatrixGrid({
 
       {/* Прокручиваемая матрица */}
       <div className="overflow-x-auto rounded-[12px] border border-[#ebe8df] bg-white">
-        <table className="w-full border-collapse text-left">
+        <table className="w-full border-separate border-spacing-0 text-left">
           <thead>
-            <tr className="border-b border-[#ebe8df] bg-[#faf9f5]">
-              <th className="sticky left-0 z-10 min-w-[200px] border-r border-[#ebe8df] bg-[#faf9f5] px-4 py-3 text-[12px] font-semibold text-[#718096]">
+            <tr>
+              <th className="sticky left-0 z-10 min-w-[200px] border-b border-[#ebe8df] bg-[#faf9f5] px-4 py-3 text-[12px] font-semibold text-[#718096] shadow-[1px_0_0_0_#ebe8df]">
                 {rowHeaderLabel}
               </th>
               {bellSlots.map((slot) => (
                 <th
                   key={slot.id}
-                  className="min-w-[148px] px-2.5 py-3 text-center text-[12px] font-semibold text-[#718096]"
+                  className="min-w-[148px] border-b border-[#ebe8df] bg-[#faf9f5] px-2.5 py-3 text-center text-[12px] font-semibold text-[#718096]"
                 >
                   {slot.start_time} - {slot.end_time}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#ebe8df]">
-            {rows.map((row) => (
+          <tbody>
+            {rows.map((row, rowIdx) => {
+              const rowBorderClass =
+                rowIdx < rows.length - 1 ? "border-b border-[#ebe8df]" : "";
+              return (
               <tr key={row.id} className="hover:bg-[#faf9f5]/40">
-                <td className="sticky left-0 z-10 border-r border-[#ebe8df] bg-white px-4 py-3">
+                <td
+                  className={cn(
+                    "sticky left-0 z-10 bg-white px-4 py-3 shadow-[1px_0_0_0_#ebe8df]",
+                    rowBorderClass,
+                  )}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[14px] font-semibold text-[#1a202c]">
                       {row.title}
@@ -145,7 +153,7 @@ export function OccupancyMatrixGrid({
                   const primary = cellLessons[0];
                   if (!primary) {
                     return (
-                      <td key={slot.id} className="p-2">
+                      <td key={slot.id} className={cn("p-2", rowBorderClass)}>
                         <div className="flex h-[68px] items-center justify-center rounded-[8px] border border-[#ebe8df] bg-[#faf9f5] text-[12px] font-medium text-[#9ca3af]">
                           Свободно
                         </div>
@@ -163,7 +171,7 @@ export function OccupancyMatrixGrid({
                     : String(primary.enrolled_count);
 
                   return (
-                    <td key={slot.id} className="p-2">
+                    <td key={slot.id} className={cn("p-2", rowBorderClass)}>
                       <button
                         type="button"
                         onClick={() => onLessonClick(primary)}
@@ -195,7 +203,8 @@ export function OccupancyMatrixGrid({
                   );
                 })}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
