@@ -13,6 +13,8 @@ import {
   DataTable,
   type DataTableColumn,
   extractApiError,
+  formatIsoDateRu,
+  formatIsoDateTimeRu,
   formatLessonTitle,
   formatPhoneDisplay,
   getGroupMembers,
@@ -49,36 +51,6 @@ function formatAgeRu(age: number | null): string {
   if (mod10 === 1) return `${age} год`;
   if (mod10 >= 2 && mod10 <= 4) return `${age} года`;
   return `${age} лет`;
-}
-
-/**
- * Форматирует ISO-дату в русскоязычный формат (ДД.ММ.ГГГГ).
- *
- * @param iso Дата в формате ISO.
- */
-function formatDateRu(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("ru-RU");
-}
-
-/**
- * Форматирует ISO-дату и время в русскоязычное представление (ДД.ММ.ГГГГ, ЧЧ:ММ).
- *
- * @param iso Дата и время в формате ISO.
- */
-function formatDateTimeRu(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("ru-RU", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 /** Страница карточки учебной группы с паспортом, составом, расписанием и журналом. */
@@ -251,7 +223,7 @@ export function StudyGroupDetailPage() {
       header: "Дата зачисления",
       render: (row) => (
         <span className="text-[var(--text-primary,#1a202c)]">
-          {formatDateRu(row.enrolled_at)}
+          {formatIsoDateRu(row.enrolled_at)}
         </span>
       ),
     },
@@ -528,12 +500,12 @@ export function StudyGroupDetailPage() {
                         )}
                       </div>
                       <span className="text-[12px] text-[#718096]">
-                        Новое время: {formatDateTimeRu(item.scheduled_start_at)} ·{" "}
+                        Новое время: {formatIsoDateTimeRu(item.scheduled_start_at)} ·{" "}
                         {item.classroom_name || "—"} · {item.teacher_name || "—"}
                       </span>
                       {item.previous_scheduled_start && (
                         <span className="text-[12px] text-[#718096]">
-                          Ранее: {formatDateTimeRu(item.previous_scheduled_start)} ·{" "}
+                          Ранее: {formatIsoDateTimeRu(item.previous_scheduled_start)} ·{" "}
                           {item.previous_classroom_name || "—"}
                         </span>
                       )}

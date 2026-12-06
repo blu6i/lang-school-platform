@@ -23,6 +23,8 @@ import {
   deleteTeacherQualification,
   extractApiError,
   FilterChip,
+  formatIsoDateRu,
+  formatIsoDateTimeRu,
   formatPhoneDisplay,
   formatPhoneMask,
   formatUserFullName,
@@ -54,36 +56,6 @@ import {
 } from "../../components/TeacherModals";
 
 type DetailTabId = "passport" | "availability" | "groups";
-
-/**
- * Форматирует ISO-дату в русскоязычный формат (ДД.ММ.ГГГГ).
- *
- * @param iso Дата в формате ISO.
- */
-function formatDateRu(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("ru-RU");
-}
-
-/**
- * Форматирует ISO-дату и время в русскоязычное представление (ДД.ММ.ГГГГ, ЧЧ:ММ).
- *
- * @param iso Дата и время в формате ISO.
- */
-function formatDateTimeRu(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("ru-RU", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 /**
  * Форматирует возраст в годах с корректным русскоязычным склонением.
@@ -198,7 +170,7 @@ export function TeacherDetailPage() {
     setLastName(t.last_name);
     setFirstName(t.first_name);
     setMiddleName(t.middle_name ?? "");
-    setBirthDate(t.birth_date ? formatDateRu(t.birth_date) : "");
+    setBirthDate(t.birth_date ? formatIsoDateRu(t.birth_date, "") : "");
     setPhone(t.phone ? formatPhoneMask(t.phone) : "");
     setEmail(t.email ?? "");
     setEditingPersonal(true);
@@ -438,9 +410,9 @@ export function TeacherDetailPage() {
                     ? "Действующий больничный"
                     : "Действующий отпуск"}
                   :{" "}
-                  {formatDateTimeRu(teacher.active_unavailability.unavailable_from)}{" "}
+                  {formatIsoDateTimeRu(teacher.active_unavailability.unavailable_from)}{" "}
                   —{" "}
-                  {formatDateTimeRu(teacher.active_unavailability.unavailable_to)}
+                  {formatIsoDateTimeRu(teacher.active_unavailability.unavailable_to)}
                 </span>
                 {teacher.active_unavailability.description && (
                   <span className="text-[13px] text-[#718096]">
@@ -572,7 +544,7 @@ export function TeacherDetailPage() {
                   <span className="text-[12px] text-[#718096]">Дата рождения</span>
                   <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#1a202c]">
                     <Calendar className="size-4 text-[#718096]" />
-                    {teacher.birth_date ? formatDateRu(teacher.birth_date) : "—"}
+                    {teacher.birth_date ? formatIsoDateRu(teacher.birth_date) : "—"}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">

@@ -18,6 +18,42 @@ export function parseRuDateToIso(raw: string): string | null {
 }
 
 /**
+ * Форматирует ISO-дату в русскоязычный формат `ДД.ММ.ГГГГ`.
+ * @param value Строка даты в формате ISO или пустое значение.
+ * @param fallback Запасная строка для пустого значения (по умолчанию `"—"`).
+ */
+export function formatIsoDateRu(
+  value: string | null | undefined,
+  fallback = "—",
+): string {
+  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("ru-RU");
+}
+
+/**
+ * Форматирует ISO-дату и время в русскоязычное представление `ДД.ММ.ГГГГ, ЧЧ:ММ`.
+ * @param value Строка даты и времени в формате ISO или пустое значение.
+ * @param fallback Запасная строка для пустого значения (по умолчанию `"—"`).
+ */
+export function formatIsoDateTimeRu(
+  value: string | null | undefined,
+  fallback = "—",
+): string {
+  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/**
  * Форматирует локальный объект `Date` в календарную строку `YYYY-MM-DD` без смещения часового пояса.
  * @param date Локальная дата.
  */
@@ -26,4 +62,40 @@ export function toIsoDateLocal(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+/**
+ * Форматирует ISO-дату в русскоязычный формат `ДД.ММ.ГГГГ`.
+ * @param value Строка даты в формате ISO или пустое значение.
+ * @param fallback Запасная строка для пустого значения (по умолчанию `"—"`).
+ */
+export function formatIsoDateRu(
+  value: string | null | undefined,
+  fallback = "—",
+): string {
+  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("ru-RU");
+}
+
+/**
+ * Форматирует ISO-дату и время в русскоязычное представление `ДД.ММ.ГГГГ, ЧЧ:ММ`.
+ * @param value Строка даты и времени в формате ISO или пустое значение.
+ * @param fallback Запасная строка для пустого значения (по умолчанию `"—"`).
+ */
+export function formatIsoDateTimeRu(
+  value: string | null | undefined,
+  fallback = "—",
+): string {
+  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }

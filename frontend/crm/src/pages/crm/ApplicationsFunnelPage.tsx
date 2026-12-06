@@ -11,6 +11,7 @@ import {
   type DataTableColumn,
   duplicateApplication,
   extractApiError,
+  formatIsoDateTimeRu,
   getApplicationsList,
   type GroupApplication,
   RowActionsMenu,
@@ -47,24 +48,6 @@ const APPLICATION_TYPE_MAP: Record<
   cabinet: { title: "Повторная", subtitle: "Заявка через ЛК клиента" },
   crm: { title: "Повторная", subtitle: "Заявка через CRM" },
 };
-
-/**
- * Форматирует ISO-дату и время в русскоязычное представление (ДД.ММ.ГГГГ, ЧЧ:ММ).
- *
- * @param iso Дата и время в формате ISO.
- */
-function formatDateTimeRu(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("ru-RU", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 /** Страница воронки заявок с фильтрацией по статусам, поиском и быстрыми действиями. */
 export function ApplicationsFunnelPage() {
@@ -171,7 +154,7 @@ export function ApplicationsFunnelPage() {
               {name || "—"}
             </span>
             <span className="text-[12px] text-[var(--text-muted,#718096)]">
-              {formatDateTimeRu(row.submitted_at)}
+              {formatIsoDateTimeRu(row.submitted_at)}
             </span>
           </button>
         );

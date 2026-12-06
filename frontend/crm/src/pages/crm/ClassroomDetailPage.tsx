@@ -16,6 +16,8 @@ import {
   deleteClassroomUnavailability,
   extractApiError,
   FilterChip,
+  formatIsoDateRu,
+  formatIsoDateTimeRu,
   getClassroomAvailability,
   getClassroomById,
   getClassroomGroups,
@@ -54,34 +56,6 @@ function computeNormCapacity(areaRaw: string | null | undefined): number | null 
   const parsed = Number(String(areaRaw).trim().replace(",", "."));
   if (!Number.isFinite(parsed) || parsed <= 0) return null;
   return Math.floor(parsed / SANPIN_NORM_SQM_PER_PERSON);
-}
-
-/**
- * Форматирует ISO-дату в русскоязычный формат (ДД.ММ.ГГГГ).
- *
- * @param iso Дата в формате ISO.
- */
-function formatDateRu(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("ru-RU");
-}
-
-/**
- * Форматирует ISO-дату и время в русскоязычное представление (ДД.ММ.ГГГГ, ЧЧ:ММ).
- *
- * @param iso Дата и время в формате ISO.
- */
-function formatDateTimeRu(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("ru-RU", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 /**
@@ -590,8 +564,8 @@ export function ClassroomDetailPage() {
                     Период недоступности
                   </span>
                   <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
-                    {formatDateRu(activeRepair.unavailable_from)} —{" "}
-                    {formatDateRu(activeRepair.unavailable_to)}
+                    {formatIsoDateRu(activeRepair.unavailable_from)} —{" "}
+                    {formatIsoDateRu(activeRepair.unavailable_to)}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -1061,14 +1035,14 @@ export function ClassroomDetailPage() {
                 key: "created_at",
                 header: "Дата и время",
                 width: "160px",
-                render: (row) => formatDateTimeRu(row.created_at),
+                render: (row) => formatIsoDateTimeRu(row.created_at),
               },
               {
                 key: "period",
                 header: "Период недоступности",
                 width: "210px",
                 render: (row) =>
-                  `${formatDateRu(row.unavailable_from)} — ${formatDateRu(row.unavailable_to)}`,
+                  `${formatIsoDateRu(row.unavailable_from)} — ${formatIsoDateRu(row.unavailable_to)}`,
               },
               {
                 key: "employee",
