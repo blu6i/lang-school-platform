@@ -167,7 +167,19 @@ def _check_interval_collisions(
     teacher: EmployeeProfile,
     bell_slot: BellSchedule | None = None,
 ) -> dict[str, object]:
-    """Проверяет коллизии преподавателя и аудитории для заданного интервала времени."""
+    """Проверяет коллизии преподавателя, аудитории, группы и вместимости для интервала.
+
+    Args:
+        schedule (Schedule): Проверяемое занятие (исключается из наложения).
+        slot_start (datetime): Начало проверяемого интервала.
+        slot_end (datetime): Окончание проверяемого интервала.
+        classroom (Classroom): Целевая аудитория.
+        teacher (EmployeeProfile): Целевой преподаватель.
+        bell_slot (BellSchedule | None): Слот звонка (если известен).
+
+    Returns:
+        dict[str, object]: Словарь `has_collisions` и список `collisions`.
+    """
     tz = timezone.get_current_timezone()
     local_start = timezone.localtime(slot_start, tz)
     local_end = timezone.localtime(slot_end, tz)

@@ -403,7 +403,7 @@ export function ScheduleOverviewPage() {
 
   return (
     <section className="space-y-5">
-      {/* Page Header */}
+      {/* Заголовок страницы */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-[28px] font-bold tracking-[-0.02em] text-[#1a202c]">
@@ -415,7 +415,7 @@ export function ScheduleOverviewPage() {
         </div>
       </div>
 
-      {/* Heatmap Calendar */}
+      {/* Тепловой календарь */}
       <ScheduleHeatmapCalendar
         month={month}
         selectedDate={selectedDate}
@@ -426,7 +426,7 @@ export function ScheduleOverviewPage() {
         onSelectDate={setSelectedDate}
       />
 
-      {/* Tabs Switcher */}
+      {/* Переключатель вкладок */}
       <div className="flex flex-wrap items-center gap-2">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
@@ -447,7 +447,7 @@ export function ScheduleOverviewPage() {
         })}
       </div>
 
-      {/* Tab 1: Lessons Table (421:7031) */}
+      {/* Вкладка 1: Таблица уроков (421:7031) */}
       {activeTab === "lessons" && (
         <DataTable<ScheduleOverviewLesson>
           data={lessons}
@@ -557,7 +557,7 @@ export function ScheduleOverviewPage() {
         />
       )}
 
-      {/* Tab 2 & 3: Occupancy Matrices (421:7440) */}
+      {/* Вкладки 2 и 3: Сетки занятости (421:7440) */}
       {(activeTab === "classrooms" || activeTab === "teachers") && (
         <div className="space-y-4 rounded-[12px] border border-[#ebe8df] bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -673,7 +673,7 @@ export function ScheduleOverviewPage() {
         </div>
       )}
 
-      {/* Row Actions Menu */}
+      {/* Меню действий строки */}
       <AnchoredDropdown
         open={Boolean(actionsMenu)}
         anchorEl={actionsMenu?.anchorEl ?? null}

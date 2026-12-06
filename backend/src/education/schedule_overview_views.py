@@ -26,7 +26,14 @@ from src.users.models import EmployeeProfile, EmployeeRole
 
 
 def _teacher_scope(request: Request) -> EmployeeProfile | None:
-    """Возвращает профиль преподавателя, если запрос ограничивается только его уроками."""
+    """Возвращает профиль преподавателя, если запрос ограничивается только его уроками.
+
+    Args:
+        request (Request): Входящий HTTP-запрос DRF.
+
+    Returns:
+        EmployeeProfile | None: Профиль преподавателя или `None` для менеджера/админа.
+    """
     user = request.user
     emp = getattr(user, "employee_profile", None)
     if not user.is_superuser and emp is not None and emp.role == EmployeeRole.TEACHER:
@@ -35,7 +42,14 @@ def _teacher_scope(request: Request) -> EmployeeProfile | None:
 
 
 def _format_fio(emp: EmployeeProfile | None) -> str | None:
-    """Форматирует ФИО сотрудника для отображения в расписании."""
+    """Форматирует ФИО сотрудника для отображения в расписании.
+
+    Args:
+        emp (EmployeeProfile | None): Профиль сотрудника или `None`.
+
+    Returns:
+        str | None: Отформатированное ФИО (или email) либо `None`.
+    """
     if emp is None:
         return None
     u = emp.user
@@ -43,7 +57,15 @@ def _format_fio(emp: EmployeeProfile | None) -> str | None:
 
 
 def _resolve_effective_status(sched: Schedule, now: datetime) -> str:
-    """Вычисляет отображаемый статус занятия с учётом `in_progress`."""
+    """Вычисляет отображаемый статус занятия с учётом `in_progress`.
+
+    Args:
+        sched (Schedule): Запись занятия в расписании.
+        now (datetime): Текущее время с учётом часового пояса.
+
+    Returns:
+        str: Код статуса (`canceled`, `completed`, `in_progress` или `planned`).
+    """
     if sched.status == ScheduleStatus.CANCELED:
         return "canceled"
     if sched.status == ScheduleStatus.COMPLETED:
@@ -54,7 +76,15 @@ def _resolve_effective_status(sched: Schedule, now: datetime) -> str:
 
 
 def _parse_iso_date(raw: str | None, default_date: date) -> date | None:
-    """Парсит дату YYYY-MM-DD или возвращает `None` при неверном формате."""
+    """Парсит дату YYYY-MM-DD или возвращает `None` при неверном формате.
+
+    Args:
+        raw (str | None): Сырая строка даты из query-параметра.
+        default_date (date): Дата по умолчанию, если строка пустая.
+
+    Returns:
+        date | None: Распознанная дата или `None` при ошибке формата.
+    """
     if not raw:
         return default_date
     try:
@@ -64,7 +94,15 @@ def _parse_iso_date(raw: str | None, default_date: date) -> date | None:
 
 
 def _base_day_queryset(target_date: date, teacher_emp: EmployeeProfile | None) -> QuerySet[Schedule]:
-    """Возвращает базовый QuerySet занятий на указанную календарную дату."""
+    """Возвращает базовый QuerySet занятий на указанную календарную дату.
+
+    Args:
+        target_date (date): Целевая календарная дата.
+        teacher_emp (EmployeeProfile | None): Преподаватель для ограничения выборки.
+
+    Returns:
+        QuerySet[Schedule]: Отсортированный QuerySet занятий за день.
+    """
     tz = timezone.get_current_timezone()
     day_start = timezone.make_aware(datetime.combine(target_date, time.min), tz)
     day_end = timezone.make_aware(datetime.combine(target_date, time.max), tz)
@@ -95,7 +133,18 @@ def _serialize_overview_lesson(
     violated_ids: set[int],
     attendance_map: dict[int, tuple[int, int]] | None = None,
 ) -> dict[str, object]:
-    """Сериализует занятие для дневного списка, сетки занятости и модалки урока."""
+    """Сериализует занятие для дневного списка, сетки занятости и модалки урока.
+
+    Args:
+        sched (Schedule): Запись занятия в расписании.
+        now (datetime): Текущее время для расчёта `in_progress`.
+        enrolled_map (dict[int, int]): Карта количества активных учеников по ID группы.
+        violated_ids (set[int]): Множество ID занятий с нарушенным порядком уроков.
+        attendance_map (dict[int, tuple[int, int]] | None): Карта явки `(present, marked)` по ID занятия.
+
+    Returns:
+        dict[str, object]: Словарь сериализованных полей занятия.
+    """
     group = sched.group
     plan = group.study_plan
     enrolled_count = enrolled_map.get(group.id, 0)
@@ -142,7 +191,14 @@ class ScheduleCalendarHeatmapView(APIView):
     permission_classes = (IsManagerOrTeacherRead,)
 
     def get(self, request: Request) -> Response:
-        """Возвращает количество активных (неотменённых) занятий по каждому дню месяца."""
+        """Возвращает количество активных (неотменённых) занятий по каждому дню месяца.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+
+        Returns:
+            Response: JSON с месяцем, максимумом и списком дней.
+        """
         raw_month = (request.query_params.get("month") or "").strip()
         if not raw_month:
             today = timezone.localdate()
@@ -206,7 +262,14 @@ class ScheduleDayLessonsView(APIView):
     permission_classes = (IsManagerOrTeacherRead,)
 
     def get(self, request: Request) -> Response:
-        """Возвращает дневное расписание, счётчики статусов и данные явки."""
+        """Возвращает дневное расписание, счётчики статусов и данные явки.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+
+        Returns:
+            Response: JSON со счётчиками и списком занятий за день.
+        """
         target_date = _parse_iso_date(request.query_params.get("date"), timezone.localdate())
         if target_date is None:
             return Response(
@@ -310,7 +373,14 @@ class ScheduleOccupancyGridView(APIView):
     permission_classes = (IsManagerOrTeacherRead,)
 
     def get(self, request: Request) -> Response:
-        """Возвращает звонки, список аудиторий/преподавателей и занятия на выбранную дату."""
+        """Возвращает звонки, список аудиторий/преподавателей и занятия на выбранную дату.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+
+        Returns:
+            Response: JSON с данными для матриц занятости.
+        """
         target_date = _parse_iso_date(request.query_params.get("date"), timezone.localdate())
         if target_date is None:
             return Response(

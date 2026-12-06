@@ -81,7 +81,7 @@ export function OccupancyMatrixGrid({
 
   return (
     <div className="space-y-4">
-      {/* Legend */}
+      {/* Легенда статусов */}
       <div className="flex flex-wrap items-center gap-4 text-[12px] text-[#4a5568]">
         <span className="text-[#718096]">Статус урока:</span>
         <span className="inline-flex items-center gap-1.5">
@@ -106,7 +106,7 @@ export function OccupancyMatrixGrid({
         </span>
       </div>
 
-      {/* Scrollable Matrix */}
+      {/* Прокручиваемая матрица */}
       <div className="overflow-x-auto rounded-[12px] border border-[#ebe8df] bg-white">
         <table className="w-full border-collapse text-left">
           <thead>

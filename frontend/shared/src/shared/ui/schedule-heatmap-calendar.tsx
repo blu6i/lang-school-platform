@@ -189,7 +189,7 @@ export function ScheduleHeatmapCalendar({
 
   return (
     <div className="space-y-4 rounded-[12px] border border-[#ebe8df] bg-white p-5">
-      {/* Month Controls */}
+      {/* Управление месяцем */}
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
@@ -283,7 +283,7 @@ export function ScheduleHeatmapCalendar({
         )}
       </div>
 
-      {/* Calendar Grid */}
+      {/* Сетка календаря */}
       <div className="overflow-x-auto">
         <div className="min-w-[680px] space-y-2">
           <div className="grid grid-cols-7 gap-2">
@@ -357,7 +357,7 @@ export function ScheduleHeatmapCalendar({
         </div>
       </div>
 
-      {/* Heatmap Legend */}
+      {/* Легенда тепловой карты */}
       <div className="flex items-center justify-end gap-2 pt-1 text-[12px] text-[#718096]">
         <span>Минимум</span>
         <span className="size-3.5 rounded-[3px] border border-[#ebe8df] bg-[#faf9f5]" />
