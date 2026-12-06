@@ -69,6 +69,43 @@ export function formatIsoCalendarDateRu(
 }
 
 /**
+ * Дополняет целое число ведущим нулём до двух знаков.
+ * @param value Исходное число.
+ */
+export function padTwo(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+export interface FormatTimeRangeOptions {
+  /** Разделитель между временем начала и окончания (по умолчанию `"–"`). */
+  separator?: string;
+  /** Запасная строка при некорректной дате (по умолчанию `""`). */
+  fallback?: string;
+}
+
+/**
+ * Форматирует временной интервал между двумя ISO-метками в строку `ЧЧ:ММ<separator>ЧЧ:ММ`.
+ * @param startIso Время начала интервала в формате ISO.
+ * @param endIso Время окончания интервала в формате ISO.
+ * @param options Настройки разделителя и запасного значения.
+ */
+export function formatTimeRange(
+  startIso: string,
+  endIso: string,
+  options: FormatTimeRangeOptions = {},
+): string {
+  const { separator = "–", fallback = "" } = options;
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return fallback;
+  }
+  const formatTime = (date: Date) =>
+    date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  return `${formatTime(start)}${separator}${formatTime(end)}`;
+}
+
+/**
  * Форматирует локальный объект `Date` в календарную строку `YYYY-MM-DD` без смещения часового пояса.
  * @param date Локальная дата.
  */
@@ -128,4 +165,41 @@ export function formatIsoCalendarDateRu(
   const parts = value.split("-");
   if (parts.length !== 3) return value;
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
+
+/**
+ * Дополняет целое число ведущим нулём до двух знаков.
+ * @param value Исходное число.
+ */
+export function padTwo(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+export interface FormatTimeRangeOptions {
+  /** Разделитель между временем начала и окончания (по умолчанию `"–"`). */
+  separator?: string;
+  /** Запасная строка при некорректной дате (по умолчанию `""`). */
+  fallback?: string;
+}
+
+/**
+ * Форматирует временной интервал между двумя ISO-метками в строку `ЧЧ:ММ<separator>ЧЧ:ММ`.
+ * @param startIso Время начала интервала в формате ISO.
+ * @param endIso Время окончания интервала в формате ISO.
+ * @param options Настройки разделителя и запасного значения.
+ */
+export function formatTimeRange(
+  startIso: string,
+  endIso: string,
+  options: FormatTimeRangeOptions = {},
+): string {
+  const { separator = "–", fallback = "" } = options;
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return fallback;
+  }
+  const formatTime = (date: Date) =>
+    date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  return `${formatTime(start)}${separator}${formatTime(end)}`;
 }

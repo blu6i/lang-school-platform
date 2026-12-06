@@ -26,6 +26,7 @@ import {
   DialogTitle,
   extractApiError,
   formatLessonTitle,
+  formatTimeRange,
   getBellSchedules,
   getGroupSchedules,
   getTeachers,
@@ -58,21 +59,6 @@ function formatDateRu(iso: string): string {
     month: "2-digit",
     year: "numeric",
   });
-}
-
-/**
- * Форматирует временной интервал занятия в строку вида «ЧЧ:ММ–ЧЧ:ММ».
- *
- * @param startIso Дата и время начала занятия в формате ISO.
- * @param endIso Дата и время окончания занятия в формате ISO.
- */
-function formatTimeRange(startIso: string, endIso: string): string {
-  const s = new Date(startIso);
-  const e = new Date(endIso);
-  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "";
-  const fmt = (dt: Date) =>
-    dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-  return `${fmt(s)}–${fmt(e)}`;
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   EquipmentPickerModal,
   extractApiError,
   Input,
+  padTwo,
   type StudyPlanCreatePayload,
   Textarea,
   useDictionaries,
@@ -70,15 +71,6 @@ function createEmptyLink(): DraftLink {
 /** Создаёт пустой черновик задания или контрольной точки урока. */
 function createEmptyTask(): DraftTaskItem {
   return { id: makeUid(), title: "", description: "", links: [] };
-}
-
-/**
- * Дополняет целое число ведущим нулём до двух знаков.
- *
- * @param n Исходное число.
- */
-function padTwo(n: number): string {
-  return String(n).padStart(2, "0");
 }
 
 /**

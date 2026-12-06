@@ -17,6 +17,7 @@ import {
   Button,
   DataTable,
   type DataTableColumn,
+  formatTimeRange,
   getScheduleCalendar,
   getScheduleDayLessons,
   getScheduleOccupancy,
@@ -107,21 +108,6 @@ function formatDateGenitiveRu(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   if (!y || !m || !d) return isoDate;
   return `${d} ${MONTH_NAMES_GENITIVE[m - 1]} ${y}`;
-}
-
-/**
- * Форматирует временной интервал между двумя ISO-метками в формат ЧЧ:ММ – ЧЧ:ММ.
- *
- * @param startIso Время начала интервала в формате ISO.
- * @param endIso Время окончания интервала в формате ISO.
- */
-function formatTimeRange(startIso: string, endIso: string): string {
-  const s = new Date(startIso);
-  const e = new Date(endIso);
-  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "—";
-  const fmt = (dt: Date) =>
-    dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-  return `${fmt(s)} – ${fmt(e)}`;
 }
 
 /** Страница «Календарь и расписание» с тепловой картой месяца и вкладками занятости. */
@@ -242,7 +228,10 @@ export function ScheduleOverviewPage() {
       header: "Время",
       render: (row) => (
         <span className="whitespace-nowrap text-[13px] font-medium text-[#1a202c]">
-          {formatTimeRange(row.scheduled_start_at, row.scheduled_end_at)}
+          {formatTimeRange(row.scheduled_start_at, row.scheduled_end_at, {
+            separator: " – ",
+            fallback: "—",
+          })}
         </span>
       ),
     },
