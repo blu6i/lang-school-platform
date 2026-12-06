@@ -127,7 +127,7 @@ export function OccupancyMatrixGrid({
                     className={cn(
                       "min-w-[148px] border-b border-[#ebe8df] px-2.5 py-3 text-center text-[12px] font-semibold transition-colors",
                       isSlotHovered
-                        ? "bg-[#ebf5f0] text-[#2d5a4c]"
+                        ? "bg-[#ebf5f0] text-[#2d5a4c] shadow-[inset_0_-2px_0_0_#2d5a4c]"
                         : "bg-[#faf9f5] text-[#718096]",
                     )}
                   >
@@ -152,8 +152,10 @@ export function OccupancyMatrixGrid({
               >
                 <td
                   className={cn(
-                    "sticky left-0 z-10 px-4 py-3 shadow-[1px_0_0_0_#ebe8df] transition-colors",
-                    isRowHovered ? "bg-[#ebf5f0]" : "bg-white",
+                    "sticky left-0 z-10 px-4 py-3 transition-colors",
+                    isRowHovered
+                      ? "bg-[#ebf5f0] shadow-[1px_0_0_0_#2d5a4c,inset_-1px_0_0_0_#2d5a4c]"
+                      : "bg-white shadow-[1px_0_0_0_#ebe8df]",
                     rowBorderClass,
                   )}
                 >
@@ -191,7 +193,14 @@ export function OccupancyMatrixGrid({
                           rowBorderClass,
                         )}
                       >
-                        <div className="flex h-[68px] items-center justify-center rounded-[8px] border border-[#ebe8df] bg-[#faf9f5] text-[12px] font-medium text-[#9ca3af]">
+                        <div
+                          className={cn(
+                            "flex h-[68px] items-center justify-center rounded-[8px] border bg-[#faf9f5] text-[12px] font-medium text-[#9ca3af] transition-colors",
+                            isRowHovered && isColHovered
+                              ? "border-[#2d5a4c]"
+                              : "border-[#ebe8df]",
+                          )}
+                        >
                           Свободно
                         </div>
                       </td>
