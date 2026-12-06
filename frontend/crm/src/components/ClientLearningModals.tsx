@@ -17,8 +17,6 @@ import {
   type ClientPlannedAbsenceItem,
   cn,
   createClientPlannedAbsence,
-  DateRangePicker,
-  type DateRangeValue,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -37,13 +35,6 @@ function formatDateRuShort(iso: string): string {
   const parts = iso.split("-");
   if (parts.length !== 3) return iso;
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
-}
-
-function toIsoDateLocal(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 function formatLessonsCountRu(count: number): string {
@@ -501,22 +492,21 @@ export function ClientLearningLessonsModal({
   groups,
 }: ClientLearningLessonsModalProps) {
   const [groupFilter, setGroupFilter] = React.useState("");
-  const [dateRange, setDateRange] = React.useState<DateRangeValue>({
-    start: null,
-    end: null,
-  });
+  const [dateFromInput, setDateFromInput] = React.useState("");
+  const [dateToInput, setDateToInput] = React.useState("");
   const [page, setPage] = React.useState(1);
-  const pageSize = 8;
+  const pageSize = 3;
 
   React.useEffect(() => {
     if (!open) return;
     setGroupFilter("");
-    setDateRange({ start: null, end: null });
+    setDateFromInput("");
+    setDateToInput("");
     setPage(1);
   }, [open, category]);
 
-  const dateFrom = dateRange.start ? toIsoDateLocal(dateRange.start) : undefined;
-  const dateTo = dateRange.end ? toIsoDateLocal(dateRange.end) : undefined;
+  const dateFrom = parseRuDateToIso(dateFromInput) ?? undefined;
+  const dateTo = parseRuDateToIso(dateToInput) ?? undefined;
 
   const lessonsQuery = useQuery({
     queryKey: [
@@ -550,6 +540,23 @@ export function ClientLearningLessonsModal({
       ? `${formatLessonsCountRu(totalCount)} (${lessonsQuery.data?.attendance_percent ?? 0}%)`
       : formatLessonsCountRu(totalCount);
 
+  const pageNumbers = React.useMemo(() => {
+    if (totalPages <= 5) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const items: (number | "dots")[] = [1];
+    const start = Math.max(2, page - 1);
+    const end = Math.min(totalPages - 1, page + 1);
+    if (start > 2) items.push("dots");
+    for (let p = start; p <= end; p += 1) items.push(p);
+    if (end < totalPages - 1) items.push("dots");
+    items.push(totalPages);
+    return items;
+  }, [page, totalPages]);
+
+  const startIdx = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endIdx = Math.min(page * pageSize, totalCount);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[700px]">
@@ -575,34 +582,39 @@ export function ClientLearningLessonsModal({
           </DialogHeader>
 
           {/* Фильтры по группе и датам */}
-          <div className="flex flex-wrap items-end gap-3 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-3">
-            <div className="min-w-[180px] flex-1">
-              <Input
-                fieldType="select"
-                label="Группа"
-                value={groupFilter}
-                onChange={(e) => {
-                  setGroupFilter(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Все группы"
-                options={groups.map((g) => ({
-                  value: String(g.id),
-                  label: g.code,
-                }))}
-              />
-            </div>
-            <div className="pt-1">
-              <DateRangePicker
-                label="Период:"
-                showClear
-                value={dateRange}
-                onChange={(next) => {
-                  setDateRange(next);
-                  setPage(1);
-                }}
-              />
-            </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.3fr_1fr_1fr]">
+            <Input
+              fieldType="select"
+              label="Группа"
+              value={groupFilter}
+              onChange={(e) => {
+                setGroupFilter(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Все группы"
+              options={groups.map((g) => ({
+                value: String(g.id),
+                label: g.code,
+              }))}
+            />
+            <Input
+              fieldType="date"
+              label="Дата с"
+              value={dateFromInput}
+              onChange={(e) => {
+                setDateFromInput(e.target.value);
+                setPage(1);
+              }}
+            />
+            <Input
+              fieldType="date"
+              label="Дата по"
+              value={dateToInput}
+              onChange={(e) => {
+                setDateToInput(e.target.value);
+                setPage(1);
+              }}
+            />
           </div>
 
           {/* Список уроков */}
@@ -615,7 +627,7 @@ export function ClientLearningLessonsModal({
               Занятий по выбранным фильтрам не найдено.
             </div>
           ) : (
-            <div className="max-h-[360px] space-y-2.5 overflow-y-auto pr-1">
+            <div className="space-y-2.5">
               {rows.map((row) => (
                 <div
                   key={row.schedule_id}
@@ -644,32 +656,54 @@ export function ClientLearningLessonsModal({
           )}
 
           {/* Пагинация */}
-          {totalCount > pageSize && (
-            <div className="flex items-center justify-between border-t border-[#ebe8df] pt-3 text-[13px] text-[#4a5568]">
+          {totalCount > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-[13px] text-[#718096]">
               <span>
-                Страница {page} из {totalPages} · Всего: {totalCount}
+                Показано {startIdx}–{endIdx} из {totalCount}
               </span>
-              <div className="flex items-center gap-2">
-                <Button
+              <div className="flex items-center gap-1">
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] text-[#4a5568] hover:bg-[#f1efea] disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label="Предыдущая страница"
                 >
                   <ChevronLeft className="size-4" />
-                  <span>Назад</span>
-                </Button>
-                <Button
+                </button>
+                {pageNumbers.map((item, idx) =>
+                  item === "dots" ? (
+                    <span
+                      key={`dots-${idx}`}
+                      className="inline-flex size-8 items-center justify-center text-[#718096]"
+                    >
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setPage(item)}
+                      className={cn(
+                        "inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] text-[13px] font-medium transition-colors",
+                        item === page
+                          ? "bg-[#2d5a4c] text-white"
+                          : "text-[#1a202c] hover:bg-[#f1efea]",
+                      )}
+                    >
+                      {item}
+                    </button>
+                  ),
+                )}
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] text-[#4a5568] hover:bg-[#f1efea] disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label="Следующая страница"
                 >
-                  <span>Вперёд</span>
                   <ChevronRight className="size-4" />
-                </Button>
+                </button>
               </div>
             </div>
           )}
