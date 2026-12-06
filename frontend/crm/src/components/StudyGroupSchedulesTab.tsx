@@ -176,9 +176,16 @@ function RescheduleLessonModal({
         description: description.trim(),
       }),
     onSuccess: () => {
-      toast.success("Занятие успешно перенесено.");
+      toast.success(
+        schedule?.status === "canceled"
+          ? "Занятие восстановлено и перенесено."
+          : "Занятие успешно перенесено.",
+      );
       void queryClient.invalidateQueries({
         queryKey: ["study-group", groupId, "schedules"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["study-group", groupId, "journal"],
       });
       void queryClient.invalidateQueries({
         queryKey: ["study-group", groupId],
