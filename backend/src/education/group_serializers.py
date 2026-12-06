@@ -42,15 +42,39 @@ class GroupScheduleSlotSerializer(serializers.ModelSerializer):
         )
 
     def get_weekday_label(self, obj: GroupScheduleSlot) -> str:
-        """Возвращает краткое русское название дня недели."""
+        """
+        Возвращает краткое русское название дня недели.
+
+        Args:
+            obj (GroupScheduleSlot): Шаблонный слот расписания группы.
+
+        Returns:
+            str: Сокращение дня недели или строковое значение индекса.
+        """
         return WEEKDAY_SHORT_RU[obj.weekday] if 0 <= obj.weekday <= 6 else str(obj.weekday)
 
     def get_start_time(self, obj: GroupScheduleSlot) -> str:
-        """Возвращает время начала слота в формате ЧЧ:ММ."""
+        """
+        Возвращает время начала слота в формате ЧЧ:ММ.
+
+        Args:
+            obj (GroupScheduleSlot): Шаблонный слот расписания группы.
+
+        Returns:
+            str: Время начала слота звонков.
+        """
         return obj.bell_slot.start_time.strftime("%H:%M")
 
     def get_end_time(self, obj: GroupScheduleSlot) -> str:
-        """Возвращает время окончания слота в формате ЧЧ:ММ."""
+        """
+        Возвращает время окончания слота в формате ЧЧ:ММ.
+
+        Args:
+            obj (GroupScheduleSlot): Шаблонный слот расписания группы.
+
+        Returns:
+            str: Время окончания слота звонков.
+        """
         return obj.bell_slot.end_time.strftime("%H:%M")
 
 
@@ -72,7 +96,15 @@ class StudyGroupDetailSerializer(StudyGroupListSerializer):
         )
 
     def get_rescheduled_lessons(self, obj: StudyGroup) -> list[dict]:
-        """Возвращает список занятий группы, сформированных или изменённых после переноса."""
+        """
+        Возвращает список перенесённых занятий группы с историей изменений.
+
+        Args:
+            obj (StudyGroup): Экземпляр учебной группы.
+
+        Returns:
+            list[dict]: Список словарей с деталями перенесённых занятий.
+        """
         all_schedules = list(obj.schedules.all())
         violated_ids = get_order_violated_schedule_ids(obj, preloaded_schedules=all_schedules)
         rescheduled = [
@@ -158,7 +190,18 @@ class StudyGroupCollisionCheckSerializer(serializers.Serializer):
     slots = GroupSlotInputSerializer(many=True, allow_empty=False)
 
     def validate_slots(self, value: list[dict]) -> list[dict]:
-        """Проверяет отсутствие дублирующихся комбинаций (weekday, bell_slot)."""
+        """
+        Проверяет отсутствие дублирующихся комбинаций дня недели и слота звонков.
+
+        Args:
+            value (list[dict]): Список валидированных слотов расписания.
+
+        Raises:
+            serializers.ValidationError: Если обнаружены повторяющиеся слоты.
+
+        Returns:
+            list[dict]: Проверенный список слотов расписания.
+        """
         seen: set[tuple[int, int]] = set()
         for item in value:
             key = (item["weekday"], item["bell_slot"].id)

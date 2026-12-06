@@ -41,6 +41,13 @@ class GroupConflictError(Exception):
     """Исключение при конфликте уникальности или коллизии расписания группы."""
 
     def __init__(self, message: str, collisions: list[dict] | None = None) -> None:
+        """
+        Инициализирует исключение конфликта группы со списком коллизий.
+
+        Args:
+            message (str): Текст сообщения об ошибке конфликта.
+            collisions (list[dict] | None): Список обнаруженных коллизий расписания.
+        """
         super().__init__(message)
         self.collisions = collisions or []
 
@@ -131,7 +138,15 @@ def _build_planned_occurrences(
 
 
 def _format_schedule_summary(slots: list[ScheduleSlotInput]) -> str:
-    """Формирует краткое строковое описание регулярного расписания группы."""
+    """
+    Формирует краткое строковое описание регулярного расписания группы.
+
+    Args:
+        slots (list[ScheduleSlotInput]): Список выбранных слотов расписания.
+
+    Returns:
+        str: Упорядоченная строка расписания длиной до 255 символов.
+    """
     ordered = sorted(slots, key=lambda s: (s.weekday, s.bell_slot.lesson_number))
     parts = [
         f"{WEEKDAY_SHORT_RU[s.weekday]} {s.bell_slot.start_time:%H:%M}–{s.bell_slot.end_time:%H:%M}"
@@ -285,7 +300,16 @@ def check_group_schedule_collisions(
 
 
 def _copy_study_plan_to_group(study_plan: StudyPlan, group: StudyGroup) -> list[GroupLesson]:
-    """Копирует уроки, материалы, ДЗ и контрольные точки УМК в локальный план группы."""
+    """
+    Копирует уроки, материалы, ДЗ и контрольные точки УМК в план группы.
+
+    Args:
+        study_plan (StudyPlan): Исходный учебный план.
+        group (StudyGroup): Целевая учебная группа.
+
+    Returns:
+        list[GroupLesson]: Список созданных локальных уроков группы.
+    """
     plan_lessons = (
         study_plan.lessons.prefetch_related(
             "links",

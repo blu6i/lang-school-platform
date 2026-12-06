@@ -84,11 +84,27 @@ class StudyGroupListSerializer(serializers.ModelSerializer):
         )
 
     def get_code(self, obj: StudyGroup) -> str:
-        """Возвращает код группы (или название для обратной совместимости)."""
+        """
+        Возвращает код группы или её название для обратной совместимости.
+
+        Args:
+            obj (StudyGroup): Экземпляр учебной группы.
+
+        Returns:
+            str: Код группы либо её название.
+        """
         return obj.code or obj.name
 
     def get_age_category_name(self, obj: StudyGroup) -> str:
-        """Возвращает отображаемое название возрастной категории."""
+        """
+        Возвращает отображаемое название возрастной категории группы.
+
+        Args:
+            obj (StudyGroup): Экземпляр учебной группы.
+
+        Returns:
+            str: Название возрастной категории с диапазоном лет или прочерк.
+        """
         if obj.age_category_ref is not None:
             return f"{obj.age_category_ref.name} ({obj.age_category_ref.age_from}–{obj.age_category_ref.age_to} лет)"
         return obj.age_category or "—"

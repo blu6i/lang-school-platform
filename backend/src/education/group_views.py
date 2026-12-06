@@ -40,7 +40,16 @@ class IsManagerOrTeacherRead(permissions.BasePermission):
     """Разрешает полный доступ менеджерам/админам, а преподавателям — чтение своих групп."""
 
     def has_permission(self, request: Request, view: APIView) -> bool:
-        """Проверяет авторизацию и роль CRM-сотрудника."""
+        """
+        Проверяет авторизацию и допустимую роль CRM-сотрудника для метода запроса.
+
+        Args:
+            request (Request): Входящий HTTP-запрос.
+            view (APIView): Целевое DRF-представление.
+
+        Returns:
+            bool: True, если доступ разрешён, иначе False.
+        """
         user = request.user
         if not user or not user.is_authenticated:
             return False
@@ -55,6 +64,7 @@ class IsManagerOrTeacherRead(permissions.BasePermission):
 
 
 def _base_groups_queryset() -> QuerySet[StudyGroup]:
+    """Возвращает базовый queryset учебных групп со связями и аннотациями счётчиков."""
     return (
         StudyGroup.objects.select_related(
             "language",
@@ -77,6 +87,7 @@ def _base_groups_queryset() -> QuerySet[StudyGroup]:
 
 
 def _detail_group_queryset() -> QuerySet[StudyGroup]:
+    """Возвращает расширенный queryset учебной группы с предзагрузкой расписания."""
     return _base_groups_queryset().prefetch_related(
         "schedule_slots__bell_slot",
         "schedules__group_lesson",
@@ -93,7 +104,15 @@ class StudyGroupListCreateView(APIView):
     permission_classes = (IsManagerOrTeacherRead,)
 
     def get(self, request: Request) -> Response:
-        """Возвращает пагинированный список учебных групп со счётчиками статусов."""
+        """
+        Возвращает пагинированный список учебных групп со счётчиками статусов.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с фильтрами списка групп.
+
+        Returns:
+            Response: Пагинированный JSON-ответ со списком групп и полем `counts`.
+        """
         qs = _base_groups_queryset()
         user = request.user
         emp = getattr(user, "employee_profile", None)
@@ -150,7 +169,15 @@ class StudyGroupListCreateView(APIView):
         return response
 
     def post(self, request: Request) -> Response:
-        """Создаёт учебную группу, копирует УМК и генерирует расписание."""
+        """
+        Создаёт учебную группу, копирует УМК и генерирует расписание занятий.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с параметрами новой группы.
+
+        Returns:
+            Response: JSON-ответ с паспортом созданной группы или ошибкой конфликта.
+        """
         serializer = StudyGroupCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -192,7 +219,15 @@ class StudyGroupNextCodeView(APIView):
     permission_classes = (IsManager,)
 
     def get(self, request: Request) -> Response:
-        """Возвращает автосгенерированный код вида КОД_ЯЗЫКА-КОД_УРОВНЯ-N."""
+        """
+        Возвращает автосгенерированный код группы вида `КОД_ЯЗЫКА-КОД_УРОВНЯ-N`.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с query-параметром `study_plan`.
+
+        Returns:
+            Response: JSON-ответ с кодом, префиксом и следующим номером группы.
+        """
         raw_plan = request.query_params.get("study_plan")
         if not raw_plan or not raw_plan.isdigit():
             return Response(
@@ -212,7 +247,15 @@ class StudyGroupCollisionCheckView(APIView):
     permission_classes = (IsManager,)
 
     def post(self, request: Request) -> Response:
-        """Возвращает список коллизий и рассчитанную дату окончания занятий."""
+        """
+        Возвращает список коллизий расписания и рассчитанную дату окончания занятий.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с параметрами планируемой группы.
+
+        Returns:
+            Response: JSON-ответ с результатом проверки коллизий и датой окончания.
+        """
         serializer = StudyGroupCollisionCheckSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -236,7 +279,16 @@ class StudyGroupOccupiedSlotsView(APIView):
     permission_classes = (IsManager,)
 
     def post(self, request: Request) -> Response:
-        """Возвращает список занятых слотов для предварительной подсветки сетки."""
+        """
+        Возвращает список занятых слотов для предварительной подсветки сетки.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с датами, преподавателем
+                и аудиторией.
+
+        Returns:
+            Response: JSON-ответ со списком занятых слотов `occupied_slots`.
+        """
         serializer = StudyGroupOccupiedSlotsSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -255,7 +307,16 @@ class StudyGroupDetailView(APIView):
     permission_classes = (IsManagerOrTeacherRead,)
 
     def get(self, request: Request, pk: int) -> Response:
-        """Возвращает детальную информацию о группе, слотах и переносах."""
+        """
+        Возвращает детальную информацию паспорта группы, слотов и переносов.
+
+        Args:
+            request (Request): Входящий HTTP-запрос.
+            pk (int): Идентификатор учебной группы.
+
+        Returns:
+            Response: JSON-ответ с детальными данными учебной группы.
+        """
         qs = _detail_group_queryset()
         user = request.user
         emp = getattr(user, "employee_profile", None)
@@ -271,7 +332,16 @@ class StudyGroupArchiveView(APIView):
     permission_classes = (IsManager,)
 
     def post(self, request: Request, pk: int) -> Response:
-        """Переводит учебную группу в архив."""
+        """
+        Переводит учебную группу в архив и возвращает обновлённый паспорт.
+
+        Args:
+            request (Request): Входящий HTTP-запрос.
+            pk (int): Идентификатор архивируемой учебной группы.
+
+        Returns:
+            Response: JSON-ответ с обновлённой группой или ошибкой 409 при конфликте.
+        """
         group = get_object_or_404(StudyGroup, pk=pk)
         try:
             archive_study_group(group)
