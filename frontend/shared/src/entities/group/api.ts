@@ -1,5 +1,8 @@
 import { apiClient } from "../../shared/api/axios";
 import type {
+  ClientLearningLessonsResponse,
+  ClientLearningOverviewResponse,
+  ClientPlannedAbsenceItem,
   CreateStudyGroupPayload,
   EligibleClientsResponse,
   Group,
@@ -265,6 +268,65 @@ export async function getScheduleOccupancy(
   const { data } = await apiClient.get<ScheduleOccupancyResponse>(
     "/education/schedule/occupancy/",
     { params: { date } },
+  );
+  return data;
+}
+
+export async function getClientLearningOverview(
+  clientId: number,
+  params?: { date_from?: string; date_to?: string },
+): Promise<ClientLearningOverviewResponse> {
+  const { data } = await apiClient.get<ClientLearningOverviewResponse>(
+    `/education/clients/${clientId}/learning/`,
+    { params },
+  );
+  return data;
+}
+
+export async function getClientLearningLessons(
+  clientId: number,
+  params?: {
+    category?: "all" | "present" | "absent_excused" | "absent_unexcused";
+    group?: number;
+    date_from?: string;
+    date_to?: string;
+    page?: number;
+    page_size?: number;
+  },
+): Promise<ClientLearningLessonsResponse> {
+  const { data } = await apiClient.get<ClientLearningLessonsResponse>(
+    `/education/clients/${clientId}/learning/lessons/`,
+    { params },
+  );
+  return data;
+}
+
+export async function createClientPlannedAbsence(
+  clientId: number,
+  payload: {
+    absent_from: string;
+    absent_to: string;
+    group_ids: number[];
+    description?: string;
+  },
+): Promise<ClientPlannedAbsenceItem> {
+  const { data } = await apiClient.post<ClientPlannedAbsenceItem>(
+    `/education/clients/${clientId}/absences/`,
+    payload,
+  );
+  return data;
+}
+
+export async function revokeClientPlannedAbsence(
+  absenceId: number,
+  payload: {
+    reason_type: "mistake" | "early_return";
+    comment?: string;
+  },
+): Promise<ClientPlannedAbsenceItem> {
+  const { data } = await apiClient.post<ClientPlannedAbsenceItem>(
+    `/education/absences/${absenceId}/revoke/`,
+    payload,
   );
   return data;
 }

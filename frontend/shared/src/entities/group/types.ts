@@ -392,3 +392,74 @@ export interface ScheduleOccupancyResponse {
   }[];
   lessons: ScheduleOverviewLesson[];
 }
+
+export type ClientAttendanceStatus =
+  | "present"
+  | "absent_excused"
+  | "absent_unexcused"
+  | "planned";
+
+export interface ClientLearningKpi {
+  total_lessons: number;
+  attended_lessons: number;
+  excused_absences: number;
+  unexcused_absences: number;
+  attendance_percent: number;
+}
+
+export interface ClientPlannedAbsenceItem {
+  id: number;
+  absent_from: string;
+  absent_to: string;
+  description: string;
+  status: "active" | "ended_early" | "canceled";
+  groups: { id: number; code: string; name: string }[];
+}
+
+export interface ClientLearningLessonRow {
+  schedule_id: number;
+  group_id: number;
+  group_code: string;
+  group_name: string;
+  lesson_number: number | null;
+  topic: string;
+  date: string;
+  weekday_label: string;
+  schedule_status: string;
+  attendance_status: ClientAttendanceStatus;
+  is_accounted: boolean;
+  comment: string;
+  lesson_grades: string[];
+  homework_grades: string[];
+  checkpoint_grades: string[];
+}
+
+export interface ClientLearningGroupItem {
+  id: number;
+  code: string;
+  name: string;
+  language_name: string;
+  schedule_summary: string;
+  is_member_active: boolean;
+  lifecycle_status: string;
+  has_active_absence: boolean;
+  attended_count: number;
+  total_count: number;
+  attendance_percent: number;
+  lessons: ClientLearningLessonRow[];
+}
+
+export interface ClientLearningOverviewResponse {
+  kpi: ClientLearningKpi;
+  planned_absences: ClientPlannedAbsenceItem[];
+  active_groups: ClientLearningGroupItem[];
+  completed_groups: ClientLearningGroupItem[];
+}
+
+export interface ClientLearningLessonsResponse {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  attendance_percent: number;
+  results: ClientLearningLessonRow[];
+}
