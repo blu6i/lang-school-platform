@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   Button,
+  cancelGroupLesson,
   checkScheduleCollisions,
   DateRangePicker,
   type DateRangeValue,
@@ -26,6 +27,7 @@ import {
   Input,
   parseRuDateToIso,
   rescheduleGroupLesson,
+  restoreGroupLesson,
   StatusBadge,
   Textarea,
   useDebouncedValue,
@@ -33,7 +35,7 @@ import {
   useToast,
 } from "@lang-school/shared";
 
-type ScheduleStatusFilter = "all" | "upcoming" | "completed";
+type ScheduleStatusFilter = "all" | "upcoming" | "completed" | "canceled";
 
 function toIsoDateLocal(d: Date): string {
   const y = d.getFullYear();
@@ -195,11 +197,13 @@ function RescheduleLessonModal({
   const selectedClassroom = activeClassrooms.find(
     (c) => String(c.id) === classroomId,
   );
+  const isRestoringFromCanceled = schedule.status === "canceled";
   const hasCollisions = Boolean(collisionQuery.data?.has_collisions);
   const canSubmit = Boolean(
     canCheck &&
       checkParams === debouncedCheck &&
       !collisionQuery.isFetching &&
+      !collisionQuery.isError &&
       !hasCollisions &&
       !rescheduleMutation.isPending,
   );
@@ -209,7 +213,11 @@ function RescheduleLessonModal({
       <DialogContent className="max-w-[580px]">
         <div className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>Перенос занятия</DialogTitle>
+            <DialogTitle>
+              {isRestoringFromCanceled
+                ? "Восстановление и перенос занятия"
+                : "Перенос занятия"}
+            </DialogTitle>
           </DialogHeader>
 
           <div className="flex flex-col gap-1 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
@@ -290,6 +298,18 @@ function RescheduleLessonModal({
             />
           </div>
 
+          {canCheck && collisionQuery.isError && (
+            <div className="flex items-start gap-2 rounded-[10px] border border-[#c0392b]/40 bg-[#fdf2f2] p-3.5 text-[13px] text-[#c0392b]">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>
+                {extractApiError(
+                  collisionQuery.error,
+                  "Невозможно выбрать указанную дату и время.",
+                )}
+              </span>
+            </div>
+          )}
+
           {canCheck && collisionQuery.data && (
             hasCollisions ? (
               <div className="space-y-1.5 rounded-[10px] border border-[#c0392b]/40 bg-[#fdf2f2] p-3.5 text-[13px] text-[#c0392b]">
@@ -328,8 +348,255 @@ function RescheduleLessonModal({
               onClick={() => rescheduleMutation.mutate()}
             >
               {rescheduleMutation.isPending
-                ? "Перенос..."
-                : "Перенести занятие"}
+                ? "Сохранение..."
+                : isRestoringFromCanceled
+                  ? "Восстановить и перенести"
+                  : "Перенести занятие"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface CancelLessonModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  schedule: GroupScheduleItem | null;
+  groupId: number;
+  onSuccess: () => void;
+}
+
+function CancelLessonModal({
+  open,
+  onOpenChange,
+  schedule,
+  groupId,
+  onSuccess,
+}: CancelLessonModalProps) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [description, setDescription] = React.useState("");
+
+  React.useEffect(() => {
+    if (open) setDescription("");
+  }, [open, schedule?.id]);
+
+  const cancelMutation = useMutation({
+    mutationFn: () =>
+      cancelGroupLesson(schedule!.id, { description: description.trim() }),
+    onSuccess: () => {
+      toast.success("Занятие отменено.");
+      void queryClient.invalidateQueries({
+        queryKey: ["study-group", groupId, "schedules"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["study-group", groupId, "journal"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["study-group", groupId],
+      });
+      onSuccess();
+      onOpenChange(false);
+    },
+    onError: (err) => {
+      toast.error(extractApiError(err, "Не удалось отменить занятие."));
+    },
+  });
+
+  if (!schedule) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[480px]">
+        <div className="flex flex-col gap-5">
+          <DialogHeader>
+            <DialogTitle>Отмена занятия</DialogTitle>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-1 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
+            <span className="text-[14px] font-semibold text-[#1a202c]">
+              Урок № {schedule.lesson_number ?? "—"} · {schedule.topic}
+            </span>
+            <span className="text-[12px] text-[#718096]">
+              {formatDateRu(schedule.scheduled_start_at)} ·{" "}
+              {formatTimeRange(
+                schedule.scheduled_start_at,
+                schedule.scheduled_end_at,
+              )}{" "}
+              · {schedule.classroom_name || "—"}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[13px] font-medium text-[#4a5568]">
+              Причина отмены
+            </label>
+            <Textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Укажите причину отмены (опционально)..."
+            />
+          </div>
+
+          <div className="flex justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={cancelMutation.isPending}
+            >
+              Назад
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelMutation.isPending}
+              onClick={() => cancelMutation.mutate()}
+            >
+              {cancelMutation.isPending ? "Отмена..." : "Подтвердить отмену"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface RestoreLessonModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  schedule: GroupScheduleItem | null;
+  groupId: number;
+  onSuccess: () => void;
+  onSwitchToReschedule: (schedule: GroupScheduleItem) => void;
+}
+
+function RestoreLessonModal({
+  open,
+  onOpenChange,
+  schedule,
+  groupId,
+  onSuccess,
+  onSwitchToReschedule,
+}: RestoreLessonModalProps) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [description, setDescription] = React.useState("");
+  const [restoreError, setRestoreError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      setDescription("");
+      setRestoreError(null);
+    }
+  }, [open, schedule?.id]);
+
+  const restoreMutation = useMutation({
+    mutationFn: () =>
+      restoreGroupLesson(schedule!.id, { description: description.trim() }),
+    onSuccess: () => {
+      toast.success("Занятие восстановлено в расписание.");
+      void queryClient.invalidateQueries({
+        queryKey: ["study-group", groupId, "schedules"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["study-group", groupId, "journal"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["study-group", groupId],
+      });
+      onSuccess();
+      onOpenChange(false);
+    },
+    onError: (err) => {
+      setRestoreError(
+        extractApiError(
+          err,
+          "Не удалось восстановить занятие в прежний слот.",
+        ),
+      );
+    },
+  });
+
+  if (!schedule) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[500px]">
+        <div className="flex flex-col gap-5">
+          <DialogHeader>
+            <DialogTitle>Восстановление занятия</DialogTitle>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-1 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
+            <span className="text-[14px] font-semibold text-[#1a202c]">
+              Урок № {schedule.lesson_number ?? "—"} · {schedule.topic}
+            </span>
+            <span className="text-[12px] text-[#718096]">
+              Прежний слот: {formatDateRu(schedule.scheduled_start_at)} ·{" "}
+              {formatTimeRange(
+                schedule.scheduled_start_at,
+                schedule.scheduled_end_at,
+              )}{" "}
+              · {schedule.classroom_name || "—"}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[13px] font-medium text-[#4a5568]">
+              Комментарий к восстановлению
+            </label>
+            <Textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Укажите комментарий (опционально)..."
+            />
+          </div>
+
+          {restoreError && (
+            <div className="space-y-2 rounded-[10px] border border-[#c0392b]/40 bg-[#fdf2f2] p-3.5 text-[13px] text-[#c0392b]">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{restoreError}</span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onOpenChange(false);
+                  onSwitchToReschedule(schedule);
+                }}
+              >
+                Перенести на другую дату
+              </Button>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={restoreMutation.isPending}
+            >
+              Отмена
+            </Button>
+            <Button
+              type="button"
+              disabled={restoreMutation.isPending}
+              onClick={() => {
+                setRestoreError(null);
+                restoreMutation.mutate();
+              }}
+            >
+              {restoreMutation.isPending
+                ? "Восстановление..."
+                : "Восстановить в прежний слот"}
             </Button>
           </div>
         </div>
@@ -362,6 +629,10 @@ export function StudyGroupSchedulesTab({
   >(null);
   const [rescheduleTarget, setRescheduleTarget] =
     React.useState<GroupScheduleItem | null>(null);
+  const [cancelTarget, setCancelTarget] =
+    React.useState<GroupScheduleItem | null>(null);
+  const [restoreTarget, setRestoreTarget] =
+    React.useState<GroupScheduleItem | null>(null);
 
   const dateFrom = dateRange.start ? toIsoDateLocal(dateRange.start) : undefined;
   const dateTo = dateRange.end ? toIsoDateLocal(dateRange.end) : undefined;
@@ -385,6 +656,7 @@ export function StudyGroupSchedulesTab({
     all: schedules.length,
     upcoming: 0,
     completed: 0,
+    canceled: 0,
   };
 
   React.useEffect(() => {
@@ -414,6 +686,7 @@ export function StudyGroupSchedulesTab({
               { id: "all", label: `Все занятия (${counts.all})` },
               { id: "upcoming", label: `Предстоящие (${counts.upcoming})` },
               { id: "completed", label: `Проведённые (${counts.completed})` },
+              { id: "canceled", label: `Отменённые (${counts.canceled ?? 0})` },
             ] as const
           ).map((tab) => {
             const active = statusFilter === tab.id;
@@ -647,17 +920,47 @@ export function StudyGroupSchedulesTab({
                 {canManage &&
                   !isArchived &&
                   selectedLesson.status === "planned" && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setRescheduleTarget(selectedLesson)}
-                    >
-                      Перенести занятие
-                    </Button>
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setRescheduleTarget(selectedLesson)}
+                      >
+                        Перенести занятие
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        onClick={() => setCancelTarget(selectedLesson)}
+                      >
+                        Отменить занятие
+                      </Button>
+                    </>
                   )}
-                <Button type="button" onClick={onOpenInJournal}>
-                  Открыть в журнале
-                </Button>
+                {canManage &&
+                  !isArchived &&
+                  selectedLesson.status === "canceled" && (
+                    <>
+                      <Button
+                        type="button"
+                        onClick={() => setRestoreTarget(selectedLesson)}
+                      >
+                        Восстановить в прежний слот
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setRescheduleTarget(selectedLesson)}
+                      >
+                        Перенести и восстановить
+                      </Button>
+                    </>
+                  )}
+                {selectedLesson.status !== "canceled" && (
+                  <Button type="button" onClick={onOpenInJournal}>
+                    Открыть в журнале
+                  </Button>
+                )}
               </div>
             </div>
           )}
@@ -674,6 +977,31 @@ export function StudyGroupSchedulesTab({
         onSuccess={() => {
           void schedulesQuery.refetch();
         }}
+      />
+
+      <CancelLessonModal
+        open={Boolean(cancelTarget)}
+        onOpenChange={(open) => {
+          if (!open) setCancelTarget(null);
+        }}
+        schedule={cancelTarget}
+        groupId={groupId}
+        onSuccess={() => {
+          void schedulesQuery.refetch();
+        }}
+      />
+
+      <RestoreLessonModal
+        open={Boolean(restoreTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRestoreTarget(null);
+        }}
+        schedule={restoreTarget}
+        groupId={groupId}
+        onSuccess={() => {
+          void schedulesQuery.refetch();
+        }}
+        onSwitchToReschedule={(target) => setRescheduleTarget(target)}
       />
     </div>
   );

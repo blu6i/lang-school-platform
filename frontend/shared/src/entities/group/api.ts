@@ -173,6 +173,28 @@ export async function rescheduleGroupLesson(
   return data;
 }
 
+export async function cancelGroupLesson(
+  scheduleId: number,
+  payload: { description?: string } = {},
+): Promise<GroupScheduleItem> {
+  const { data } = await apiClient.post<GroupScheduleItem>(
+    `/education/schedules/${scheduleId}/cancel/`,
+    payload,
+  );
+  return data;
+}
+
+export async function restoreGroupLesson(
+  scheduleId: number,
+  payload: { description?: string } = {},
+): Promise<GroupScheduleItem> {
+  const { data } = await apiClient.post<GroupScheduleItem>(
+    `/education/schedules/${scheduleId}/restore/`,
+    payload,
+  );
+  return data;
+}
+
 export async function getGroupJournal(
   groupId: number,
   params?: { search?: string; date_from?: string; date_to?: string },
