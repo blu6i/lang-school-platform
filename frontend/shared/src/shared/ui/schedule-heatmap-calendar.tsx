@@ -328,7 +328,9 @@ export function ScheduleHeatmapCalendar({
                     "flex min-h-[72px] cursor-pointer flex-col justify-between rounded-[10px] border p-2.5 text-left transition-all",
                     HEAT_CELL_CLASSES[level],
                     isSelected
-                      ? "ring-2 ring-[#2d5a4c] ring-offset-1"
+                      ? level === 4
+                        ? "border-[#143027] shadow-[inset_0_0_0_2px_rgba(255,255,255,0.9)]"
+                        : "border-[#2d5a4c] shadow-[inset_0_0_0_1px_#2d5a4c]"
                       : "hover:brightness-[0.98]",
                   )}
                 >
