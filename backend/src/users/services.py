@@ -1,5 +1,4 @@
 """Сервисный слой для создания клиентов без пароля и управления родственными связями."""
-import hashlib
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -8,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.request import Request
 
+from src.core.request_metadata import hash_request_ip
 from src.dictionaries.models import ContactType, RelationType
 from src.users.models import (
     ClientContract,
@@ -342,25 +342,6 @@ def update_client_profile(
     return client_profile
 
 
-def _hash_request_ip(request: Request | None) -> str:
-    """
-    Возвращает SHA-256 хэш IP-адреса клиента из HTTP-запроса.
-
-    Args:
-        request (Request | None): Входящий HTTP-запрос DRF или None.
-
-    Returns:
-        str: Hex-дайджест IP-адреса или пустая строка.
-    """
-    if request is None:
-        return ""
-    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    raw_ip = forwarded_for.split(",")[0].strip() if forwarded_for else request.META.get("REMOTE_ADDR")
-    if not raw_ip:
-        return ""
-    return hashlib.sha256(raw_ip.encode("utf-8")).hexdigest()
-
-
 CONTRACT_TYPE_PREFIXES: dict[str, str] = {
     ContractType.PDN: "ПДн",
     ContractType.EDUCATION: "ОБр",
@@ -490,7 +471,7 @@ def confirm_client_consent(
             performed_at=effective_dt,
             sign_method=sign_method,
             sign_identifier=resolved_identifier,
-            hash_ip=_hash_request_ip(request),
+            hash_ip=hash_request_ip(request),
             user_agent=user_agent,
             document_version=resolved_version,
         )
@@ -575,7 +556,7 @@ def revoke_client_consent(
             or f"client#{client_profile.pk}"
         )
         user_agent = str(request.META.get("HTTP_USER_AGENT", "")) if request else ""
-        hashed_ip = _hash_request_ip(request)
+        hashed_ip = hash_request_ip(request)
 
         touched_contract_ids: set[int] = set()
         for audit in active_audits:

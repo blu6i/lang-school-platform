@@ -1,5 +1,4 @@
 """Сервисный слой приёма, аудита и конвертации заявок в клиентов."""
-import hashlib
 from dataclasses import dataclass
 from datetime import date
 
@@ -18,6 +17,7 @@ from src.admissions.models import (
     GuestChild,
     SubmissionChannel,
 )
+from src.core.request_metadata import hash_request_ip
 from src.dictionaries.models import Language, Level, RelationType
 from src.education.models import GroupMember, StudyGroup
 from src.users.models import (
@@ -59,25 +59,6 @@ class GuestChildInput:
     middle_name: str
     birth_date: date
     relation_type: RelationType
-
-
-def _hash_client_ip(request: Request | None) -> str:
-    """
-    Возвращает SHA-256 хэш IP-адреса клиента для аудита согласий.
-
-    Args:
-        request (Request | None): Входящий HTTP-запрос DRF или None.
-
-    Returns:
-        str: Hex-дайджест IP-адреса или пустая строка.
-    """
-    if request is None:
-        return ""
-    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    raw_ip = forwarded_for.split(",")[0].strip() if forwarded_for else request.META.get("REMOTE_ADDR")
-    if not raw_ip:
-        return ""
-    return hashlib.sha256(raw_ip.encode("utf-8")).hexdigest()
 
 
 def _extract_user_agent(request: Request | None) -> str:
@@ -153,7 +134,7 @@ def submit_guest_application(
                 relation_type=child.relation_type,
             )
 
-        client_ip_hash = _hash_client_ip(request)
+        client_ip_hash = hash_request_ip(request)
         user_agent = _extract_user_agent(request)
         sign_id = normalized_phone or normalized_email
 
