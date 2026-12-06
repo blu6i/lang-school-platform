@@ -4,21 +4,25 @@ import {
   AlertTriangle,
   Building2,
   CalendarClock,
+  Filter,
   GraduationCap,
   RotateCcw,
+  Search,
   Users,
   XCircle,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AnchoredDropdown,
+  Button,
   DataTable,
   type DataTableColumn,
   getScheduleCalendar,
   getScheduleDayLessons,
+  getScheduleOccupancy,
   getTeachers,
-  InDevelopmentStub,
   MultiSelectFilterField,
+  OccupancyMatrixGrid,
   RowActionsMenu,
   RowActionsTrigger,
   ScheduleHeatmapCalendar,
@@ -29,6 +33,8 @@ import {
   useDebouncedValue,
   useDictionaries,
 } from "@lang-school/shared";
+
+import { ScheduleLessonInfoModal } from "../../components/ScheduleLessonInfoModal";
 
 import {
   CancelLessonModal,
@@ -143,10 +149,29 @@ export function ScheduleOverviewPage() {
     lesson: LessonActionTarget;
     groupId: number;
   } | null>(null);
+  const [infoLesson, setInfoLesson] =
+    React.useState<ScheduleOverviewLesson | null>(null);
+
+  // Состояния вкладок «Занятость аудиторий» и «Занятость преподавателей»
+  const [occupancySearch, setOccupancySearch] = React.useState("");
+  const [occupancyStatusFilters, setOccupancyStatusFilters] = React.useState<
+    string[]
+  >([]);
+  const [draftOccupancyStatuses, setDraftOccupancyStatuses] = React.useState<
+    string[]
+  >([]);
+  const [occupancyFilterAnchor, setOccupancyFilterAnchor] =
+    React.useState<HTMLElement | null>(null);
 
   const calendarQuery = useQuery({
     queryKey: ["schedule-overview", "calendar", month],
     queryFn: () => getScheduleCalendar(month),
+  });
+
+  const occupancyQuery = useQuery({
+    queryKey: ["schedule-overview", "occupancy", selectedDate],
+    queryFn: () => getScheduleOccupancy(selectedDate),
+    enabled: activeTab === "classrooms" || activeTab === "teachers",
   });
 
   const dayLessonsQuery = useQuery({
@@ -329,6 +354,42 @@ export function ScheduleOverviewPage() {
       : []),
   ];
 
+  const filteredOccupancyLessons = React.useMemo(() => {
+    const all = occupancyQuery.data?.lessons ?? [];
+    if (occupancyStatusFilters.length === 0) return all;
+    return all.filter((l) => {
+      if (
+        occupancyStatusFilters.includes("rescheduled") &&
+        l.is_rescheduled &&
+        l.effective_status !== "canceled"
+      ) {
+        return true;
+      }
+      return occupancyStatusFilters.includes(l.effective_status);
+    });
+  }, [occupancyQuery.data?.lessons, occupancyStatusFilters]);
+
+  const filteredClassroomRows = React.useMemo(() => {
+    const q = occupancySearch.trim().toLowerCase();
+    return (occupancyQuery.data?.classrooms ?? [])
+      .filter((c) => !q || c.name.toLowerCase().includes(q))
+      .map((c) => ({
+        id: c.id,
+        title: c.name,
+        badge: `${c.capacity} мест`,
+      }));
+  }, [occupancyQuery.data?.classrooms, occupancySearch]);
+
+  const filteredTeacherRows = React.useMemo(() => {
+    const q = occupancySearch.trim().toLowerCase();
+    return (occupancyQuery.data?.teachers ?? [])
+      .filter((t) => !q || t.full_name.toLowerCase().includes(q))
+      .map((t) => ({
+        id: t.id,
+        title: t.full_name,
+      }));
+  }, [occupancyQuery.data?.teachers, occupancySearch]);
+
   const tabs: { id: OverviewTab; label: string }[] = canManage
     ? [
         { id: "lessons", label: "Расписание уроков" },
@@ -496,19 +557,120 @@ export function ScheduleOverviewPage() {
         />
       )}
 
-      {/* Tab 2 & 3 Stubs (Подзадача 4) */}
-      {activeTab === "classrooms" && (
-        <InDevelopmentStub
-          title="Вкладка «Занятость аудиторий» будет подключена в Подзадаче 4"
-          description="Грид-сетка занятости кабинетов с поиском и модалкой урока."
-        />
-      )}
+      {/* Tab 2 & 3: Occupancy Matrices (421:7440) */}
+      {(activeTab === "classrooms" || activeTab === "teachers") && (
+        <div className="space-y-4 rounded-[12px] border border-[#ebe8df] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[18px] font-semibold text-[#1a202c]">
+              {activeTab === "classrooms"
+                ? `Занятость аудиторий на ${formatDateGenitiveRu(selectedDate)}`
+                : canManage
+                  ? `Занятость преподавателей на ${formatDateGenitiveRu(selectedDate)}`
+                  : `Моя занятость на ${formatDateGenitiveRu(selectedDate)}`}
+            </h2>
 
-      {activeTab === "teachers" && (
-        <InDevelopmentStub
-          title="Вкладка «Занятость преподавателей» будет подключена в Подзадаче 4"
-          description="Грид-сетка занятости преподавателей с поиском и модалкой урока."
-        />
+            <div className="flex flex-wrap items-center gap-2.5">
+              {(activeTab === "classrooms" || canManage) && (
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#718096]" />
+                  <input
+                    type="text"
+                    value={occupancySearch}
+                    onChange={(e) => setOccupancySearch(e.target.value)}
+                    placeholder={
+                      activeTab === "classrooms"
+                        ? "Поиск по номеру аудитории..."
+                        : "Поиск по ФИО преподавателя..."
+                    }
+                    className="h-[38px] w-[250px] rounded-[8px] border border-[#d9d5ca] bg-white pl-9 pr-3 text-[13px] text-[#1a202c] placeholder:text-[#9ca3af] focus:border-[#2d5a4c] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={(e) => {
+                  setDraftOccupancyStatuses(occupancyStatusFilters);
+                  setOccupancyFilterAnchor(e.currentTarget);
+                }}
+                className="gap-1.5"
+              >
+                <Filter className="size-4" />
+                <span>
+                  Фильтры
+                  {occupancyStatusFilters.length > 0
+                    ? ` (${occupancyStatusFilters.length})`
+                    : ""}
+                </span>
+              </Button>
+            </div>
+          </div>
+
+          {occupancyQuery.isLoading ? (
+            <div className="rounded-[12px] border border-[#ebe8df] bg-[#faf9f5] p-8 text-center text-[14px] text-[#718096]">
+              Загрузка сетки занятости...
+            </div>
+          ) : activeTab === "classrooms" ? (
+            <OccupancyMatrixGrid
+              rowHeaderLabel="Аудитория"
+              rows={filteredClassroomRows}
+              bellSlots={occupancyQuery.data?.bell_slots ?? []}
+              lessons={filteredOccupancyLessons}
+              matchBy="classroom"
+              cellSecondaryField="teacher"
+              emptyMessage="Аудитории не найдены."
+              onLessonClick={(lesson) => setInfoLesson(lesson)}
+            />
+          ) : (
+            <OccupancyMatrixGrid
+              rowHeaderLabel="Преподаватель"
+              rows={filteredTeacherRows}
+              bellSlots={occupancyQuery.data?.bell_slots ?? []}
+              lessons={filteredOccupancyLessons}
+              matchBy="teacher"
+              cellSecondaryField="classroom"
+              emptyMessage="Преподаватели не найдены."
+              onLessonClick={(lesson) => setInfoLesson(lesson)}
+            />
+          )}
+
+          <AnchoredDropdown
+            open={Boolean(occupancyFilterAnchor)}
+            anchorEl={occupancyFilterAnchor}
+            onClose={() => setOccupancyFilterAnchor(null)}
+            align="right"
+          >
+            <TableFilterMenu
+              title="Фильтры занятости"
+              onClose={() => setOccupancyFilterAnchor(null)}
+              onReset={() => {
+                setDraftOccupancyStatuses([]);
+                setOccupancyStatusFilters([]);
+                setOccupancyFilterAnchor(null);
+              }}
+              onApply={() => {
+                setOccupancyStatusFilters(draftOccupancyStatuses);
+                setOccupancyFilterAnchor(null);
+              }}
+            >
+              <MultiSelectFilterField
+                label="Статус урока"
+                placeholder="Все статусы"
+                selectAllLabel="Выбрать все статусы"
+                selectedValues={draftOccupancyStatuses}
+                onChange={setDraftOccupancyStatuses}
+                options={[
+                  { value: "planned", label: "Запланирован" },
+                  { value: "in_progress", label: "Идёт" },
+                  { value: "completed", label: "Проведён" },
+                  { value: "canceled", label: "Отменён" },
+                  { value: "rescheduled", label: "Перенесён" },
+                ]}
+              />
+            </TableFilterMenu>
+          </AnchoredDropdown>
+        </div>
       )}
 
       {/* Row Actions Menu */}
@@ -617,6 +779,24 @@ export function ScheduleOverviewPage() {
           />
         )}
       </AnchoredDropdown>
+
+      <ScheduleLessonInfoModal
+        open={Boolean(infoLesson)}
+        onOpenChange={(open) => {
+          if (!open) setInfoLesson(null);
+        }}
+        lesson={infoLesson}
+        canManage={canManage}
+        onCancelLesson={(lesson) =>
+          setCancelTarget({ lesson, groupId: lesson.group_id })
+        }
+        onRescheduleLesson={(lesson) =>
+          setRescheduleTarget({ lesson, groupId: lesson.group_id })
+        }
+        onRestoreLesson={(lesson) =>
+          setRestoreTarget({ lesson, groupId: lesson.group_id })
+        }
+      />
 
       <RescheduleLessonModal
         open={Boolean(rescheduleTarget)}
