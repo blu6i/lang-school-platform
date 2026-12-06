@@ -812,7 +812,7 @@ export function StudyGroupSchedulesTab({
                     onClick={() => setSelectedScheduleId(item.id)}
                     className={
                       isSelected
-                        ? "flex cursor-pointer flex-col gap-1.5 rounded-[10px] border-2 border-[#2d5a4c] bg-[#ebf5f0]/40 p-3.5 text-left"
+                        ? "flex cursor-pointer flex-col gap-1.5 rounded-[10px] border border-[#2d5a4c] bg-[#ebf5f0]/40 p-3.5 text-left ring-1 ring-inset ring-[#2d5a4c]"
                         : "flex cursor-pointer flex-col gap-1.5 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5]/50 p-3.5 text-left hover:border-[#d9d5ca]"
                     }
                   >
