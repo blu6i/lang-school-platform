@@ -20,6 +20,7 @@ from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
 from src.authn.models import PortalScope, RevocationReason, RevokedToken, TokenType, UserSession
 from src.authn.tokens import StatefulAccessToken, StatefulRefreshToken, normalize_jti
+from src.core.request_metadata import get_user_agent
 
 User = get_user_model()
 
@@ -148,21 +149,6 @@ def _extract_client_ip(request: Request | None) -> str | None:
     return remote_addr[:45] if remote_addr else None
 
 
-def _extract_user_agent(request: Request | None) -> str:
-    """
-    Извлекает и обрезает заголовок User-Agent до 512 символов.
-
-    Args:
-        request (Request | None): Входящий HTTP-запрос DRF или None.
-
-    Returns:
-        str: Строка User-Agent (пустая, если заголовок отсутствует).
-    """
-    if request is None:
-        return ""
-    return str(request.META.get("HTTP_USER_AGENT", ""))[:512]
-
-
 def _exp_to_utc_datetime(exp_claim: float) -> datetime:
     """
     Преобразует UNIX-метку `exp` в timezone-aware datetime в UTC.
@@ -284,7 +270,7 @@ def issue_tokens(
             user=user,
             portal=portal,
             last_used_at=now,
-            user_agent=_extract_user_agent(request),
+            user_agent=get_user_agent(request, max_length=512),
             ip=_extract_client_ip(request),
         )
         refresh = StatefulRefreshToken.for_user_session(user, session.sid, portal=portal)
@@ -414,7 +400,7 @@ def rotate_refresh(raw_refresh: str, request: Request | None = None) -> TokenPai
             session.current_refresh_jti = normalize_jti(new_refresh["jti"])
             session.current_refresh_expires_at = refresh_exp
             if request is not None:
-                session.user_agent = _extract_user_agent(request)
+                session.user_agent = get_user_agent(request, max_length=512)
                 session.ip = _extract_client_ip(request)
             session.save(
                 update_fields=[

@@ -17,7 +17,7 @@ from src.admissions.models import (
     GuestChild,
     SubmissionChannel,
 )
-from src.core.request_metadata import hash_request_ip
+from src.core.request_metadata import get_user_agent, hash_request_ip
 from src.dictionaries.models import Language, Level, RelationType
 from src.education.models import GroupMember, StudyGroup
 from src.users.models import (
@@ -59,21 +59,6 @@ class GuestChildInput:
     middle_name: str
     birth_date: date
     relation_type: RelationType
-
-
-def _extract_user_agent(request: Request | None) -> str:
-    """
-    Извлекает заголовок User-Agent из запроса.
-
-    Args:
-        request (Request | None): Входящий HTTP-запрос DRF или None.
-
-    Returns:
-        str: Строка User-Agent или пустая строка.
-    """
-    if request is None:
-        return ""
-    return str(request.META.get("HTTP_USER_AGENT", ""))
 
 
 def submit_guest_application(
@@ -135,7 +120,7 @@ def submit_guest_application(
             )
 
         client_ip_hash = hash_request_ip(request)
-        user_agent = _extract_user_agent(request)
+        user_agent = get_user_agent(request, max_length=None)
         sign_id = normalized_phone or normalized_email
 
         pdn_doc = resolve_legal_document(LegalDocumentType.GUEST_PDN, document_version)
