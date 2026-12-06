@@ -17,6 +17,8 @@ import {
   type ClientPlannedAbsenceItem,
   cn,
   createClientPlannedAbsence,
+  DateRangePicker,
+  type DateRangeValue,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -25,11 +27,18 @@ import {
   getClientLearningLessons,
   getClientLearningOverview,
   Input,
-  parseRuDateToIso,
   revokeClientPlannedAbsence,
   Textarea,
   useToast,
 } from "@lang-school/shared";
+
+/** Форматирует локальный объект Date в строку YYYY-MM-DD без смещения часового пояса. */
+function toIsoDateLocal(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
 function formatDateRuShort(iso: string): string {
   const parts = iso.split("-");
@@ -69,8 +78,10 @@ export function CreatePlannedAbsenceModal({
   const toast = useToast();
   const queryClient = useQueryClient();
 
-  const [dateFromInput, setDateFromInput] = React.useState("");
-  const [dateToInput, setDateToInput] = React.useState("");
+  const [dateRange, setDateRange] = React.useState<DateRangeValue>({
+    start: null,
+    end: null,
+  });
   const [selectedGroupIds, setSelectedGroupIds] = React.useState<number[]>([]);
   const [description, setDescription] = React.useState("");
 
@@ -87,15 +98,13 @@ export function CreatePlannedAbsenceModal({
 
   React.useEffect(() => {
     if (!open) return;
-    setDateFromInput("");
-    setDateToInput("");
+    setDateRange({ start: null, end: null });
     setDescription("");
     setSelectedGroupIds(groups.map((g) => g.id));
   }, [open, clientId, groups]);
 
-  const fromIso = parseRuDateToIso(dateFromInput) ?? "";
-  const toIso = parseRuDateToIso(dateToInput) ?? "";
-  const isDateRangeInvalid = Boolean(fromIso && toIso && toIso < fromIso);
+  const fromIso = dateRange.start ? toIsoDateLocal(dateRange.start) : "";
+  const toIso = dateRange.end ? toIsoDateLocal(dateRange.end) : fromIso;
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -130,7 +139,6 @@ export function CreatePlannedAbsenceModal({
   const canSubmit = Boolean(
     fromIso &&
       toIso &&
-      !isDateRangeInvalid &&
       selectedGroupIds.length > 0 &&
       !createMutation.isPending,
   );
@@ -146,25 +154,15 @@ export function CreatePlannedAbsenceModal({
             </p>
           </DialogHeader>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              fieldType="date"
-              label="Дата начала"
-              required
-              value={dateFromInput}
-              onChange={(e) => setDateFromInput(e.target.value)}
-            />
-            <Input
-              fieldType="date"
-              label="До какого"
-              required
-              value={dateToInput}
-              onChange={(e) => setDateToInput(e.target.value)}
-              error={
-                isDateRangeInvalid
-                  ? "Дата окончания раньше даты начала"
-                  : undefined
-              }
+          <div className="space-y-1.5">
+            <span className="text-[13px] font-semibold text-[#1a202c]">
+              Период отсутствия <span className="text-[#c0392b]">*</span>
+            </span>
+            <DateRangePicker
+              label="Период:"
+              showClear
+              value={dateRange}
+              onChange={setDateRange}
             />
           </div>
 
@@ -492,21 +490,22 @@ export function ClientLearningLessonsModal({
   groups,
 }: ClientLearningLessonsModalProps) {
   const [groupFilter, setGroupFilter] = React.useState("");
-  const [dateFromInput, setDateFromInput] = React.useState("");
-  const [dateToInput, setDateToInput] = React.useState("");
+  const [dateRange, setDateRange] = React.useState<DateRangeValue>({
+    start: null,
+    end: null,
+  });
   const [page, setPage] = React.useState(1);
   const pageSize = 3;
 
   React.useEffect(() => {
     if (!open) return;
     setGroupFilter("");
-    setDateFromInput("");
-    setDateToInput("");
+    setDateRange({ start: null, end: null });
     setPage(1);
   }, [open, category]);
 
-  const dateFrom = parseRuDateToIso(dateFromInput) ?? undefined;
-  const dateTo = parseRuDateToIso(dateToInput) ?? undefined;
+  const dateFrom = dateRange.start ? toIsoDateLocal(dateRange.start) : undefined;
+  const dateTo = dateRange.end ? toIsoDateLocal(dateRange.end) : undefined;
 
   const lessonsQuery = useQuery({
     queryKey: [
@@ -581,37 +580,30 @@ export function ClientLearningLessonsModal({
             </div>
           </DialogHeader>
 
-          {/* Фильтры по группе и датам */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.3fr_1fr_1fr]">
-            <Input
-              fieldType="select"
-              label="Группа"
-              value={groupFilter}
-              onChange={(e) => {
-                setGroupFilter(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Все группы"
-              options={groups.map((g) => ({
-                value: String(g.id),
-                label: g.code,
-              }))}
-            />
-            <Input
-              fieldType="date"
-              label="Дата с"
-              value={dateFromInput}
-              onChange={(e) => {
-                setDateFromInput(e.target.value);
-                setPage(1);
-              }}
-            />
-            <Input
-              fieldType="date"
-              label="Дата по"
-              value={dateToInput}
-              onChange={(e) => {
-                setDateToInput(e.target.value);
+          {/* Фильтры по группе и периоду */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
+              <Input
+                fieldType="select"
+                label="Группа"
+                value={groupFilter}
+                onChange={(e) => {
+                  setGroupFilter(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Все группы"
+                options={groups.map((g) => ({
+                  value: String(g.id),
+                  label: g.code,
+                }))}
+              />
+            </div>
+            <DateRangePicker
+              label="Период:"
+              showClear
+              value={dateRange}
+              onChange={(next) => {
+                setDateRange(next);
                 setPage(1);
               }}
             />
