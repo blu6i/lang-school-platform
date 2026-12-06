@@ -37,6 +37,16 @@ from src.users.services import calculate_age
 
 
 def _get_scoped_group(request: Request, pk: int) -> StudyGroup:
+    """
+    Возвращает учебную группу с учётом ограничения области видимости преподавателя.
+
+    Args:
+        request (Request): Входящий HTTP-запрос с текущим пользователем.
+        pk (int): Идентификатор учебной группы.
+
+    Returns:
+        StudyGroup: Найденная учебная группа.
+    """
     qs: QuerySet[StudyGroup] = StudyGroup.objects.select_related(
         "age_category_ref",
         "study_plan__age_category",
@@ -49,6 +59,15 @@ def _get_scoped_group(request: Request, pk: int) -> StudyGroup:
 
 
 def _members_queryset(group: StudyGroup) -> QuerySet[GroupMember]:
+    """
+    Формирует queryset активных участников группы с предзагрузкой связей.
+
+    Args:
+        group (StudyGroup): Учебная группа.
+
+    Returns:
+        QuerySet[GroupMember]: Отсортированный queryset активных участников.
+    """
     return (
         GroupMember.objects.filter(group=group, is_active=True)
         .select_related("client__user")
@@ -58,6 +77,15 @@ def _members_queryset(group: StudyGroup) -> QuerySet[GroupMember]:
 
 
 def _schedules_queryset(group: StudyGroup) -> QuerySet[Schedule]:
+    """
+    Формирует queryset занятий группы с предзагрузкой уроков, ДЗ и КТ.
+
+    Args:
+        group (StudyGroup): Учебная группа.
+
+    Returns:
+        QuerySet[Schedule]: Отсортированный queryset расписания группы.
+    """
     return (
         Schedule.objects.filter(group=group)
         .select_related(
@@ -81,7 +109,16 @@ class GroupMembersListCreateView(APIView):
     permission_classes = (IsManagerOrTeacherRead,)
 
     def get(self, request: Request, pk: int) -> Response:
-        """Возвращает активный состав группы с опциональным поиском по ФИО."""
+        """
+        Возвращает активный состав группы с опциональным поиском по ФИО.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с параметром `search`.
+            pk (int): Идентификатор учебной группы.
+
+        Returns:
+            Response: JSON-ответ со счётчиком, вместимостью и списком учеников.
+        """
         group = _get_scoped_group(request, pk)
         qs = _members_queryset(group)
         if search := request.query_params.get("search"):
@@ -103,7 +140,16 @@ class GroupMembersListCreateView(APIView):
         )
 
     def post(self, request: Request, pk: int) -> Response:
-        """Зачисляет ученика в учебную группу."""
+        """
+        Зачисляет активного ученика в учебную группу.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с `client_id`.
+            pk (int): Идентификатор учебной группы.
+
+        Returns:
+            Response: JSON-ответ с созданной записью участника или ошибкой конфликта.
+        """
         group = _get_scoped_group(request, pk)
         serializer = AddGroupMemberSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -130,7 +176,17 @@ class GroupMemberDeleteView(APIView):
     permission_classes = (IsManager,)
 
     def delete(self, request: Request, pk: int, member_id: int) -> Response:
-        """Мягко отчисляет участника из группы и записывает аудит."""
+        """
+        Мягко отчисляет участника из группы и фиксирует действие в аудите.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с опциональной причиной `reason`.
+            pk (int): Идентификатор учебной группы.
+            member_id (int): Идентификатор записи участника группы.
+
+        Returns:
+            Response: Пустой ответ 204 при успехе или 409 при конфликте.
+        """
         group = get_object_or_404(StudyGroup, pk=pk)
         member = get_object_or_404(GroupMember, pk=member_id, group=group)
         actor = getattr(request.user, "employee_profile", None)
@@ -154,7 +210,16 @@ class GroupEligibleClientsView(APIView):
     permission_classes = (IsManager,)
 
     def get(self, request: Request, pk: int) -> Response:
-        """Возвращает отфильтрованных кандидатов на зачисление в группу."""
+        """
+        Возвращает отфильтрованных кандидатов на зачисление в группу.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с опциональным параметром `search`.
+            pk (int): Идентификатор учебной группы.
+
+        Returns:
+            Response: JSON-ответ со счётчиком, возрастными границами и списком учеников.
+        """
         group = get_object_or_404(
             StudyGroup.objects.select_related("age_category_ref", "study_plan__age_category"),
             pk=pk,
@@ -208,7 +273,17 @@ class GroupSchedulesListView(APIView):
     permission_classes = (IsManagerOrTeacherRead,)
 
     def get(self, request: Request, pk: int) -> Response:
-        """Возвращает занятия группы, счётчики и детальную информацию по урокам."""
+        """
+        Возвращает занятия группы, счётчики статусов и детали уроков.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с фильтрами `date_from`,
+                `date_to` и `status`.
+            pk (int): Идентификатор учебной группы.
+
+        Returns:
+            Response: JSON-ответ со списком занятий и сводными счётчиками.
+        """
         group = _get_scoped_group(request, pk)
         qs = _schedules_queryset(group)
         params = request.query_params
@@ -282,7 +357,16 @@ class ScheduleCollisionCheckView(APIView):
     permission_classes = (IsManager,)
 
     def post(self, request: Request, schedule_id: int) -> Response:
-        """Возвращает результат проверки коллизий для выбранных даты, слота, аудитории и преподавателя."""
+        """
+        Проверяет коллизии переноса занятия на выбранные дату, слот и ресурсы.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с параметрами переноса.
+            schedule_id (int): Идентификатор переносимого занятия.
+
+        Returns:
+            Response: JSON-ответ с флагом `has_collisions` и списком конфликтов.
+        """
         schedule = get_object_or_404(
             Schedule.objects.select_related("actual_classroom", "actual_teacher"),
             pk=schedule_id,
@@ -330,7 +414,16 @@ class ScheduleRescheduleView(APIView):
     permission_classes = (IsManager,)
 
     def post(self, request: Request, schedule_id: int) -> Response:
-        """Применяет перенос занятия и возвращает обновлённую карточку занятия."""
+        """
+        Применяет перенос занятия и возвращает обновлённую карточку занятия.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с новыми параметрами занятия.
+            schedule_id (int): Идентификатор переносимого занятия.
+
+        Returns:
+            Response: JSON-ответ с обновлённым занятием или описанием коллизий.
+        """
         schedule = get_object_or_404(
             Schedule.objects.select_related("group", "actual_classroom", "actual_teacher"),
             pk=schedule_id,
@@ -380,7 +473,16 @@ class ScheduleCancelView(APIView):
     permission_classes = (IsManager,)
 
     def post(self, request: Request, schedule_id: int) -> Response:
-        """Переводит занятие из статуса `planned` в `canceled`."""
+        """
+        Переводит запланированное занятие в статус отмены с записью аудита.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с причиной отмены.
+            schedule_id (int): Идентификатор отменяемого занятия.
+
+        Returns:
+            Response: JSON-ответ с обновлённым занятием или ошибкой конфликта.
+        """
         schedule = get_object_or_404(
             Schedule.objects.select_related("group", "actual_classroom", "actual_teacher"),
             pk=schedule_id,
@@ -414,7 +516,16 @@ class ScheduleRestoreView(APIView):
     permission_classes = (IsManager,)
 
     def post(self, request: Request, schedule_id: int) -> Response:
-        """Возвращает занятие из статуса `canceled` в `planned`, если слот свободен и не в прошлом."""
+        """
+        Возвращает отменённое занятие в статус запланированного при отсутствии коллизий.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с комментарием восстановления.
+            schedule_id (int): Идентификатор восстанавливаемого занятия.
+
+        Returns:
+            Response: JSON-ответ с восстановленным занятием или ошибкой конфликта.
+        """
         schedule = get_object_or_404(
             Schedule.objects.select_related("group", "actual_classroom", "actual_teacher"),
             pk=schedule_id,

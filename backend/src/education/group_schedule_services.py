@@ -34,7 +34,16 @@ from src.users.services import calculate_age
 
 
 def get_group_age_bounds(group: StudyGroup) -> tuple[int, int] | None:
-    """Возвращает допустимые возрастные границы группы `(age_from, age_to)` или `None`."""
+    """
+    Возвращает допустимые возрастные границы учебной группы.
+
+    Args:
+        group (StudyGroup): Учебная группа для определения возрастной категории.
+
+    Returns:
+        tuple[int, int] | None: Кортеж `(age_from, age_to)` или None, если категория
+            не задана.
+    """
     cat = group.age_category_ref or (group.study_plan.age_category if group.study_plan else None)
     if cat is None:
         return None

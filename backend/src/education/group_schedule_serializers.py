@@ -17,6 +17,15 @@ from src.users.services import calculate_age
 
 
 def _format_user_fio(user: object) -> str:
+    """
+    Формирует полное ФИО пользователя с откатом на email.
+
+    Args:
+        user (object): Объект пользователя с полями ФИО и email.
+
+    Returns:
+        str: Строка ФИО, email или пустая строка.
+    """
     last_name = getattr(user, "last_name", "")
     first_name = getattr(user, "first_name", "")
     middle_name = getattr(user, "middle_name", "")
@@ -47,15 +56,39 @@ class GroupMemberItemSerializer(serializers.ModelSerializer):
         )
 
     def get_full_name(self, obj: GroupMember) -> str:
-        """Возвращает ФИО ученика."""
+        """
+        Возвращает полное ФИО ученика группы.
+
+        Args:
+            obj (GroupMember): Экземпляр участника учебной группы.
+
+        Returns:
+            str: ФИО или email ученика.
+        """
         return _format_user_fio(obj.client.user)
 
     def get_age(self, obj: GroupMember) -> int | None:
-        """Возвращает возраст ученика в полных годах."""
+        """
+        Возвращает возраст ученика в полных годах.
+
+        Args:
+            obj (GroupMember): Экземпляр участника учебной группы.
+
+        Returns:
+            int | None: Количество полных лет или None, если дата рождения не задана.
+        """
         return calculate_age(obj.client.user.birth_date)
 
     def get_representative_phone(self, obj: GroupMember) -> str:
-        """Возвращает телефон родителя/представителя или собственный телефон ученика."""
+        """
+        Возвращает телефон представителя или собственный телефон ученика.
+
+        Args:
+            obj (GroupMember): Экземпляр участника учебной группы.
+
+        Returns:
+            str: Номер телефона родителя/представителя, ученика или пустая строка.
+        """
         rels = list(obj.client.parent_relationships.all())
         if rels:
             parent_phone = rels[0].parent_client.user.primary_phone
@@ -64,7 +97,15 @@ class GroupMemberItemSerializer(serializers.ModelSerializer):
         return obj.client.user.primary_phone or ""
 
     def get_status(self, obj: GroupMember) -> str:
-        """Возвращает статус участника в группе."""
+        """
+        Возвращает статус участия ученика в группе.
+
+        Args:
+            obj (GroupMember): Экземпляр участника учебной группы.
+
+        Returns:
+            str: Значение `"active"` или `"archived"`.
+        """
         return "active" if obj.is_active else "archived"
 
 
@@ -80,11 +121,27 @@ class EligibleClientSerializer(serializers.ModelSerializer):
         fields = ("id", "full_name", "phone", "age", "lifecycle_status")
 
     def get_full_name(self, obj: ClientProfile) -> str:
-        """Возвращает ФИО ученика."""
+        """
+        Возвращает полное ФИО кандидата на зачисление.
+
+        Args:
+            obj (ClientProfile): Профиль клиента-ученика.
+
+        Returns:
+            str: ФИО или email ученика.
+        """
         return _format_user_fio(obj.user)
 
     def get_age(self, obj: ClientProfile) -> int | None:
-        """Возвращает возраст ученика."""
+        """
+        Возвращает возраст ученика в полных годах.
+
+        Args:
+            obj (ClientProfile): Профиль клиента-ученика.
+
+        Returns:
+            int | None: Количество полных лет или None, если дата рождения не задана.
+        """
         return calculate_age(obj.user.birth_date)
 
 
@@ -209,13 +266,29 @@ class GroupScheduleItemSerializer(serializers.ModelSerializer):
         )
 
     def get_teacher_name(self, obj: Schedule) -> str | None:
-        """Возвращает ФИО преподавателя занятия."""
+        """
+        Возвращает ФИО преподавателя, назначенного на занятие.
+
+        Args:
+            obj (Schedule): Запись занятия в расписании.
+
+        Returns:
+            str | None: ФИО преподавателя или None, если преподаватель не назначен.
+        """
         if obj.actual_teacher is None:
             return None
         return _format_user_fio(obj.actual_teacher.user)
 
     def get_is_order_violated(self, obj: Schedule) -> bool:
-        """Возвращает признак нарушения хронологического порядка урока."""
+        """
+        Определяет признак нарушения хронологического порядка урока.
+
+        Args:
+            obj (Schedule): Запись занятия в расписании.
+
+        Returns:
+            bool: True, если порядок урока нарушен, иначе False.
+        """
         violated_ids: set[int] = self.context.get("order_violated_ids") or set()
         return obj.id in violated_ids
 
