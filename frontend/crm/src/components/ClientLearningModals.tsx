@@ -24,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
   extractApiError,
+  formatIsoCalendarDateRu,
   formatLessonsCount,
   getClientLearningLessons,
   getClientLearningOverview,
@@ -33,17 +34,6 @@ import {
   toIsoDateLocal,
   useToast,
 } from "@lang-school/shared";
-
-/**
- * Преобразует дату формата YYYY-MM-DD в строку ДД.ММ.ГГГГ.
- *
- * @param iso Дата в формате YYYY-MM-DD.
- */
-function formatDateRuShort(iso: string): string {
-  const parts = iso.split("-");
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}.${parts[1]}.${parts[0]}`;
-}
 
 export interface CreatePlannedAbsenceModalProps {
   open: boolean;
@@ -310,8 +300,8 @@ export function RevokePlannedAbsenceModal({
           <DialogHeader>
             <DialogTitle>Отзыв планируемого пропуска</DialogTitle>
             <p className="text-[13px] text-[#718096]">
-              {formatDateRuShort(absence.absent_from)} —{" "}
-              {formatDateRuShort(absence.absent_to)} • Группа {groupCodes}
+              {formatIsoCalendarDateRu(absence.absent_from)} —{" "}
+              {formatIsoCalendarDateRu(absence.absent_to)} • Группа {groupCodes}
             </p>
           </DialogHeader>
 
@@ -620,7 +610,7 @@ export function ClientLearningLessonsModal({
                     <div className="flex items-center gap-2 text-[13px]">
                       <Calendar className="size-4 text-[#718096]" />
                       <span className="font-semibold text-[#1a202c]">
-                        {formatDateRuShort(row.date)} ({row.weekday_label})
+                        {formatIsoCalendarDateRu(row.date)} ({row.weekday_label})
                       </span>
                       <span className="text-[#718096]">· {row.group_code}</span>
                     </div>

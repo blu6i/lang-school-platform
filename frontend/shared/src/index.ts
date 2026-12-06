@@ -29,6 +29,7 @@ export {
   normalizePhone,
 } from "./shared/lib/phone";
 export {
+  formatIsoCalendarDateRu,
   formatIsoDateRu,
   formatIsoDateTimeRu,
   parseRuDateToIso,

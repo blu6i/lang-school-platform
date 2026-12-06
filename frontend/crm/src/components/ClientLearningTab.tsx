@@ -19,6 +19,7 @@ import {
   cn,
   DateRangePicker,
   type DateRangeValue,
+  formatIsoCalendarDateRu,
   getClientLearningOverview,
   toIsoDateLocal,
 } from "@lang-school/shared";
@@ -29,17 +30,6 @@ import {
   type LearningKpiCategory,
   RevokePlannedAbsenceModal,
 } from "./ClientLearningModals";
-
-/**
- * Преобразует дату формата YYYY-MM-DD в строку ДД.ММ.ГГГГ.
- *
- * @param iso Дата в формате YYYY-MM-DD.
- */
-function formatDateRu(iso: string): string {
-  const parts = iso.split("-");
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}.${parts[1]}.${parts[0]}`;
-}
 
 /**
  * Отображает бейдж статуса посещаемости занятия в таблице группы.
@@ -174,7 +164,7 @@ function GroupAccordionCard({
                       <div className="flex flex-wrap items-center gap-2.5">
                         <Calendar className="size-4 text-[#718096]" />
                         <span className="text-[13px] font-semibold text-[#1a202c]">
-                          {formatDateRu(lesson.date)} ({lesson.weekday_label})
+                          {formatIsoCalendarDateRu(lesson.date)} ({lesson.weekday_label})
                         </span>
                         {renderLessonStatusBadge(lesson.attendance_status)}
                       </div>
@@ -421,8 +411,8 @@ export function ClientLearningTab({
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[14px] font-bold text-[#1a202c]">
-                      {formatDateRu(abs.absent_from)} —{" "}
-                      {formatDateRu(abs.absent_to)}
+                      {formatIsoCalendarDateRu(abs.absent_from)} —{" "}
+                      {formatIsoCalendarDateRu(abs.absent_to)}
                     </span>
                     <span className="rounded-full border border-[#d9d5ca] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#4a5568]">
                       Уваж. пропуск

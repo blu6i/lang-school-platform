@@ -54,6 +54,21 @@ export function formatIsoDateTimeRu(
 }
 
 /**
+ * Преобразует календарную дату формата `YYYY-MM-DD` в строку `ДД.ММ.ГГГГ` без учёта часового пояса.
+ * @param value Календарная дата в формате `YYYY-MM-DD` или пустое значение.
+ * @param fallback Запасная строка для пустого значения (по умолчанию `"—"`).
+ */
+export function formatIsoCalendarDateRu(
+  value: string | null | undefined,
+  fallback = "—",
+): string {
+  if (!value) return fallback;
+  const parts = value.split("-");
+  if (parts.length !== 3) return value;
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
+
+/**
  * Форматирует локальный объект `Date` в календарную строку `YYYY-MM-DD` без смещения часового пояса.
  * @param date Локальная дата.
  */
@@ -98,4 +113,19 @@ export function formatIsoDateTimeRu(
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+/**
+ * Преобразует календарную дату формата `YYYY-MM-DD` в строку `ДД.ММ.ГГГГ` без учёта часового пояса.
+ * @param value Календарная дата в формате `YYYY-MM-DD` или пустое значение.
+ * @param fallback Запасная строка для пустого значения (по умолчанию `"—"`).
+ */
+export function formatIsoCalendarDateRu(
+  value: string | null | undefined,
+  fallback = "—",
+): string {
+  if (!value) return fallback;
+  const parts = value.split("-");
+  if (parts.length !== 3) return value;
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
