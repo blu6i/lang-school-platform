@@ -42,7 +42,8 @@ export interface AvailabilityMatrixProps {
   legendItems: AvailabilityLegendItem[];
   dateRange: DateRangeValue;
   onDateRangeChange: (range: DateRangeValue) => void;
-  onSelectCurrentWeek: (range: DateRangeValue) => void;
+  onSelectCurrentWeek?: (range: DateRangeValue) => void;
+  showCurrentWeekButton?: boolean;
   isLoading?: boolean;
   isError?: boolean;
   isDateRangeValid?: boolean;
@@ -128,6 +129,7 @@ export function AvailabilityMatrix({
   dateRange,
   onDateRangeChange,
   onSelectCurrentWeek,
+  showCurrentWeekButton = true,
   isLoading = false,
   isError = false,
   isDateRangeValid = true,
@@ -158,7 +160,9 @@ export function AvailabilityMatrix({
             value={dateRange}
             onChange={onDateRangeChange}
           />
-          <CurrentWeekButton onSelectRange={onSelectCurrentWeek} />
+          {showCurrentWeekButton && onSelectCurrentWeek && (
+            <CurrentWeekButton onSelectRange={onSelectCurrentWeek} />
+          )}
         </div>
       </div>
 

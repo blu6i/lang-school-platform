@@ -668,6 +668,7 @@ export function TeacherDetailPage() {
               setDateRange(range);
             }
           }}
+          showCurrentWeekButton={false}
           isLoading={availabilityQuery.isLoading}
           isError={availabilityQuery.isError}
           errorText={
