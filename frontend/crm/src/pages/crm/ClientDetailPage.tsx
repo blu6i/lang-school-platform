@@ -4,7 +4,6 @@ import {
   Archive,
   ArrowLeft,
   Award,
-  BookOpen,
   Calendar,
   Edit3,
   Mail,
@@ -12,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ClientLearningTab } from "../../components/ClientLearningTab";
 
 import {
   archiveClient,
@@ -882,13 +882,12 @@ export function ClientDetailPage() {
         </div>
       )}
 
-      {/* Tab 2: Обучение (209:3969) */}
+      {/* Вкладка 2: Обучение (209:3969) */}
       {activeTab === "education" && (
-        // TODO: реализовать вывод групп у пользователя и успеваемость в них
-        <InDevelopmentStub
-          title="Обучение и успеваемость"
-          description="Здесь будут отображаться учебные группы клиента, расписание занятий и журнал успеваемости."
-          icon={<BookOpen className="size-7" />}
+        <ClientLearningTab
+          clientId={client.id}
+          clientName={fullName}
+          isArchived={client.lifecycle_status === "archived"}
         />
       )}
 
