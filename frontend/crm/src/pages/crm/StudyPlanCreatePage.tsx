@@ -875,7 +875,7 @@ export function StudyPlanCreatePage() {
                                 </span>
                                 <Button
                                   type="button"
-                                  variant="tertiary"
+                                  variant="danger"
                                   size="sm"
                                   onClick={() =>
                                     updateLesson(lesson.id, (prev) => ({
@@ -1100,7 +1100,7 @@ export function StudyPlanCreatePage() {
                                 </span>
                                 <Button
                                   type="button"
-                                  variant="tertiary"
+                                  variant="danger"
                                   size="sm"
                                   onClick={() =>
                                     updateLesson(lesson.id, (prev) => ({
