@@ -450,3 +450,146 @@ def test_reschedule_lesson_order_violation_flag(
     passport = client_api.get(f"/api/education/groups/{group.id}/").json()
     assert len(passport["rescheduled_lessons"]) == 1
     assert passport["rescheduled_lessons"][0]["is_order_violated"] is True
+
+
+def test_cancel_and_restore_lesson_flow(
+    group_setup: dict,
+) -> None:
+    """Проверяет отмену, восстановление в прежний слот, коллизии, RBAC и аудит."""
+    mgr_api = group_setup["mgr_client"]
+    teacher_api = APIClient()
+    teacher_api.force_authenticate(user=group_setup["teacher1"].user)
+    group = group_setup["group"]
+
+    schedules = mgr_api.get(f"/api/education/groups/{group.id}/schedules/").json()["results"]
+    sched1_id = schedules[0]["id"]
+    sched2_id = schedules[1]["id"]
+
+    # RBAC: преподаватель не может отменять/восстанавливать
+    assert teacher_api.post(f"/api/education/schedules/{sched1_id}/cancel/", {}, format="json").status_code == 403
+    assert teacher_api.post(f"/api/education/schedules/{sched1_id}/restore/", {}, format="json").status_code == 403
+
+    # Отмена запланированного урока
+    cancel_resp = mgr_api.post(
+        f"/api/education/schedules/{sched1_id}/cancel/",
+        {"description": "Болезнь преподавателя"},
+        format="json",
+    )
+    assert cancel_resp.status_code == 200
+    assert cancel_resp.json()["status"] == "canceled"
+    assert ScheduleChangeAudit.objects.filter(
+        schedule_id=sched1_id,
+        change_type="canceled",
+        description="Болезнь преподавателя",
+    ).exists()
+
+    # Повторная отмена или отмена completed -> 409
+    assert mgr_api.post(f"/api/education/schedules/{sched1_id}/cancel/", {}, format="json").status_code == 409
+    Schedule.objects.filter(pk=sched2_id).update(status=ScheduleStatus.COMPLETED)
+    assert mgr_api.post(f"/api/education/schedules/{sched2_id}/cancel/", {}, format="json").status_code == 409
+    Schedule.objects.filter(pk=sched2_id).update(status=ScheduleStatus.PLANNED)
+
+    # Счётчик canceled в списке расписания
+    list_resp = mgr_api.get(f"/api/education/groups/{group.id}/schedules/?status=canceled")
+    assert list_resp.status_code == 200
+    assert list_resp.json()["counts"]["canceled"] == 1
+    assert len(list_resp.json()["results"]) == 1
+
+    # Восстановление при блокировке преподавателя (отпуск) -> 409 с коллизиями
+    sched1_obj = Schedule.objects.get(pk=sched1_id)
+    unav = TeacherUnavailabilityAudit.objects.create(
+        teacher_employee=group_setup["teacher1"],
+        unavailability_type=TeacherUnavailabilityType.VACATION,
+        unavailable_from=sched1_obj.scheduled_start_at - timedelta(minutes=15),
+        unavailable_to=sched1_obj.scheduled_end_at + timedelta(minutes=15),
+        registered_employee=group_setup["mgr"],
+    )
+    restore_fail = mgr_api.post(
+        f"/api/education/schedules/{sched1_id}/restore/",
+        {},
+        format="json",
+    )
+    assert restore_fail.status_code == 409
+    assert len(restore_fail.json()["collisions"]) >= 1
+    unav.delete()
+
+    # Слот свободен -> восстановление успешно, аудит recorded
+    restore_ok = mgr_api.post(
+        f"/api/education/schedules/{sched1_id}/restore/",
+        {"description": "Преподаватель выздоровел"},
+        format="json",
+    )
+    assert restore_ok.status_code == 200
+    assert restore_ok.json()["status"] == "planned"
+    assert ScheduleChangeAudit.objects.filter(
+        schedule_id=sched1_id,
+        change_type="restored",
+        description="Преподаватель выздоровел",
+    ).exists()
+
+
+def test_restore_and_reschedule_canceled_past_forbidden_and_order_preserved(
+    group_setup: dict,
+) -> None:
+    """Проверяет запрет восстановления на прошедшую дату и сохранение метки порядка при сдвиге."""
+    mgr_api = group_setup["mgr_client"]
+    group = group_setup["group"]
+    monday = group.start_date
+    past_date = timezone.localdate() - timedelta(days=2)
+    tz = timezone.get_current_timezone()
+
+    schedules = mgr_api.get(f"/api/education/groups/{group.id}/schedules/").json()["results"]
+    sched1_id = schedules[0]["id"]
+
+    # Отменяем 1-й урок
+    assert mgr_api.post(f"/api/education/schedules/{sched1_id}/cancel/", {}, format="json").status_code == 200
+
+    # Попытка сдвинуть отменённый урок на прошедшую дату -> 400
+    assert (
+        mgr_api.post(
+            f"/api/education/schedules/{sched1_id}/check-collisions/",
+            {"date": past_date.isoformat(), "bell_slot_id": group_setup["slot1"].id},
+            format="json",
+        ).status_code
+        == 400
+    )
+    assert (
+        mgr_api.post(
+            f"/api/education/schedules/{sched1_id}/reschedule/",
+            {"date": past_date.isoformat(), "bell_slot_id": group_setup["slot1"].id},
+            format="json",
+        ).status_code
+        == 400
+    )
+
+    # Сдвиг отменённого 1-го урока на будущую дату позже 2-го урока -> planned + is_rescheduled + is_order_violated
+    after_lesson2 = monday + timedelta(days=10)
+    shifted = mgr_api.post(
+        f"/api/education/schedules/{sched1_id}/reschedule/",
+        {
+            "date": after_lesson2.isoformat(),
+            "bell_slot_id": group_setup["slot2"].id,
+            "description": "Отработка отменённого урока",
+        },
+        format="json",
+    )
+    assert shifted.status_code == 200
+    body = shifted.json()
+    assert body["status"] == "planned"
+    assert body["is_rescheduled"] is True
+    assert body["is_order_violated"] is True
+    assert ScheduleChangeAudit.objects.filter(schedule_id=sched1_id).count() >= 2
+
+    # Восстановление отменённого урока, чья дата уже в прошлом -> 409
+    assert mgr_api.post(f"/api/education/schedules/{sched1_id}/cancel/", {}, format="json").status_code == 200
+    Schedule.objects.filter(pk=sched1_id).update(
+        scheduled_start_at=timezone.make_aware(datetime.combine(past_date, time(9, 0)), tz),
+        scheduled_end_at=timezone.make_aware(datetime.combine(past_date, time(9, 45)), tz),
+    )
+    assert mgr_api.post(f"/api/education/schedules/{sched1_id}/restore/", {}, format="json").status_code == 409
+
+    # Архивная группа блокирует отмену и восстановление -> 409
+    group.lifecycle_status = "archived"
+    group.save(update_fields=["lifecycle_status"])
+    assert mgr_api.post(f"/api/education/schedules/{sched1_id}/restore/", {}, format="json").status_code == 409
+    assert mgr_api.post(f"/api/education/schedules/{schedules[1]['id']}/cancel/", {}, format="json").status_code == 409

@@ -10,6 +10,7 @@ from src.education.group_services import (
 )
 from src.education.models import (
     GroupScheduleSlot,
+    ScheduleChangeType,
     ScheduleStatus,
     StudyGroup,
     StudyGroupLifecycleStatus,
@@ -82,7 +83,10 @@ class StudyGroupDetailSerializer(StudyGroupListSerializer):
         items: list[dict] = []
         for sched in rescheduled:
             audits = list(sched.change_audits.all())
-            latest = audits[0] if audits else None
+            latest = next(
+                (a for a in audits if a.change_type == ScheduleChangeType.RESCHEDULED),
+                audits[0] if audits else None,
+            )
             teacher_name = None
             if sched.actual_teacher is not None:
                 u = sched.actual_teacher.user

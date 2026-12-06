@@ -249,6 +249,7 @@ export interface GroupSchedulesResponse {
     all: number;
     upcoming: number;
     completed: number;
+    canceled?: number;
   };
   results: GroupScheduleItem[];
 }

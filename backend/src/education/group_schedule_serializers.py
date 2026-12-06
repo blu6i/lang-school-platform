@@ -251,3 +251,14 @@ class ScheduleRescheduleSerializer(ScheduleRescheduleCheckSerializer):
         allow_blank=True,
         default="",
     )
+
+
+class ScheduleCancelRestoreSerializer(serializers.Serializer):
+    """Входной сериализатор отмены или восстановления занятия."""
+
+    description = serializers.CharField(
+        max_length=1000,
+        required=False,
+        allow_blank=True,
+        default="",
+    )

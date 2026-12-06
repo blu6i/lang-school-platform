@@ -6,8 +6,10 @@ from src.education.group_schedule_views import (
     GroupMemberDeleteView,
     GroupMembersListCreateView,
     GroupSchedulesListView,
+    ScheduleCancelView,
     ScheduleCollisionCheckView,
     ScheduleRescheduleView,
+    ScheduleRestoreView,
 )
 from src.education.group_views import (
     StudyGroupArchiveView,
@@ -78,6 +80,16 @@ urlpatterns = [
         "schedules/<int:schedule_id>/reschedule/",
         ScheduleRescheduleView.as_view(),
         name="schedule-reschedule",
+    ),
+    path(
+        "schedules/<int:schedule_id>/cancel/",
+        ScheduleCancelView.as_view(),
+        name="schedule-cancel",
+    ),
+    path(
+        "schedules/<int:schedule_id>/restore/",
+        ScheduleRestoreView.as_view(),
+        name="schedule-restore",
     ),
     path(
         "groups/<int:pk>/journal/",
