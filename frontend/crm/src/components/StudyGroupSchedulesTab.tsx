@@ -43,6 +43,11 @@ import {
 
 type ScheduleStatusFilter = "all" | "upcoming" | "completed" | "canceled";
 
+/**
+ * Форматирует локальный объект Date в строку YYYY-MM-DD без смещения часового пояса.
+ *
+ * @param d Локальная дата.
+ */
 function toIsoDateLocal(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -50,6 +55,11 @@ function toIsoDateLocal(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * Форматирует ISO-дату в локализованную строку с кратким днём недели и датой ДД.ММ.ГГГГ.
+ *
+ * @param iso Дата и время в формате ISO.
+ */
 function formatDateRu(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -61,6 +71,12 @@ function formatDateRu(iso: string): string {
   });
 }
 
+/**
+ * Форматирует временной интервал занятия в строку вида «ЧЧ:ММ–ЧЧ:ММ».
+ *
+ * @param startIso Дата и время начала занятия в формате ISO.
+ * @param endIso Дата и время окончания занятия в формате ISO.
+ */
 function formatTimeRange(startIso: string, endIso: string): string {
   const s = new Date(startIso);
   const e = new Date(endIso);
@@ -70,6 +86,11 @@ function formatTimeRange(startIso: string, endIso: string): string {
   return `${fmt(s)}–${fmt(e)}`;
 }
 
+/**
+ * Преобразует ISO-дату в строку формата ДД.ММ.ГГГГ для поля ввода даты.
+ *
+ * @param iso Дата и время в формате ISO.
+ */
 function isoToRuDateInput(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
@@ -97,6 +118,9 @@ export interface RescheduleLessonModalProps {
   onSuccess: () => void;
 }
 
+/**
+ * Модальное окно переноса или восстановления занятия с проверкой коллизий в расписании.
+ */
 export function RescheduleLessonModal({
   open,
   onOpenChange,
@@ -397,6 +421,9 @@ export interface CancelLessonModalProps {
   onSuccess: () => void;
 }
 
+/**
+ * Модальное окно отмены запланированного занятия группы с указанием причины.
+ */
 export function CancelLessonModal({
   open,
   onOpenChange,
@@ -506,6 +533,9 @@ export interface RestoreLessonModalProps {
   onSwitchToReschedule: (schedule: LessonActionTarget) => void;
 }
 
+/**
+ * Модальное окно восстановления отменённого занятия в прежний слот расписания.
+ */
 export function RestoreLessonModal({
   open,
   onOpenChange,
@@ -649,6 +679,9 @@ export interface StudyGroupSchedulesTabProps {
   onFocusScheduleHandled?: () => void;
 }
 
+/**
+ * Вкладка расписания учебной группы с фильтрацией, деталями урока и действиями над занятиями.
+ */
 export function StudyGroupSchedulesTab({
   groupId,
   isArchived,

@@ -29,6 +29,9 @@ export interface GroupSelectModalProps {
   onSelect: (group: StudyGroupItem) => void;
 }
 
+/**
+ * Модальное окно поиска и выбора учебной группы с фильтрацией по языкам и уровням.
+ */
 export function GroupSelectModal({
   open,
   onOpenChange,

@@ -84,6 +84,11 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+/**
+ * Формирует сокращённое имя пользователя («Фамилия И. О.») для отображения в боковой панели.
+ *
+ * @param user Текущий авторизованный пользователь или null.
+ */
 function formatShortName(user: User | null): string {
   if (!user) return "Пользователь";
   if (user.last_name && user.first_name) {
@@ -98,6 +103,9 @@ export interface CrmLayoutProps {
   children: ReactNode;
 }
 
+/**
+ * Основной макет CRM со сворачиваемым боковым меню навигации и областью содержимого.
+ */
 export function CrmLayout({ children }: CrmLayoutProps) {
   const navigate = useNavigate();
   const { user, hasRole } = useAuth();

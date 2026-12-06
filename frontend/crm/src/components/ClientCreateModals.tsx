@@ -12,6 +12,11 @@ import {
   type ClientListItem,
 } from "@lang-school/shared";
 
+/**
+ * Возвращает статус и подпись бейджа для жизненного цикла клиента.
+ *
+ * @param status Статус жизненного цикла клиента.
+ */
 function getClientStatusBadge(status: ClientListItem["lifecycle_status"]) {
   if (status === "active") {
     return { status: "active" as const, label: "Активный" };
@@ -29,6 +34,9 @@ export interface RepresentativeSelectModalProps {
   onSelect: (client: ClientListItem) => void;
 }
 
+/**
+ * Модальное окно поиска и выбора совершеннолетнего законного представителя.
+ */
 export function RepresentativeSelectModal({
   open,
   onOpenChange,
@@ -164,6 +172,9 @@ export interface CancelCreateModalProps {
   onConfirmExit: () => void;
 }
 
+/**
+ * Модальное окно подтверждения выхода со страницы создания профиля клиента без сохранения.
+ */
 export function CancelCreateModal({
   open,
   onOpenChange,

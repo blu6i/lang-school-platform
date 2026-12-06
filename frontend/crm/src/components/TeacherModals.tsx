@@ -43,6 +43,11 @@ const STATUS_OPTIONS: Array<{
   },
 ];
 
+/**
+ * Преобразует ISO-строку даты и времени в значение формата YYYY-MM-DDTHH:MM для input[type=datetime-local].
+ *
+ * @param iso Дата и время в формате ISO или пустое значение.
+ */
 function toDateTimeLocalInput(iso?: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -63,6 +68,9 @@ export interface TeacherStatusModalProps {
   onSubmit: (payload: ChangeTeacherStatusPayload) => void;
 }
 
+/**
+ * Модальное окно изменения статуса преподавателя с указанием периода отпуска или больничного.
+ */
 export function TeacherStatusModal({
   open,
   onOpenChange,
@@ -236,6 +244,9 @@ export interface TeacherQualificationModalProps {
   onSubmit: (payload: TeacherQualificationInput) => void;
 }
 
+/**
+ * Модальное окно добавления или редактирования языковой компетенции преподавателя.
+ */
 export function TeacherQualificationModal({
   open,
   onOpenChange,

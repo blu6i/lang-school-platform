@@ -16,6 +16,11 @@ import {
   type StudyPlanListItem,
 } from "@lang-school/shared";
 
+/**
+ * Формирует предупреждение о количестве активных групп, прикреплённых к учебному плану.
+ *
+ * @param count Количество активных групп.
+ */
 function formatGroupsWarning(count: number): string {
   const mod100 = count % 100;
   const mod10 = count % 10;
@@ -39,6 +44,9 @@ export interface StudyPlanArchiveModalProps {
   onConfirm: () => void;
 }
 
+/**
+ * Модальное окно подтверждения архивации учебного плана.
+ */
 export function StudyPlanArchiveModal({
   open,
   onOpenChange,
@@ -80,6 +88,9 @@ export interface StudyPlanCopyModalProps {
   onSubmit: (values: { name: string; code: string }) => void;
 }
 
+/**
+ * Модальное окно создания копии учебного плана с заданием нового названия и кода.
+ */
 export function StudyPlanCopyModal({
   open,
   onOpenChange,
@@ -211,6 +222,9 @@ export interface StudyPlanFiltersDropdownProps {
   onClose: () => void;
 }
 
+/**
+ * Выпадающая панель фильтрации учебных планов по языкам, уровням и возрастным категориям.
+ */
 export function StudyPlanFiltersDropdown({
   languages,
   levels,

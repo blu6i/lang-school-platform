@@ -23,6 +23,11 @@ interface ContactDraft {
   value: string;
 }
 
+/**
+ * Подбирает иконку контакта (почта или телефон) по названию типа контакта.
+ *
+ * @param typeName Название типа контакта.
+ */
 function getContactIcon(typeName: string) {
   const lower = typeName.toLowerCase();
   if (lower.includes("почт") || lower.includes("mail")) {
@@ -31,6 +36,9 @@ function getContactIcon(typeName: string) {
   return <Phone className="size-[15px] shrink-0 text-[var(--text-muted,#718096)]" />;
 }
 
+/**
+ * Карточка просмотра и редактирования реквизитов и контактов языковой школы.
+ */
 export function SchoolInfoCard() {
   const queryClient = useQueryClient();
   const toast = useToast();

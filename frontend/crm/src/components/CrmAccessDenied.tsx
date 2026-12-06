@@ -1,5 +1,8 @@
 import { Link } from "react-router-dom";
 
+/**
+ * Экран-заглушка при отсутствии у роли пользователя прав на просмотр раздела CRM.
+ */
 export function CrmAccessDenied() {
   return (
     <section className="mx-auto max-w-2xl space-y-3 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-white p-8 text-center">

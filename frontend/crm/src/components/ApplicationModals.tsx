@@ -25,6 +25,11 @@ export interface SubjectOption {
   subtitle: string;
 }
 
+/**
+ * Формирует две заглавные буквы инициалов из полного имени.
+ *
+ * @param fullName Полное имя клиента или ученика.
+ */
 function getInitials(fullName: string): string {
   const parts = fullName.trim().split(/\s+/);
   if (parts.length >= 2) {
@@ -44,6 +49,9 @@ export interface CreateClientConfirmModalProps {
   onConfirm: () => void;
 }
 
+/**
+ * Модальное окно подтверждения создания карточки ученика из заявки.
+ */
 export function CreateClientConfirmModal({
   open,
   onOpenChange,
@@ -123,6 +131,9 @@ export interface AddChildModalProps {
   }) => void;
 }
 
+/**
+ * Модальное окно добавления ребёнка к профилю клиента в заявке.
+ */
 export function AddChildModal({
   open,
   onOpenChange,
@@ -265,6 +276,9 @@ export interface SubjectSelectModalProps {
   onSelect: (subject: SubjectOption) => void;
 }
 
+/**
+ * Модальное окно выбора субъекта (клиента или его ребёнка) для зачисления.
+ */
 export function SubjectSelectModal({
   open,
   onOpenChange,
@@ -339,6 +353,9 @@ export interface ConfirmEnrollModalProps {
   onConfirm: () => void;
 }
 
+/**
+ * Модальное окно подтверждения зачисления выбранного субъекта в учебную группу.
+ */
 export function ConfirmEnrollModal({
   open,
   onOpenChange,
@@ -449,6 +466,9 @@ export interface DuplicateApplicationModalProps {
   onConfirm: () => void;
 }
 
+/**
+ * Модальное окно подтверждения создания копии заявления.
+ */
 export function DuplicateApplicationModal({
   open,
   onOpenChange,
@@ -512,6 +532,9 @@ export interface SaveStatusConfirmModalProps {
   onConfirm: (releaseLock: boolean) => void;
 }
 
+/**
+ * Модальное окно подтверждения сохранения статуса, заметки и режима блокировки заявки.
+ */
 export function SaveStatusConfirmModal({
   open,
   onOpenChange,
@@ -662,6 +685,9 @@ export interface SwitchApplicationConfirmModalProps {
   onConfirm: () => void;
 }
 
+/**
+ * Модальное окно подтверждения перехода к другой заявке с учётом несохранённых изменений.
+ */
 export function SwitchApplicationConfirmModal({
   open,
   onOpenChange,

@@ -40,12 +40,22 @@ function toIsoDateLocal(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * Преобразует дату формата YYYY-MM-DD в строку ДД.ММ.ГГГГ.
+ *
+ * @param iso Дата в формате YYYY-MM-DD.
+ */
 function formatDateRuShort(iso: string): string {
   const parts = iso.split("-");
   if (parts.length !== 3) return iso;
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
 
+/**
+ * Форматирует количество уроков с корректным русским склонением.
+ *
+ * @param count Количество уроков.
+ */
 function formatLessonsCountRu(count: number): string {
   const mod10 = count % 10;
   const mod100 = count % 100;
@@ -456,6 +466,11 @@ const MODAL_META: Record<
   },
 };
 
+/**
+ * Отображает бейдж статуса посещаемости занятия учеником.
+ *
+ * @param status Статус посещаемости занятия.
+ */
 function renderAttendanceBadge(status: ClientLearningLessonRow["attendance_status"]) {
   if (status === "present") {
     return (

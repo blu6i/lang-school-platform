@@ -35,6 +35,9 @@ import { WelcomePage } from "./pages/crm/WelcomePage";
 
 const queryClient = new QueryClient();
 
+/**
+ * Корневая оболочка CRM с проверкой авторизации и ролевой маршрутизацией.
+ */
 function CrmAppShell() {
   const {
     isAuthenticated,
@@ -100,6 +103,9 @@ function CrmAppShell() {
   );
 }
 
+/**
+ * Корневой компонент приложения CRM с провайдерами запросов, уведомлений и роутером.
+ */
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>

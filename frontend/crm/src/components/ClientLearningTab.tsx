@@ -29,12 +29,22 @@ import {
   RevokePlannedAbsenceModal,
 } from "./ClientLearningModals";
 
+/**
+ * Преобразует дату формата YYYY-MM-DD в строку ДД.ММ.ГГГГ.
+ *
+ * @param iso Дата в формате YYYY-MM-DD.
+ */
 function formatDateRu(iso: string): string {
   const parts = iso.split("-");
   if (parts.length !== 3) return iso;
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
 
+/**
+ * Форматирует локальный объект Date в строку YYYY-MM-DD без смещения часового пояса.
+ *
+ * @param d Локальная дата.
+ */
 function toIsoDateLocal(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -42,6 +52,11 @@ function toIsoDateLocal(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * Отображает бейдж статуса посещаемости занятия в таблице группы.
+ *
+ * @param status Статус посещаемости занятия.
+ */
 function renderLessonStatusBadge(
   status: ClientLearningLessonRow["attendance_status"],
 ) {
@@ -77,6 +92,9 @@ interface GroupAccordionCardProps {
   onDateRangeChange: (next: DateRangeValue) => void;
 }
 
+/**
+ * Раскрываемая карточка учебной группы ученика с фильтром по датам и историей занятий.
+ */
 function GroupAccordionCard({
   group,
   expanded,

@@ -28,6 +28,9 @@ export interface DictionaryCodeNameModalProps {
   onSubmit: (values: { code: string; name: string }) => void;
 }
 
+/**
+ * Универсальное модальное окно создания или редактирования записи справочника с полями «Код» и «Название».
+ */
 export function DictionaryCodeNameModal({
   open,
   onOpenChange,
@@ -140,6 +143,9 @@ export interface DictionaryDeleteConfirmModalProps {
   onConfirm: () => void;
 }
 
+/**
+ * Модальное окно подтверждения удаления записи из справочника.
+ */
 export function DictionaryDeleteConfirmModal({
   open,
   onOpenChange,
@@ -212,6 +218,9 @@ export interface AgeCategoryModalProps {
   }) => void;
 }
 
+/**
+ * Модальное окно создания или редактирования возрастной категории с диапазоном лет.
+ */
 export function AgeCategoryModal({
   open,
   onOpenChange,
@@ -381,6 +390,9 @@ export interface BellScheduleModalProps {
   }) => void;
 }
 
+/**
+ * Модальное окно создания или редактирования слота расписания звонков.
+ */
 export function BellScheduleModal({
   open,
   onOpenChange,
@@ -552,6 +564,9 @@ export interface ContactTypeModalProps {
   }) => void;
 }
 
+/**
+ * Модальное окно создания или редактирования типа контакта с выбором правила валидации.
+ */
 export function ContactTypeModal({
   open,
   onOpenChange,

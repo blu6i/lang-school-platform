@@ -22,6 +22,11 @@ import {
 
 type JournalSubTab = "grades" | "comments";
 
+/**
+ * Форматирует локальный объект Date в строку YYYY-MM-DD без смещения часового пояса.
+ *
+ * @param d Локальная дата.
+ */
 function toIsoDateLocal(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -29,6 +34,11 @@ function toIsoDateLocal(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * Форматирует ISO-дату в краткую строку вида ДД.ММ.
+ *
+ * @param iso Дата в формате ISO.
+ */
 function formatShortDayMonth(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
@@ -53,6 +63,9 @@ interface GradePickerModalProps {
   onSave: (value: string | null) => void;
 }
 
+/**
+ * Модальное окно быстрого выбора, замены или очистки оценки и посещаемости в журнале.
+ */
 function GradePickerModal({
   target,
   onClose,
@@ -204,6 +217,9 @@ export interface StudyGroupJournalTabProps {
   groupId: number;
 }
 
+/**
+ * Вкладка электронного журнала учебной группы с оценками и комментариями по занятиям.
+ */
 export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
   const toast = useToast();
   const queryClient = useQueryClient();

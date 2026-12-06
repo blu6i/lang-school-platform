@@ -24,6 +24,9 @@ export interface ClassroomInventoryModalProps {
   classroom: Classroom | null;
 }
 
+/**
+ * Модальное окно просмотра перечня оборудования, закреплённого за аудиторией.
+ */
 export function ClassroomInventoryModal({
   open,
   onOpenChange,
@@ -115,6 +118,9 @@ export interface ClassroomFormModalProps {
   onSubmit: (values: ClassroomFormValues) => void;
 }
 
+/**
+ * Модальное окно создания или редактирования параметров аудитории и её оснащения.
+ */
 export function ClassroomFormModal({
   open,
   onOpenChange,
@@ -316,6 +322,9 @@ export interface ClassroomBlockedActionModalProps {
   actionLabel?: string;
 }
 
+/**
+ * Модальное окно предупреждения о невозможности ремонта или удаления аудитории с группами.
+ */
 export function ClassroomBlockedActionModal({
   open,
   onOpenChange,
@@ -377,6 +386,11 @@ export interface ClassroomRepairConfirmModalProps {
   }) => void;
 }
 
+/**
+ * Форматирует локальную дату в строку формата ДД.ММ.ГГГГ.
+ *
+ * @param date Локальная дата.
+ */
 function formatLocalDateRu(date: Date): string {
   const day = String(date.getDate()).padStart(2, "0");
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -384,6 +398,12 @@ function formatLocalDateRu(date: Date): string {
   return `${day}.${month}.${year}`;
 }
 
+/**
+ * Разбирает строку даты ДД.ММ.ГГГГ в объект Date на начало или конец локальных суток.
+ *
+ * @param value Строка даты в формате ДД.ММ.ГГГГ.
+ * @param endOfDay Если true, устанавливает время 23:59:59, иначе 00:00:00.
+ */
 function parseRuDateToLocalBounds(
   value: string,
   endOfDay: boolean,
@@ -406,6 +426,9 @@ function parseRuDateToLocalBounds(
   return dt;
 }
 
+/**
+ * Модальное окно вывода кабинета на ремонт или техобслуживание с указанием периода.
+ */
 export function ClassroomRepairConfirmModal({
   open,
   onOpenChange,
@@ -553,6 +576,9 @@ export interface ClassroomEquipmentSelectModalProps {
   onConfirm: (items: SelectedEquipmentItem[]) => void;
 }
 
+/**
+ * Модальное окно выбора инвентаря из справочника с указанием количества единиц.
+ */
 export function ClassroomEquipmentSelectModal({
   open,
   onOpenChange,

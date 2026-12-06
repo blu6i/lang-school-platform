@@ -16,6 +16,11 @@ import {
   type StudyGroupDetail,
 } from "@lang-school/shared";
 
+/**
+ * Форматирует возраст в годах с корректным русским склонением или возвращает «—».
+ *
+ * @param age Возраст ученика в полных годах.
+ */
 function formatAgeRu(age: number | null | undefined): string {
   if (age === null || age === undefined) return "—";
   const mod100 = age % 100;
@@ -38,6 +43,9 @@ export interface GroupCreateConfirmModalProps {
   onConfirm: () => void;
 }
 
+/**
+ * Модальное окно подтверждения создания учебной группы с предупреждением о фиксации параметров.
+ */
 export function GroupCreateConfirmModal({
   open,
   onOpenChange,
@@ -109,6 +117,9 @@ export interface GroupArchiveModalProps {
   onConfirm: () => void;
 }
 
+/**
+ * Модальное окно подтверждения переноса учебной группы в архив.
+ */
 export function GroupArchiveModal({
   open,
   onOpenChange,
@@ -191,6 +202,9 @@ export interface AddGroupMemberModalProps {
   onSelect: (client: EligibleClientItem) => void;
 }
 
+/**
+ * Модальное окно поиска и добавления подходящего ученика в состав учебной группы.
+ */
 export function AddGroupMemberModal({
   open,
   onOpenChange,
@@ -299,6 +313,9 @@ export interface RemoveGroupMemberModalProps {
   onConfirm: () => void;
 }
 
+/**
+ * Модальное окно подтверждения исключения ученика из состава учебной группы.
+ */
 export function RemoveGroupMemberModal({
   open,
   onOpenChange,
