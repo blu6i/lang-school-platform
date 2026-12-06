@@ -24,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
   extractApiError,
+  formatLessonsCount,
   getClientLearningLessons,
   getClientLearningOverview,
   Input,
@@ -42,21 +43,6 @@ function formatDateRuShort(iso: string): string {
   const parts = iso.split("-");
   if (parts.length !== 3) return iso;
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
-}
-
-/**
- * Форматирует количество уроков с корректным русским склонением.
- *
- * @param count Количество уроков.
- */
-function formatLessonsCountRu(count: number): string {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${count} урок`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    return `${count} урока`;
-  }
-  return `${count} уроков`;
 }
 
 export interface CreatePlannedAbsenceModalProps {
@@ -542,7 +528,7 @@ export function ClientLearningLessonsModal({
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const rows = lessonsQuery.data?.results ?? [];
 
-  const badgeText = formatLessonsCountRu(totalCount);
+  const badgeText = formatLessonsCount(totalCount);
 
   const pageNumbers = React.useMemo(() => {
     if (totalPages <= 5) {
