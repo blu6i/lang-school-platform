@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from src.core.pagination import StandardResultsSetPagination
 from src.core.permissions import IsManager
+from src.core.query_params import parse_int_list
 from src.education.group_serializers import (
     StudyGroupCollisionCheckSerializer,
     StudyGroupCreateSerializer,
@@ -31,7 +32,6 @@ from src.education.models import (
     StudyGroupLifecycleStatus,
     StudyPlan,
 )
-from src.core.query_params import parse_int_list
 from src.education.serializers import StudyGroupListSerializer
 from src.education.views import _parse_str_list
 from src.users.models import EmployeeRole
