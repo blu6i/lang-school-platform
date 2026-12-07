@@ -4,8 +4,8 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from django.db import transaction
-from django.db.models import Max, Q
+from django.db import connection, transaction
+from django.db.models import Max, Min, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -488,6 +488,9 @@ def create_study_group(
             status=ScheduleStatus.PLANNED,
         )
 
+    if lifecycle_status == StudyGroupLifecycleStatus.ACTIVE:
+        notify_study_group_schedule_changed()
+
     return group
 
 
@@ -742,4 +745,38 @@ def sync_study_group_lifecycles(
                 )
                 completed_count += 1
 
+    if started_count > 0:
+        notify_study_group_schedule_changed()
+
     return {"started": started_count, "completed": completed_count}
+
+
+SCHEDULE_NOTIFY_CHANNEL = "study_group_schedule_changed"
+
+
+def notify_study_group_schedule_changed() -> None:
+    """Уведомляет планировщик через PostgreSQL NOTIFY об изменении расписания активных групп."""
+    if connection.vendor != "postgresql":
+        return
+
+    def _send() -> None:
+        with connection.cursor() as cursor:
+            cursor.execute(f"NOTIFY {SCHEDULE_NOTIFY_CHANNEL}")
+
+    transaction.on_commit(_send)
+
+
+def get_next_group_completion_at() -> datetime | None:
+    """Возвращает ближайшее время окончания последнего неотменённого урока активных групп."""
+    row = (
+        StudyGroup.objects.filter(lifecycle_status=StudyGroupLifecycleStatus.ACTIVE)
+        .annotate(
+            last_end=Max(
+                "schedules__scheduled_end_at",
+                filter=~Q(schedules__status=ScheduleStatus.CANCELED),
+            )
+        )
+        .filter(last_end__isnull=False)
+        .aggregate(next_end=Min("last_end"))
+    )
+    return row["next_end"]

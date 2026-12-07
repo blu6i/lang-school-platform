@@ -11,7 +11,11 @@ from src.dictionaries.models import (
     Classroom,
     ClassroomUnavailabilityAudit,
 )
-from src.education.group_services import WEEKDAY_SHORT_RU, GroupConflictError
+from src.education.group_services import (
+    WEEKDAY_SHORT_RU,
+    GroupConflictError,
+    notify_study_group_schedule_changed,
+)
 from src.education.models import (
     GroupMember,
     GroupMembershipAction,
@@ -460,6 +464,8 @@ def reschedule_lesson(
         description=description.strip(),
         changed_employee=actor_employee,
     )
+    if locked.group.lifecycle_status == StudyGroupLifecycleStatus.ACTIVE:
+        notify_study_group_schedule_changed()
     return locked
 
 
@@ -505,6 +511,8 @@ def cancel_lesson(
         description=description.strip(),
         changed_employee=actor_employee,
     )
+    if locked.group.lifecycle_status == StudyGroupLifecycleStatus.ACTIVE:
+        notify_study_group_schedule_changed()
     return locked
 
 
@@ -580,4 +588,6 @@ def restore_lesson(
         description=description.strip(),
         changed_employee=actor_employee,
     )
+    if locked.group.lifecycle_status == StudyGroupLifecycleStatus.ACTIVE:
+        notify_study_group_schedule_changed()
     return locked

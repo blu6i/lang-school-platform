@@ -18,6 +18,7 @@ from src.dictionaries.models import (
 from src.education.group_services import (
     ScheduleSlotInput,
     create_study_group,
+    get_next_group_completion_at,
     sync_study_group_lifecycles,
 )
 from src.education.models import (
@@ -190,3 +191,44 @@ def test_management_command_sync_study_groups_modes(cron_setup: dict) -> None:
     g_start.refresh_from_db()
     assert g_start.lifecycle_status == StudyGroupLifecycleStatus.COMPLETED
     assert g_start.is_enrollment_open is False
+
+
+@pytest.mark.django_db
+def test_get_next_group_completion_at_returns_earliest_active_end(cron_setup: dict) -> None:
+    """Возвращает ближайшее время окончания последнего неотменённого урока среди active-групп."""
+    today = timezone.localdate()
+    g_active_1 = create_study_group(
+        code="DE-NEXT-1",
+        study_plan=cron_setup["plan"],
+        teacher=cron_setup["teacher"],
+        classroom=cron_setup["classroom"],
+        start_date=today + timedelta(days=10),
+        slots=[ScheduleSlotInput(weekday=0, bell_slot=cron_setup["bell"])],
+        lifecycle_status=StudyGroupLifecycleStatus.ACTIVE,
+    )
+    g_active_2 = create_study_group(
+        code="DE-NEXT-2",
+        study_plan=cron_setup["plan"],
+        teacher=cron_setup["teacher"],
+        classroom=cron_setup["classroom"],
+        start_date=today + timedelta(days=2),
+        slots=[ScheduleSlotInput(weekday=1, bell_slot=cron_setup["bell"])],
+        lifecycle_status=StudyGroupLifecycleStatus.ACTIVE,
+    )
+    # open_set не должна учитываться
+    create_study_group(
+        code="DE-NEXT-OPEN",
+        study_plan=cron_setup["plan"],
+        teacher=cron_setup["teacher"],
+        classroom=cron_setup["classroom"],
+        start_date=today,
+        slots=[ScheduleSlotInput(weekday=2, bell_slot=cron_setup["bell"])],
+        lifecycle_status=StudyGroupLifecycleStatus.OPEN_SET,
+    )
+
+    last_1 = Schedule.objects.filter(group=g_active_1).order_by("-scheduled_end_at").first()
+    last_2 = Schedule.objects.filter(group=g_active_2).order_by("-scheduled_end_at").first()
+    assert last_1 is not None and last_2 is not None
+
+    expected = min(last_1.scheduled_end_at, last_2.scheduled_end_at)
+    assert get_next_group_completion_at() == expected
