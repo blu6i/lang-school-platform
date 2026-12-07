@@ -1,4 +1,4 @@
-export type EmployeeRole = "admin" | "manager" | "teacher";
+export type EmployeeRole = "admin" | "manager" | "methodist" | "teacher";
 export type UserRole = EmployeeRole | "student" | "user";
 export type ClientLifecycleStatus = "active" | "archived";
 export type ClientCategory = "adult" | "child";

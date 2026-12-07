@@ -25,7 +25,11 @@ interface NavGroup {
   roles?: UserRole[];
 }
 
-const MANAGER_ROLES: UserRole[] = ["admin", "manager"];
+const DIRECTOR_ROLES: UserRole[] = ["admin"];
+const CLIENT_MANAGER_ROLES: UserRole[] = ["admin", "manager"];
+const METHODIST_ROLES: UserRole[] = ["admin", "methodist"];
+const STAFF_READ_ROLES: UserRole[] = ["admin", "manager", "methodist"];
+const ALL_CRM_ROLES: UserRole[] = ["admin", "manager", "methodist", "teacher"];
 
 const NAV_GROUPS: NavGroup[] = [
   {
@@ -36,13 +40,13 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Заявки",
         to: "/applications",
         icon: figmaIcons.inbox,
-        roles: MANAGER_ROLES,
+        roles: CLIENT_MANAGER_ROLES,
       },
       {
         label: "Расписание и календарь",
         to: "/schedule",
         icon: figmaIcons.calendar,
-        roles: ["admin", "manager", "teacher"],
+        roles: ALL_CRM_ROLES,
       },
     ],
   },
@@ -53,11 +57,26 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Учебные группы",
         to: "/groups",
         icon: figmaIcons.users,
-        roles: ["admin", "manager", "teacher"],
+        roles: ALL_CRM_ROLES,
       },
-      { label: "Преподаватели", to: "/teachers", icon: figmaIcons.teacher, roles: MANAGER_ROLES },
-      { label: "Учебные планы", to: "/study-plans", icon: figmaIcons.book, roles: MANAGER_ROLES },
-      { label: "Кабинеты", to: "/classrooms", icon: figmaIcons.door, roles: MANAGER_ROLES },
+      {
+        label: "Преподаватели",
+        to: "/teachers",
+        icon: figmaIcons.teacher,
+        roles: STAFF_READ_ROLES,
+      },
+      {
+        label: "Учебные планы",
+        to: "/study-plans",
+        icon: figmaIcons.book,
+        roles: METHODIST_ROLES,
+      },
+      {
+        label: "Кабинеты",
+        to: "/classrooms",
+        icon: figmaIcons.door,
+        roles: STAFF_READ_ROLES,
+      },
     ],
   },
   {
@@ -67,7 +86,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Клиенты и представители",
         to: "/clients",
         icon: figmaIcons.contacts,
-        roles: MANAGER_ROLES,
+        roles: CLIENT_MANAGER_ROLES,
       },
     ],
   },
@@ -78,7 +97,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Справочники и настройки",
         to: "/staff",
         icon: figmaIcons.settings,
-        roles: MANAGER_ROLES,
+        roles: DIRECTOR_ROLES,
       },
     ],
   },
@@ -218,7 +237,7 @@ export function CrmLayout({ children }: CrmLayoutProps) {
               variant="primary"
               size="md"
               onClick={() => navigate("/clients/new")}
-              hidden={!hasRole(MANAGER_ROLES)}
+              hidden={!hasRole(CLIENT_MANAGER_ROLES)}
               leadingIcon={<img src={figmaIcons.plus} alt="" className="size-5 shrink-0" />}
             >
               Добавить клиента

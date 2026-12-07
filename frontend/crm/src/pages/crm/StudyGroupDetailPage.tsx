@@ -336,7 +336,7 @@ export function StudyGroupDetailPage() {
                 </Button>
               )
             )}
-            {canManage && !isArchived && (
+            {isAdmin && !isArchived && (
               <Button variant="outline" onClick={() => setArchiveOpen(true)}>
                 <Archive className="h-4 w-4" />
                 Архивировать

@@ -2,8 +2,9 @@ import type { StatusBadgeStatus } from "../../../shared/ui/status-badge";
 import type { ClientListItem, UserRole } from "../types";
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
-  admin: "Старший администратор",
-  manager: "Менеджер",
+  admin: "Руководитель",
+  manager: "Администратор",
+  methodist: "Методист",
   teacher: "Преподаватель",
   student: "Ученик",
   user: "Пользователь",

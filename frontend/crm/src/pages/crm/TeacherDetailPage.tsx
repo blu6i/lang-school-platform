@@ -84,7 +84,7 @@ export function TeacherDetailPage() {
   const languagesList = React.useMemo(() => languages.data ?? [], [languages.data]);
   const levelsList = React.useMemo(() => levels.data ?? [], [levels.data]);
 
-  const canManage = hasRole(["admin", "manager"]);
+  const canManage = hasRole(["admin"]);
 
   const [activeTab, setActiveTab] = React.useState<DetailTabId>("passport");
 

@@ -21,6 +21,7 @@ import {
   TableFilterMenu,
   type TeacherListItem,
   type TeacherStatus,
+  useAuth,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
@@ -47,6 +48,8 @@ export function TeachersListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole(["admin"]);
   const { languages, levels } = useDictionaries();
   const languagesList = React.useMemo(() => languages.data ?? [], [languages.data]);
   const levelsList = React.useMemo(() => levels.data ?? [], [levels.data]);
@@ -247,10 +250,12 @@ export function TeachersListPage() {
           </p>
         </div>
 
-        <Button onClick={() => navigate("/teachers/new")}>
-          <Plus className="h-4 w-4" />
-          Добавить преподавателя
-        </Button>
+        {isAdmin && (
+          <Button onClick={() => navigate("/teachers/new")}>
+            <Plus className="h-4 w-4" />
+            Добавить преподавателя
+          </Button>
+        )}
       </div>
 
       <DataTable<TeacherListItem>
@@ -333,16 +338,20 @@ export function TeachersListPage() {
                   navigate(`/teachers/${target.id}`);
                 },
               },
-              {
-                id: "status",
-                label: "Изменить статус",
-                icon: <RefreshCw className="h-4 w-4" />,
-                onClick: () => {
-                  const target = actionsMenu.teacher;
-                  setActionsMenu(null);
-                  setStatusModalTeacher(target);
-                },
-              },
+              ...(isAdmin
+                ? [
+                    {
+                      id: "status",
+                      label: "Изменить статус",
+                      icon: <RefreshCw className="h-4 w-4" />,
+                      onClick: () => {
+                        const target = actionsMenu.teacher;
+                        setActionsMenu(null);
+                        setStatusModalTeacher(target);
+                      },
+                    },
+                  ]
+                : []),
             ]}
           />
         )}

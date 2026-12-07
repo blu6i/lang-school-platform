@@ -31,6 +31,7 @@ import {
   toIsoDateLocal,
   updateClassroom,
   updateClassroomEquipmentLink,
+  useAuth,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
@@ -106,6 +107,8 @@ export function ClassroomDetailPage() {
   const classroomId = Number(id);
   const queryClient = useQueryClient();
   const toast = useToast();
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole(["admin"]);
   const { classroomEquipment } = useDictionaries();
 
   const [activeTab, setActiveTab] = React.useState<DetailTabId>("passport");
@@ -485,42 +488,44 @@ export function ClassroomDetailPage() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                if ((classroom.groups_count ?? 0) > 0) {
-                  setBlockedModalAction("вывести кабинет на ремонт");
-                } else {
-                  setRepairModalOpen(true);
-                }
-              }}
-            >
-              Закрыть на ремонт
-            </Button>
-            {classroom.is_active ? (
-              <ArchiveButton
-                loading={archiveMutation.isPending}
+          {isAdmin && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   if ((classroom.groups_count ?? 0) > 0) {
-                    setBlockedModalAction("архивировать кабинет");
+                    setBlockedModalAction("вывести кабинет на ремонт");
                   } else {
-                    archiveMutation.mutate(false);
+                    setRepairModalOpen(true);
                   }
                 }}
-              />
-            ) : (
-              <Button
-                variant="tertiary"
-                size="md"
-                loading={archiveMutation.isPending}
-                onClick={() => archiveMutation.mutate(true)}
               >
-                Восстановить
+                Закрыть на ремонт
               </Button>
-            )}
-          </div>
+              {classroom.is_active ? (
+                <ArchiveButton
+                  loading={archiveMutation.isPending}
+                  onClick={() => {
+                    if ((classroom.groups_count ?? 0) > 0) {
+                      setBlockedModalAction("архивировать кабинет");
+                    } else {
+                      archiveMutation.mutate(false);
+                    }
+                  }}
+                />
+              ) : (
+                <Button
+                  variant="tertiary"
+                  size="md"
+                  loading={archiveMutation.isPending}
+                  onClick={() => archiveMutation.mutate(true)}
+                >
+                  Восстановить
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -593,7 +598,7 @@ export function ClassroomDetailPage() {
               <h2 className="text-[16px] font-semibold text-[var(--text-primary,#1a202c)]">
                 Технические параметры
               </h2>
-              {!isEditingParams && (
+              {isAdmin && !isEditingParams && (
                 <Button
                   type="button"
                   variant="secondary"
@@ -770,7 +775,7 @@ export function ClassroomDetailPage() {
                     Готово
                   </Button>
                 </div>
-              ) : (
+              ) : isAdmin ? (
                 <Button
                   type="button"
                   variant="secondary"
@@ -780,7 +785,7 @@ export function ClassroomDetailPage() {
                 >
                   Редактировать
                 </Button>
-              )}
+              ) : null}
             </div>
 
             <div className="overflow-hidden rounded-[10px] border border-[var(--border-subtle,#ebe8df)]">

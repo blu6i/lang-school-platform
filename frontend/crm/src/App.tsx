@@ -60,43 +60,71 @@ function CrmAppShell() {
     return <AuthFlow title="Вход в систему CRM" />;
   }
 
-  const managerRoute = (element: ReactElement) =>
+  const directorRoute = (element: ReactElement) =>
+    hasRole(["admin"]) ? element : <CrmAccessDenied />;
+  const clientManagerRoute = (element: ReactElement) =>
     hasRole(["admin", "manager"]) ? element : <CrmAccessDenied />;
-  const staffRoute = (element: ReactElement) =>
-    hasRole(["admin", "manager", "teacher"]) ? element : <CrmAccessDenied />;
+  const methodistRoute = (element: ReactElement) =>
+    hasRole(["admin", "methodist"]) ? element : <CrmAccessDenied />;
+  const staffReadRoute = (element: ReactElement) =>
+    hasRole(["admin", "manager", "methodist"]) ? element : <CrmAccessDenied />;
+  const allCrmRoute = (element: ReactElement) =>
+    hasRole(["admin", "manager", "methodist", "teacher"]) ? (
+      element
+    ) : (
+      <CrmAccessDenied />
+    );
 
   return (
     <CrmLayout>
       <Routes>
         <Route path="/" element={<WelcomePage />} />
-        <Route path="/schedule" element={staffRoute(<ScheduleOverviewPage />)} />
-        <Route path="/applications" element={managerRoute(<ApplicationsFunnelPage />)} />
-        <Route path="/applications/:id" element={managerRoute(<ApplicationDetailPage />)} />
-        <Route path="/clients" element={managerRoute(<ClientsListPage />)} />
-        <Route path="/clients/new" element={managerRoute(<ClientCreatePage />)} />
-        <Route path="/clients/:id" element={managerRoute(<ClientDetailPage />)} />
-        <Route path="/groups" element={staffRoute(<GroupsManagementPage />)} />
-        <Route path="/groups/new" element={managerRoute(<StudyGroupCreatePage />)} />
-        <Route path="/groups/:id" element={staffRoute(<StudyGroupDetailPage />)} />
-        <Route path="/study-plans" element={managerRoute(<StudyPlansListPage />)} />
-        <Route path="/study-plans/new" element={managerRoute(<StudyPlanCreatePage />)} />
-        <Route path="/study-plans/:id" element={managerRoute(<StudyPlanDetailPage />)} />
-        <Route path="/teachers" element={managerRoute(<TeachersListPage />)} />
-        <Route path="/teachers/new" element={managerRoute(<TeacherCreatePage />)} />
+        <Route path="/schedule" element={allCrmRoute(<ScheduleOverviewPage />)} />
+        <Route
+          path="/applications"
+          element={clientManagerRoute(<ApplicationsFunnelPage />)}
+        />
+        <Route
+          path="/applications/:id"
+          element={clientManagerRoute(<ApplicationDetailPage />)}
+        />
+        <Route path="/clients" element={clientManagerRoute(<ClientsListPage />)} />
+        <Route
+          path="/clients/new"
+          element={clientManagerRoute(<ClientCreatePage />)}
+        />
+        <Route
+          path="/clients/:id"
+          element={clientManagerRoute(<ClientDetailPage />)}
+        />
+        <Route path="/groups" element={allCrmRoute(<GroupsManagementPage />)} />
+        <Route path="/groups/new" element={directorRoute(<StudyGroupCreatePage />)} />
+        <Route path="/groups/:id" element={allCrmRoute(<StudyGroupDetailPage />)} />
+        <Route path="/study-plans" element={methodistRoute(<StudyPlansListPage />)} />
+        <Route
+          path="/study-plans/new"
+          element={methodistRoute(<StudyPlanCreatePage />)}
+        />
+        <Route
+          path="/study-plans/:id"
+          element={methodistRoute(<StudyPlanDetailPage />)}
+        />
+        <Route path="/teachers" element={staffReadRoute(<TeachersListPage />)} />
+        <Route path="/teachers/new" element={directorRoute(<TeacherCreatePage />)} />
         <Route
           path="/teachers/:id"
-          element={
-            hasRole(["admin", "manager", "teacher"]) ? (
-              <TeacherDetailPage />
-            ) : (
-              <CrmAccessDenied />
-            )
-          }
+          element={allCrmRoute(<TeacherDetailPage />)}
         />
-        <Route path="/classrooms" element={managerRoute(<ClassroomsListPage />)} />
-        <Route path="/classrooms/new" element={managerRoute(<ClassroomCreatePage />)} />
-        <Route path="/classrooms/:id" element={managerRoute(<ClassroomDetailPage />)} />
-        <Route path="/staff" element={managerRoute(<StaffAndDictionariesPage />)} />
+        <Route path="/classrooms" element={staffReadRoute(<ClassroomsListPage />)} />
+        <Route
+          path="/classrooms/new"
+          element={directorRoute(<ClassroomCreatePage />)}
+        />
+        <Route
+          path="/classrooms/:id"
+          element={staffReadRoute(<ClassroomDetailPage />)}
+        />
+        <Route path="/staff" element={directorRoute(<StaffAndDictionariesPage />)} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </CrmLayout>

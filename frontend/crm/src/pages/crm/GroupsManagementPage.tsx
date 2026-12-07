@@ -355,7 +355,7 @@ export function GroupsManagementPage() {
         <h1 className="text-[24px] font-bold tracking-tight text-[#1a202c]">
           Учебные группы
         </h1>
-        {canManage && (
+        {isAdmin && (
           <Button onClick={() => navigate("/groups/new")}>
             <Plus className="h-4 w-4" />
             Создать группу
@@ -512,7 +512,7 @@ export function GroupsManagementPage() {
                         },
                   ]
                 : []),
-              ...(canManage && actionsMenu.group.lifecycle_status !== "archived"
+              ...(isAdmin && actionsMenu.group.lifecycle_status !== "archived"
                 ? [
                     {
                       id: "archive",

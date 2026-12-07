@@ -30,6 +30,7 @@ import {
   StatusBadge,
   TableFilterMenu,
   updateClassroom,
+  useAuth,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
@@ -49,6 +50,8 @@ export function ClassroomsListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole(["admin"]);
   const { classroomEquipment } = useDictionaries();
 
   const [statusTab, setStatusTab] = React.useState<ClassroomStatusTab>("all");
@@ -457,14 +460,16 @@ export function ClassroomsListPage() {
         <h2 className="text-xl font-semibold text-[var(--text-primary,#1a202c)]">
           Кабинеты
         </h2>
-        <Button
-          variant="primary"
-          size="md"
-          onClick={() => navigate("/classrooms/new")}
-          leadingIcon={<Plus className="size-4" />}
-        >
-          Создать кабинет
-        </Button>
+        {isAdmin && (
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => navigate("/classrooms/new")}
+            leadingIcon={<Plus className="size-4" />}
+          >
+            Создать кабинет
+          </Button>
+        )}
       </div>
 
       <DataTable
@@ -562,79 +567,83 @@ export function ClassroomsListPage() {
                   navigate(`/classrooms/${id}`);
                 },
               },
-              {
-                id: "edit",
-                label: "Редактировать",
-                icon: <Edit3 className="size-4" />,
-                onClick: () => {
-                  const classroom = actionsMenu.classroom;
-                  setActionsMenu(null);
-                  setFormModal({ mode: "edit", classroom });
-                },
-              },
-              {
-                id: "repair",
-                label: "Вывести на ремонт",
-                icon: <Wrench className="size-4" />,
-                onClick: () => {
-                  const classroom = actionsMenu.classroom;
-                  setActionsMenu(null);
-                  if ((classroom.groups_count ?? 0) > 0) {
-                    setBlockedModal({
-                      classroom,
-                      actionLabel: "вывести кабинет на ремонт",
-                    });
-                  } else {
-                    setRepairModalClassroom(classroom);
-                  }
-                },
-              },
-              {
-                id: "archive",
-                label: actionsMenu.classroom.is_active
-                  ? "Архивировать"
-                  : "Восстановить из архива",
-                icon: actionsMenu.classroom.is_active ? (
-                  <Archive className="size-4" />
-                ) : (
-                  <RotateCcw className="size-4" />
-                ),
-                disabled: archiveMutation.isPending,
-                onClick: () => {
-                  const classroom = actionsMenu.classroom;
-                  setActionsMenu(null);
-                  if (classroom.is_active && (classroom.groups_count ?? 0) > 0) {
-                    setBlockedModal({
-                      classroom,
-                      actionLabel: "архивировать кабинет",
-                    });
-                  } else {
-                    archiveMutation.mutate({
-                      id: classroom.id,
-                      isActive: !classroom.is_active,
-                    });
-                  }
-                },
-              },
-              {
-                id: "delete",
-                label: "Удалить кабинет",
-                icon: <Trash2 className="size-4" />,
-                variant: "danger",
-                disabled: deleteMutation.isPending,
-                onClick: () => {
-                  const classroom = actionsMenu.classroom;
-                  setActionsMenu(null);
-                  if ((classroom.groups_count ?? 0) > 0) {
-                    setBlockedModal({
-                      classroom,
-                      actionLabel: "удалить кабинет",
-                    });
-                  } else {
-                    deleteMutation.mutate(classroom.id);
-                  }
-                },
-              },
+              ...(isAdmin
+                ? [
+                    {
+                      id: "edit",
+                      label: "Редактировать",
+                      icon: <Edit3 className="size-4" />,
+                      onClick: () => {
+                        const classroom = actionsMenu.classroom;
+                        setActionsMenu(null);
+                        setFormModal({ mode: "edit", classroom });
+                      },
+                    },
+                    {
+                      id: "repair",
+                      label: "Вывести на ремонт",
+                      icon: <Wrench className="size-4" />,
+                      onClick: () => {
+                        const classroom = actionsMenu.classroom;
+                        setActionsMenu(null);
+                        if ((classroom.groups_count ?? 0) > 0) {
+                          setBlockedModal({
+                            classroom,
+                            actionLabel: "вывести кабинет на ремонт",
+                          });
+                        } else {
+                          setRepairModalClassroom(classroom);
+                        }
+                      },
+                    },
+                    {
+                      id: "archive",
+                      label: actionsMenu.classroom.is_active
+                        ? "Архивировать"
+                        : "Восстановить из архива",
+                      icon: actionsMenu.classroom.is_active ? (
+                        <Archive className="size-4" />
+                      ) : (
+                        <RotateCcw className="size-4" />
+                      ),
+                      disabled: archiveMutation.isPending,
+                      onClick: () => {
+                        const classroom = actionsMenu.classroom;
+                        setActionsMenu(null);
+                        if (classroom.is_active && (classroom.groups_count ?? 0) > 0) {
+                          setBlockedModal({
+                            classroom,
+                            actionLabel: "архивировать кабинет",
+                          });
+                        } else {
+                          archiveMutation.mutate({
+                            id: classroom.id,
+                            isActive: !classroom.is_active,
+                          });
+                        }
+                      },
+                    },
+                    {
+                      id: "delete",
+                      label: "Удалить кабинет",
+                      icon: <Trash2 className="size-4" />,
+                      variant: "danger" as const,
+                      disabled: deleteMutation.isPending,
+                      onClick: () => {
+                        const classroom = actionsMenu.classroom;
+                        setActionsMenu(null);
+                        if ((classroom.groups_count ?? 0) > 0) {
+                          setBlockedModal({
+                            classroom,
+                            actionLabel: "удалить кабинет",
+                          });
+                        } else {
+                          deleteMutation.mutate(classroom.id);
+                        }
+                      },
+                    },
+                  ]
+                : []),
             ]}
           />
         )}
