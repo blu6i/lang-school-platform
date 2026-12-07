@@ -145,6 +145,36 @@ export async function archiveStudyGroup(id: number): Promise<StudyGroupDetail> {
 }
 
 /**
+ * Открывает набор учеников в учебную группу (доступно администратору).
+ *
+ * @param id Идентификатор учебной группы.
+ */
+export async function openStudyGroupEnrollment(
+  id: number,
+): Promise<StudyGroupDetail> {
+  const { data } = await apiClient.post<StudyGroupDetail>(
+    `/education/groups/${id}/open-enrollment/`,
+    {},
+  );
+  return data;
+}
+
+/**
+ * Закрывает набор учеников в учебную группу (доступно администратору).
+ *
+ * @param id Идентификатор учебной группы.
+ */
+export async function closeStudyGroupEnrollment(
+  id: number,
+): Promise<StudyGroupDetail> {
+  const { data } = await apiClient.post<StudyGroupDetail>(
+    `/education/groups/${id}/close-enrollment/`,
+    {},
+  );
+  return data;
+}
+
+/**
  * Возвращает список участников учебной группы.
  *
  * @param groupId Идентификатор учебной группы.

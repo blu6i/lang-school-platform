@@ -205,17 +205,27 @@ export function GroupSelectModal({
                   group.capacity - group.enrolled_count,
                 );
                 const isFull = freeSpots === 0;
+                const isArchived = group.lifecycle_status === "archived";
+                const isCompleted = group.lifecycle_status === "completed";
+                const isEnrollmentClosed = group.is_enrollment_open === false;
+                const canEnroll =
+                  !isFull && !isArchived && !isCompleted && !isEnrollmentClosed;
 
                 return (
                   <button
                     key={group.id}
                     type="button"
-                    onClick={() => setDraftGroup(group)}
+                    disabled={!canEnroll}
+                    onClick={() => {
+                      if (canEnroll) setDraftGroup(group);
+                    }}
                     className={cn(
-                      "flex w-full items-center justify-between gap-4 rounded-[12px] border p-4 text-left transition-all cursor-pointer",
-                      isSelected
-                        ? "border-2 border-[var(--brand-primary,#2d5a4c)] bg-[var(--status-live-bg,#ebf5f0)]/40"
-                        : "border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] hover:bg-[var(--surface-hover,#f1efea)]/40",
+                      "flex w-full items-center justify-between gap-4 rounded-[12px] border p-4 text-left transition-all",
+                      !canEnroll
+                        ? "cursor-not-allowed border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] opacity-60"
+                        : isSelected
+                          ? "cursor-pointer border-2 border-[var(--brand-primary,#2d5a4c)] bg-[var(--status-live-bg,#ebf5f0)]/40"
+                          : "cursor-pointer border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] hover:bg-[var(--surface-hover,#f1efea)]/40",
                     )}
                   >
                     <div className="space-y-1.5">
@@ -230,8 +240,26 @@ export function GroupSelectModal({
                           </span>
                         )}
                         <StatusBadge
-                          status={isFull ? "archived" : "open_set"}
-                          label={isFull ? "Мест нет" : "Набор открыт"}
+                          status={
+                            isArchived
+                              ? "archived"
+                              : isCompleted
+                                ? "completed"
+                                : isFull || isEnrollmentClosed
+                                  ? "error"
+                                  : "open_set"
+                          }
+                          label={
+                            isArchived
+                              ? "В архиве"
+                              : isCompleted
+                                ? "Завершена"
+                                : isFull
+                                  ? "Мест нет"
+                                  : isEnrollmentClosed
+                                    ? "Набор закрыт"
+                                    : "Набор открыт"
+                          }
                         />
                       </div>
                       <p className="text-[13px] text-[var(--text-secondary,#4a5568)]">

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Search, UserPlus } from "lucide-react";
+import { AlertCircle, AlertTriangle, Search, UserPlus } from "lucide-react";
 import {
   Button,
   Dialog,
@@ -25,6 +25,8 @@ export interface GroupCreateConfirmModalProps {
   teacherName: string;
   classroomName: string;
   periodLabel: string;
+  isEnrollmentOpen: boolean;
+  onEnrollmentOpenChange: (open: boolean) => void;
   loading?: boolean;
   onConfirm: () => void;
 }
@@ -40,6 +42,8 @@ export function GroupCreateConfirmModal({
   teacherName,
   classroomName,
   periodLabel,
+  isEnrollmentOpen,
+  onEnrollmentOpenChange,
   loading = false,
   onConfirm,
 }: GroupCreateConfirmModalProps) {
@@ -75,6 +79,24 @@ export function GroupCreateConfirmModal({
               </span>
             </div>
           </div>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
+            <input
+              type="checkbox"
+              checked={isEnrollmentOpen}
+              onChange={(e) => onEnrollmentOpenChange(e.target.checked)}
+              className="mt-0.5 size-4 rounded border-[#d9d5ca] accent-[#2d5a4c]"
+            />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-[13px] font-semibold text-[#1a202c]">
+                Открыть набор в группу сразу после создания
+              </span>
+              <span className="text-[12px] text-[#718096]">
+                Учеников можно будет зачислять из заявок и карточки группы. Набор
+                можно закрыть вручную в любой момент.
+              </span>
+            </div>
+          </label>
 
           <div className="flex justify-end gap-2.5">
             <Button
@@ -115,10 +137,12 @@ export function GroupArchiveModal({
 }: GroupArchiveModalProps) {
   const statusLabel =
     group.lifecycle_status === "active"
-      ? "В работе"
+      ? "Идёт обучение"
       : group.lifecycle_status === "open_set"
-        ? "Набор открыт"
-        : "В архиве";
+        ? "Формируется"
+        : group.lifecycle_status === "completed"
+          ? "Завершена"
+          : "В архиве";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -172,6 +196,116 @@ export function GroupArchiveModal({
               disabled={loading}
             >
               {loading ? "Архивация..." : "Перенести в архив"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export interface GroupEnrollmentModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  group: StudyGroupDetail;
+  mode: "open" | "close";
+  loading?: boolean;
+  onConfirm: () => void;
+}
+
+/**
+ * Модальное окно подтверждения открытия или закрытия набора учеников в группу.
+ */
+export function GroupEnrollmentModal({
+  open,
+  onOpenChange,
+  group,
+  mode,
+  loading = false,
+  onConfirm,
+}: GroupEnrollmentModalProps) {
+  const isOpenMode = mode === "open";
+  const isFull = group.enrolled_count >= group.capacity;
+  const blockedByCapacity = isOpenMode && isFull;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[560px]">
+        <div className="flex flex-col gap-5">
+          <DialogHeader>
+            <DialogTitle>
+              {isOpenMode ? "Открыть набор в группу?" : "Закрыть набор в группу?"}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-1 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
+            <span className="text-[15px] font-semibold text-[#1a202c]">
+              {group.code || group.name} · {group.language_name} —{" "}
+              {group.level_name || group.level_code}
+            </span>
+            <span className="text-[13px] text-[#718096]">
+              Преподаватель: {group.teacher_name || "Не назначен"} · Учеников:{" "}
+              {group.enrolled_count} / {group.capacity}
+            </span>
+            <span className="text-[13px] text-[#718096]">
+              Занятий проведено: {group.completed_lessons_count} из{" "}
+              {group.lessons_count} · Набор:{" "}
+              {group.is_enrollment_open !== false ? "Открыт" : "Закрыт"}
+            </span>
+          </div>
+
+          {blockedByCapacity ? (
+            <div className="flex items-start gap-3 rounded-[10px] border border-[#f5c6cb] bg-[#fdf0ed] p-4">
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#c0392b]" />
+              <div className="flex flex-col gap-1">
+                <span className="text-[13px] font-semibold text-[#c0392b]">
+                  Группа заполнена
+                </span>
+                <span className="text-[13px] text-[#c0392b]">
+                  Достигнут лимит вместимости ({group.enrolled_count} /{" "}
+                  {group.capacity} мест). Освободите место в составе группы, чтобы
+                  повторно открыть набор.
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-start gap-3 rounded-[10px] border border-[#d69e2e]/50 bg-[#fefcbf]/40 p-4">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[#b7791f]" />
+              <div className="flex flex-col gap-1">
+                <span className="text-[13px] font-semibold text-[#975a16]">
+                  {isOpenMode
+                    ? "Набор в группу будет открыт"
+                    : "Набор в группу будет закрыт"}
+                </span>
+                <span className="text-[13px] text-[#975a16]">
+                  {isOpenMode
+                    ? "Зачисление новых учеников из заявок и карточки группы будет возобновлено."
+                    : "Зачисление новых учеников из заявок и карточки группы будет заблокировано до повторного открытия набора."}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={loading}
+            >
+              Отмена
+            </Button>
+            <Button
+              type="button"
+              variant={isOpenMode ? "primary" : "secondary"}
+              onClick={onConfirm}
+              disabled={loading || blockedByCapacity}
+            >
+              {loading
+                ? "Сохранение..."
+                : isOpenMode
+                  ? "Открыть набор"
+                  : "Закрыть набор"}
             </Button>
           </div>
         </div>

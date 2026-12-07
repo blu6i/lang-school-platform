@@ -20,7 +20,11 @@ export interface Group {
   max_students: number;
 }
 
-export type StudyGroupLifecycleStatus = "open_set" | "active" | "archived";
+export type StudyGroupLifecycleStatus =
+  | "open_set"
+  | "active"
+  | "completed"
+  | "archived";
 
 export interface StudyGroupItem {
   id: number;
@@ -48,6 +52,7 @@ export interface StudyGroupItem {
   capacity: number;
   enrolled_count: number;
   lifecycle_status: StudyGroupLifecycleStatus | string;
+  is_enrollment_open?: boolean;
   archived_at?: string | null;
   created_at?: string;
 }
@@ -90,6 +95,7 @@ export interface StudyGroupStatusCounts {
   all: number;
   active: number;
   open_set: number;
+  completed?: number;
   archived: number;
 }
 
@@ -99,7 +105,9 @@ export interface StudyGroupListParams {
   language?: string | number;
   level?: string | number;
   age_category?: string | number;
+  teacher?: string | number;
   status?: string;
+  is_enrollment_open?: boolean | string;
   search?: string;
 }
 
@@ -157,6 +165,7 @@ export interface StudyGroupOccupiedSlotsResponse {
 export interface CreateStudyGroupPayload extends StudyGroupCollisionCheckPayload {
   code: string;
   lifecycle_status?: "open_set" | "active";
+  is_enrollment_open?: boolean;
 }
 
 export interface NextGroupCodeResponse {

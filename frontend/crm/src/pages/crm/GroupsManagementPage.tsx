@@ -1,18 +1,22 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Eye, Plus } from "lucide-react";
+import { Archive, Eye, Lock, LockOpen, Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AnchoredDropdown,
   archiveStudyGroup,
   Button,
+  closeStudyGroupEnrollment,
   DataTable,
   type DataTableColumn,
   extractApiError,
   FilterChip,
   getStudyGroupDetail,
   getStudyGroups,
+  getTeachers,
+  Input,
   MultiSelectFilterField,
+  openStudyGroupEnrollment,
   RowActionsMenu,
   RowActionsTrigger,
   StatusBadge,
@@ -25,9 +29,12 @@ import {
   useToast,
 } from "@lang-school/shared";
 
-import { GroupArchiveModal } from "../../components/StudyGroupModals";
+import {
+  GroupArchiveModal,
+  GroupEnrollmentModal,
+} from "../../components/StudyGroupModals";
 
-type GroupStatusTab = "all" | "active" | "open_set" | "archived";
+type GroupStatusTab = "all" | "open_set" | "active" | "completed" | "archived";
 
 /** Страница управления учебными группами с фильтрами по языку, уровню и статусу. */
 export function GroupsManagementPage() {
@@ -41,6 +48,7 @@ export function GroupsManagementPage() {
   const ageList = React.useMemo(() => ageCategories.data ?? [], [ageCategories.data]);
 
   const canManage = hasRole(["admin", "manager"]);
+  const isAdmin = hasRole(["admin"]);
 
   const [statusTab, setStatusTab] = React.useState<GroupStatusTab>("all");
   const [search, setSearch] = React.useState("");
@@ -48,6 +56,8 @@ export function GroupsManagementPage() {
   const [languageFilters, setLanguageFilters] = React.useState<string[]>([]);
   const [levelFilters, setLevelFilters] = React.useState<string[]>([]);
   const [ageFilters, setAgeFilters] = React.useState<string[]>([]);
+  const [teacherFilter, setTeacherFilter] = React.useState("");
+  const [enrollmentFilter, setEnrollmentFilter] = React.useState("");
 
   const [actionsMenu, setActionsMenu] = React.useState<{
     group: StudyGroupItem;
@@ -55,6 +65,20 @@ export function GroupsManagementPage() {
   } | null>(null);
   const [archiveGroup, setArchiveGroup] = React.useState<StudyGroupDetail | null>(
     null,
+  );
+  const [enrollmentTarget, setEnrollmentTarget] = React.useState<{
+    group: StudyGroupDetail;
+    mode: "open" | "close";
+  } | null>(null);
+
+  const teachersQuery = useQuery({
+    queryKey: ["teachers", "groups-filter"],
+    queryFn: () => getTeachers({ status: "active", page_size: 100 }),
+    enabled: filterOpen || Boolean(teacherFilter),
+  });
+  const teachersList = React.useMemo(
+    () => teachersQuery.data?.results ?? [],
+    [teachersQuery.data],
   );
 
   const groupsQuery = useQuery({
@@ -65,6 +89,8 @@ export function GroupsManagementPage() {
       languageFilters.join(","),
       levelFilters.join(","),
       ageFilters.join(","),
+      teacherFilter,
+      enrollmentFilter,
     ],
     queryFn: () =>
       getStudyGroups({
@@ -73,6 +99,8 @@ export function GroupsManagementPage() {
         language: languageFilters.length ? languageFilters.join(",") : undefined,
         level: levelFilters.length ? levelFilters.join(",") : undefined,
         age_category: ageFilters.length ? ageFilters.join(",") : undefined,
+        teacher: teacherFilter || undefined,
+        is_enrollment_open: enrollmentFilter || undefined,
         page_size: 100,
       }),
   });
@@ -89,10 +117,43 @@ export function GroupsManagementPage() {
     },
   });
 
+  const enrollmentMutation = useMutation({
+    mutationFn: ({ id, mode }: { id: number; mode: "open" | "close" }) =>
+      mode === "open"
+        ? openStudyGroupEnrollment(id)
+        : closeStudyGroupEnrollment(id),
+    onSuccess: (_data, variables) => {
+      toast.success(
+        variables.mode === "open"
+          ? "Набор в группу открыт."
+          : "Набор в группу закрыт.",
+      );
+      setEnrollmentTarget(null);
+      void queryClient.invalidateQueries({ queryKey: ["study-groups"] });
+    },
+    onError: (err) => {
+      toast.error(
+        extractApiError(err, "Не удалось изменить статус набора группы."),
+      );
+    },
+  });
+
   const handleOpenArchiveModal = async (group: StudyGroupItem) => {
     try {
       const detail = await getStudyGroupDetail(group.id);
       setArchiveGroup(detail);
+    } catch (err) {
+      toast.error(extractApiError(err, "Не удалось загрузить данные группы."));
+    }
+  };
+
+  const handleOpenEnrollmentModal = async (
+    group: StudyGroupItem,
+    mode: "open" | "close",
+  ) => {
+    try {
+      const detail = await getStudyGroupDetail(group.id);
+      setEnrollmentTarget({ group: detail, mode });
     } catch (err) {
       toast.error(extractApiError(err, "Не удалось загрузить данные группы."));
     }
@@ -103,6 +164,7 @@ export function GroupsManagementPage() {
     all: groups.length,
     active: 0,
     open_set: 0,
+    completed: 0,
     archived: 0,
   };
 
@@ -168,18 +230,37 @@ export function GroupsManagementPage() {
     {
       key: "status",
       header: "Статус",
-      render: (row) => (
-        <StatusBadge
-          status={row.lifecycle_status as StatusBadgeStatus}
-          label={
-            row.lifecycle_status === "active"
-              ? "В работе"
-              : row.lifecycle_status === "open_set"
-                ? "Набор открыт"
-                : "В архиве"
-          }
-        />
-      ),
+      render: (row) => {
+        const badgeStatus: StatusBadgeStatus =
+          row.lifecycle_status === "active"
+            ? "active"
+            : row.lifecycle_status === "open_set"
+              ? "in_progress"
+              : row.lifecycle_status === "completed"
+                ? "completed"
+                : "archived";
+        const badgeLabel =
+          row.lifecycle_status === "active"
+            ? "Идёт обучение"
+            : row.lifecycle_status === "open_set"
+              ? "Формируется"
+              : row.lifecycle_status === "completed"
+                ? "Завершена"
+                : "В архиве";
+        const isEnrollmentOpen =
+          row.lifecycle_status !== "archived" &&
+          row.lifecycle_status !== "completed" &&
+          row.is_enrollment_open !== false;
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <StatusBadge status={badgeStatus} label={badgeLabel} />
+            <StatusBadge
+              status={isEnrollmentOpen ? "open_set" : "error"}
+              label={isEnrollmentOpen ? "Набор открыт" : "Набор закрыт"}
+            />
+          </div>
+        );
+      },
     },
     {
       key: "actions",
@@ -203,7 +284,9 @@ export function GroupsManagementPage() {
   const filterChips =
     languageFilters.length > 0 ||
     levelFilters.length > 0 ||
-    ageFilters.length > 0 ? (
+    ageFilters.length > 0 ||
+    Boolean(teacherFilter) ||
+    Boolean(enrollmentFilter) ? (
       <>
         {languageFilters.map((id) => {
           const item = languagesList.find((l) => String(l.id) === id);
@@ -246,6 +329,23 @@ export function GroupsManagementPage() {
             />
           );
         })}
+        {teacherFilter && (
+          <FilterChip
+            label="Преподаватель"
+            value={
+              teachersList.find((t) => String(t.id) === teacherFilter)
+                ?.full_name ?? teacherFilter
+            }
+            onRemove={() => setTeacherFilter("")}
+          />
+        )}
+        {enrollmentFilter && (
+          <FilterChip
+            label="Набор"
+            value={enrollmentFilter === "true" ? "Набор открыт" : "Набор закрыт"}
+            onRemove={() => setEnrollmentFilter("")}
+          />
+        )}
       </>
     ) : undefined;
 
@@ -268,9 +368,10 @@ export function GroupsManagementPage() {
         columns={columns}
         getRowKey={(row) => String(row.id)}
         tabs={[
-          { id: "all", label: "Все группы", count: counts.all },
-          { id: "active", label: "В работе", count: counts.active },
-          { id: "open_set", label: "Набор открыт", count: counts.open_set },
+          { id: "all", label: "Все", count: counts.all },
+          { id: "open_set", label: "Формируется", count: counts.open_set },
+          { id: "active", label: "Идёт обучение", count: counts.active },
+          { id: "completed", label: "Завершена", count: counts.completed ?? 0 },
           { id: "archived", label: "В архиве", count: counts.archived },
         ]}
         activeTabId={statusTab}
@@ -283,17 +384,20 @@ export function GroupsManagementPage() {
         onFilterClose={() => setFilterOpen(false)}
         filterMenu={
           <TableFilterMenu
+            title="Фильтры списка групп"
             onClose={() => setFilterOpen(false)}
             onReset={() => {
               setLanguageFilters([]);
               setLevelFilters([]);
               setAgeFilters([]);
+              setTeacherFilter("");
+              setEnrollmentFilter("");
             }}
             onApply={() => setFilterOpen(false)}
           >
             <MultiSelectFilterField
               label="Язык"
-              placeholder="Все"
+              placeholder="Все языки"
               selectAllLabel="Выбрать все языки"
               selectedValues={languageFilters}
               onChange={setLanguageFilters}
@@ -302,8 +406,8 @@ export function GroupsManagementPage() {
                 .map((l) => ({ value: String(l.id), label: l.name }))}
             />
             <MultiSelectFilterField
-              label="Уровень"
-              placeholder="Все"
+              label="Уровень / ступень"
+              placeholder="Все уровни"
               selectAllLabel="Выбрать все уровни"
               selectedValues={levelFilters}
               onChange={setLevelFilters}
@@ -315,8 +419,8 @@ export function GroupsManagementPage() {
                 }))}
             />
             <MultiSelectFilterField
-              label="Возраст"
-              placeholder="Все"
+              label="Возрастная категория"
+              placeholder="Все категории"
               selectAllLabel="Выбрать все категории"
               selectedValues={ageFilters}
               onChange={setAgeFilters}
@@ -326,6 +430,28 @@ export function GroupsManagementPage() {
                   value: String(a.id),
                   label: `${a.name} (${a.age_from}–${a.age_to} лет)`,
                 }))}
+            />
+            <Input
+              fieldType="select"
+              label="Преподаватель"
+              placeholder="Все преподаватели"
+              value={teacherFilter}
+              onChange={(e) => setTeacherFilter(e.target.value)}
+              options={teachersList.map((t) => ({
+                value: String(t.id),
+                label: t.full_name,
+              }))}
+            />
+            <Input
+              fieldType="select"
+              label="Набор"
+              placeholder="Все статусы набора"
+              value={enrollmentFilter}
+              onChange={(e) => setEnrollmentFilter(e.target.value)}
+              options={[
+                { value: "true", label: "Набор открыт" },
+                { value: "false", label: "Набор закрыт" },
+              ]}
             />
           </TableFilterMenu>
         }
@@ -351,7 +477,7 @@ export function GroupsManagementPage() {
             actions={[
               {
                 id: "open",
-                label: "Открыть запись",
+                label: "Открыть карточку",
                 icon: <Eye className="h-4 w-4" />,
                 onClick: () => {
                   const id = actionsMenu.group.id;
@@ -359,11 +485,38 @@ export function GroupsManagementPage() {
                   navigate(`/groups/${id}`);
                 },
               },
+              ...(isAdmin &&
+              actionsMenu.group.lifecycle_status !== "archived" &&
+              actionsMenu.group.lifecycle_status !== "completed"
+                ? [
+                    actionsMenu.group.is_enrollment_open !== false
+                      ? {
+                          id: "close-enrollment",
+                          label: "Закрыть набор",
+                          icon: <Lock className="h-4 w-4" />,
+                          onClick: () => {
+                            const target = actionsMenu.group;
+                            setActionsMenu(null);
+                            void handleOpenEnrollmentModal(target, "close");
+                          },
+                        }
+                      : {
+                          id: "open-enrollment",
+                          label: "Открыть набор",
+                          icon: <LockOpen className="h-4 w-4" />,
+                          onClick: () => {
+                            const target = actionsMenu.group;
+                            setActionsMenu(null);
+                            void handleOpenEnrollmentModal(target, "open");
+                          },
+                        },
+                  ]
+                : []),
               ...(canManage && actionsMenu.group.lifecycle_status !== "archived"
                 ? [
                     {
                       id: "archive",
-                      label: "Архивировать",
+                      label: "Перенести в архив",
                       icon: <Archive className="h-4 w-4" />,
                       variant: "danger" as const,
                       onClick: () => {
@@ -388,6 +541,24 @@ export function GroupsManagementPage() {
           group={archiveGroup}
           loading={archiveMutation.isPending}
           onConfirm={() => archiveMutation.mutate(archiveGroup.id)}
+        />
+      )}
+
+      {enrollmentTarget && (
+        <GroupEnrollmentModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setEnrollmentTarget(null);
+          }}
+          group={enrollmentTarget.group}
+          mode={enrollmentTarget.mode}
+          loading={enrollmentMutation.isPending}
+          onConfirm={() =>
+            enrollmentMutation.mutate({
+              id: enrollmentTarget.group.id,
+              mode: enrollmentTarget.mode,
+            })
+          }
         />
       )}
     </section>

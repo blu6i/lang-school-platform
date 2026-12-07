@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   AlertCircle,
   Archive,
+  Award,
   Check,
   Clock,
   LockOpen,
@@ -20,6 +21,7 @@ export type StatusBadgeStatus =
   | "open_set"
   | "vacation"
   | "sick_leave"
+  | "completed"
   | "archived"
   | "error"
   | "draft"
@@ -79,6 +81,13 @@ const STATUS_CONFIG: Record<StatusBadgeStatus, StatusConfig> = {
     textClass: "text-[var(--status-canceled-fg,#c0392b)]",
     hoverBorderClass: "hover:border-[var(--status-canceled-fg,#c0392b)]",
     icon: AlertCircle,
+  },
+  completed: {
+    defaultLabel: "Завершена",
+    bgClass: "bg-[#eef2ff]",
+    textClass: "text-[#4f46e5]",
+    hoverBorderClass: "hover:border-[#4f46e5]",
+    icon: Award,
   },
   archived: {
     defaultLabel: "В архиве",

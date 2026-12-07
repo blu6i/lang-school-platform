@@ -97,6 +97,7 @@ export function StudyGroupCreatePage() {
   const [startDateInput, setStartDateInput] = React.useState("");
   const [selectedSlots, setSelectedSlots] = React.useState<GroupSlotInput[]>([]);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [isEnrollmentOpen, setIsEnrollmentOpen] = React.useState(true);
 
   const studyPlansQuery = useQuery({
     queryKey: ["study-plans", "active-for-group"],
@@ -278,6 +279,7 @@ export function StudyGroupCreatePage() {
         start_date: startIso,
         slots: selectedSlots,
         lifecycle_status: "open_set",
+        is_enrollment_open: isEnrollmentOpen,
       }),
     onSuccess: (created) => {
       toast.success("Учебная группа успешно создана.");
@@ -700,6 +702,8 @@ export function StudyGroupCreatePage() {
         teacherName={selectedTeacher?.full_name ?? ""}
         classroomName={selectedClassroom?.name ?? ""}
         periodLabel={`${startDateInput} — ${estimatedEndDateRu ?? "—"} (${periodSlotsSummary})`}
+        isEnrollmentOpen={isEnrollmentOpen}
+        onEnrollmentOpenChange={setIsEnrollmentOpen}
         loading={createMutation.isPending}
         onConfirm={() => createMutation.mutate()}
       />
