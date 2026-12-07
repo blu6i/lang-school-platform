@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.core.pagination import StandardResultsSetPagination
-from src.core.permissions import IsManager
+from src.core.permissions import IsAdmin, IsManager
 from src.core.query_params import parse_int_list
 from src.education.group_serializers import (
     StudyGroupCollisionCheckSerializer,
@@ -25,6 +25,7 @@ from src.education.group_services import (
     create_study_group,
     generate_next_group_code,
     get_occupied_schedule_slots,
+    set_group_enrollment_open,
 )
 from src.education.models import (
     ScheduleStatus,
@@ -151,8 +152,17 @@ class StudyGroupListCreateView(APIView):
             "all": qs.count(),
             "active": qs.filter(lifecycle_status=StudyGroupLifecycleStatus.ACTIVE).count(),
             "open_set": qs.filter(lifecycle_status=StudyGroupLifecycleStatus.OPEN_SET).count(),
+            "completed": qs.filter(lifecycle_status=StudyGroupLifecycleStatus.COMPLETED).count(),
             "archived": qs.filter(lifecycle_status=StudyGroupLifecycleStatus.ARCHIVED).count(),
         }
+
+        enrollment_param = params.get("is_enrollment_open")
+        if enrollment_param is not None and enrollment_param.strip() != "":
+            normalized = enrollment_param.strip().lower()
+            if normalized in ("true", "1", "open"):
+                qs = qs.filter(is_enrollment_open=True)
+            elif normalized in ("false", "0", "closed"):
+                qs = qs.filter(is_enrollment_open=False)
 
         statuses = _parse_str_list(params, "status") or _parse_str_list(
             params,
@@ -195,6 +205,7 @@ class StudyGroupListCreateView(APIView):
                 start_date=data["start_date"],
                 slots=slots,
                 lifecycle_status=data["lifecycle_status"],
+                is_enrollment_open=data.get("is_enrollment_open", True),
             )
         except GroupConflictError as exc:
             body: dict[str, object] = {"detail": str(exc)}
@@ -346,6 +357,33 @@ class StudyGroupArchiveView(APIView):
         group = get_object_or_404(StudyGroup, pk=pk)
         try:
             archive_study_group(group)
+        except GroupConflictError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+
+        refreshed = _detail_group_queryset().get(pk=pk)
+        return Response(StudyGroupDetailSerializer(refreshed).data, status=status.HTTP_200_OK)
+
+
+class StudyGroupEnrollmentView(APIView):
+    """Открытие и закрытие набора учеников в учебную группу (только администратор)."""
+
+    permission_classes = (IsAdmin,)
+    is_open: bool = True
+
+    def post(self, request: Request, pk: int) -> Response:
+        """
+        Изменяет состояние набора группы (`is_enrollment_open`) и возвращает паспорт.
+
+        Args:
+            request (Request): Входящий HTTP-запрос.
+            pk (int): Идентификатор целевой учебной группы.
+
+        Returns:
+            Response: JSON-ответ с обновлённым паспортом группы или 409 при конфликте.
+        """
+        group = get_object_or_404(StudyGroup, pk=pk)
+        try:
+            set_group_enrollment_open(group=group, is_open=self.is_open)
         except GroupConflictError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
 

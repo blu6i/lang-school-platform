@@ -246,3 +246,4 @@ class StudyGroupCreateSerializer(StudyGroupCollisionCheckSerializer):
         required=False,
         default=StudyGroupLifecycleStatus.OPEN_SET,
     )
+    is_enrollment_open = serializers.BooleanField(required=False, default=True)

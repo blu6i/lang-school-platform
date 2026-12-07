@@ -21,6 +21,7 @@ from src.education.models import (
     GroupLessonCheckpoint,
     GroupLessonHomework,
     GroupLessonLink,
+    GroupMember,
     GroupScheduleSlot,
     Schedule,
     ScheduleStatus,
@@ -379,6 +380,7 @@ def create_study_group(
     start_date: date,
     slots: list[ScheduleSlotInput],
     lifecycle_status: str = StudyGroupLifecycleStatus.OPEN_SET,
+    is_enrollment_open: bool = True,
 ) -> StudyGroup:
     """Создаёт учебную группу, копирует УМК и генерирует расписание занятий.
 
@@ -451,6 +453,7 @@ def create_study_group(
         end_date=end_date,
         capacity=capacity,
         lifecycle_status=lifecycle_status,
+        is_enrollment_open=is_enrollment_open,
     )
 
     for slot_item in slots:
@@ -505,8 +508,39 @@ def archive_study_group(group: StudyGroup) -> StudyGroup:
     if locked.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
         raise GroupConflictError("Учебная группа уже находится в архиве.")
     locked.lifecycle_status = StudyGroupLifecycleStatus.ARCHIVED
+    locked.is_enrollment_open = False
     locked.archived_at = timezone.now()
-    locked.save(update_fields=["lifecycle_status", "archived_at", "updated_at"])
+    locked.save(
+        update_fields=["lifecycle_status", "is_enrollment_open", "archived_at", "updated_at"]
+    )
+    return locked
+
+
+@transaction.atomic
+def set_group_enrollment_open(*, group: StudyGroup, is_open: bool) -> StudyGroup:
+    """Открывает или закрывает набор учеников в учебную группу.
+
+    Args:
+        group (StudyGroup): Целевая учебная группа.
+        is_open (bool): Целевое состояние набора (`True` — открыть, `False` — закрыть).
+
+    Returns:
+        StudyGroup: Обновлённая учебная группа.
+
+    Raises:
+        GroupConflictError: Если группа в архиве, завершена или уже заполнена при открытии.
+    """
+    locked = StudyGroup.objects.select_for_update().get(pk=group.pk)
+    if locked.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
+        raise GroupConflictError("Нельзя изменять набор в архивной группе.")
+    if locked.lifecycle_status == StudyGroupLifecycleStatus.COMPLETED:
+        raise GroupConflictError("Нельзя изменять набор в завершённой группе.")
+    if is_open:
+        active_count = GroupMember.objects.filter(group=locked, is_active=True).count()
+        if active_count >= locked.capacity:
+            raise GroupConflictError("Группа заполнена (достигнут лимит вместимости).")
+    locked.is_enrollment_open = is_open
+    locked.save(update_fields=["is_enrollment_open", "updated_at"])
     return locked
 
 

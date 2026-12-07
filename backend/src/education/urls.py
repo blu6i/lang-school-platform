@@ -21,6 +21,7 @@ from src.education.group_views import (
     StudyGroupArchiveView,
     StudyGroupCollisionCheckView,
     StudyGroupDetailView,
+    StudyGroupEnrollmentView,
     StudyGroupListCreateView,
     StudyGroupNextCodeView,
     StudyGroupOccupiedSlotsView,
@@ -61,6 +62,16 @@ urlpatterns = [
         "groups/<int:pk>/archive/",
         StudyGroupArchiveView.as_view(),
         name="study-group-archive",
+    ),
+    path(
+        "groups/<int:pk>/open-enrollment/",
+        StudyGroupEnrollmentView.as_view(is_open=True),
+        name="study-group-open-enrollment",
+    ),
+    path(
+        "groups/<int:pk>/close-enrollment/",
+        StudyGroupEnrollmentView.as_view(is_open=False),
+        name="study-group-close-enrollment",
     ),
     path(
         "groups/<int:pk>/members/",

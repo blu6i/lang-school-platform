@@ -74,6 +74,10 @@ def add_group_member(
     locked_group = StudyGroup.objects.select_for_update().get(pk=group.pk)
     if locked_group.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
         raise GroupConflictError("Нельзя зачислять учеников в архивную группу.")
+    if locked_group.lifecycle_status == StudyGroupLifecycleStatus.COMPLETED:
+        raise GroupConflictError("Нельзя зачислять учеников в завершённую группу.")
+    if not locked_group.is_enrollment_open:
+        raise GroupConflictError("Набор в эту группу закрыт.")
 
     if client.lifecycle_status != ClientLifecycleStatus.ACTIVE:
         raise ValidationError({"client_id": "Зачислить можно только активного ученика."})
@@ -121,6 +125,10 @@ def add_group_member(
         to_group=locked_group,
         changed_employee=actor_employee,
     )
+    # Автоматически закрываем набор при достижении лимита вместимости группы
+    if active_count + 1 >= locked_group.capacity and locked_group.is_enrollment_open:
+        locked_group.is_enrollment_open = False
+        locked_group.save(update_fields=["is_enrollment_open", "updated_at"])
     return member
 
 
@@ -147,8 +155,11 @@ def remove_group_member(
         GroupConflictError: Если группа в архиве или ученик уже исключён.
     """
     locked_group = StudyGroup.objects.select_for_update().get(pk=group.pk)
-    if locked_group.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
-        raise GroupConflictError("Нельзя исключать учеников из архивной группы.")
+    if locked_group.lifecycle_status in (
+        StudyGroupLifecycleStatus.ARCHIVED,
+        StudyGroupLifecycleStatus.COMPLETED,
+    ):
+        raise GroupConflictError("Нельзя исключать учеников из архивной или завершённой группы.")
 
     locked_member = GroupMember.objects.select_for_update().get(pk=member.pk)
     if not locked_member.is_active:
@@ -374,8 +385,11 @@ def reschedule_lesson(
         GroupConflictError: Если группа архивная, занятие завершено или есть коллизии.
     """
     locked = Schedule.objects.select_for_update().select_related("group").get(pk=schedule.pk)
-    if locked.group.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
-        raise GroupConflictError("Нельзя переносить занятия архивной группы.")
+    if locked.group.lifecycle_status in (
+        StudyGroupLifecycleStatus.ARCHIVED,
+        StudyGroupLifecycleStatus.COMPLETED,
+    ):
+        raise GroupConflictError("Нельзя переносить занятия архивной или завершённой группы.")
     if locked.status not in (ScheduleStatus.PLANNED, ScheduleStatus.CANCELED):
         raise GroupConflictError(
             "Переносить можно только запланированное или отменённое занятие."
@@ -470,8 +484,11 @@ def cancel_lesson(
         GroupConflictError: Если группа архивная или занятие не в статусе `planned`.
     """
     locked = Schedule.objects.select_for_update().select_related("group").get(pk=schedule.pk)
-    if locked.group.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
-        raise GroupConflictError("Нельзя отменять занятия архивной группы.")
+    if locked.group.lifecycle_status in (
+        StudyGroupLifecycleStatus.ARCHIVED,
+        StudyGroupLifecycleStatus.COMPLETED,
+    ):
+        raise GroupConflictError("Нельзя отменять занятия архивной или завершённой группы.")
     if locked.status != ScheduleStatus.PLANNED:
         raise GroupConflictError("Отменить можно только запланированное занятие.")
 
@@ -516,8 +533,11 @@ def restore_lesson(
         .select_related("group", "bell_slot", "actual_classroom", "actual_teacher")
         .get(pk=schedule.pk)
     )
-    if locked.group.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
-        raise GroupConflictError("Нельзя восстанавливать занятия архивной группы.")
+    if locked.group.lifecycle_status in (
+        StudyGroupLifecycleStatus.ARCHIVED,
+        StudyGroupLifecycleStatus.COMPLETED,
+    ):
+        raise GroupConflictError("Нельзя восстанавливать занятия архивной или завершённой группы.")
     if locked.status != ScheduleStatus.CANCELED:
         raise GroupConflictError("Восстановить можно только отменённое занятие.")
     if locked.scheduled_start_at <= timezone.now():

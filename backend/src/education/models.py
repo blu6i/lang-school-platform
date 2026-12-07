@@ -219,6 +219,7 @@ class StudyGroupLifecycleStatus(models.TextChoices):
 
     OPEN_SET = "open_set", "Open set"
     ACTIVE = "active", "Active"
+    COMPLETED = "completed", "Completed"
     ARCHIVED = "archived", "Archived"
 
 
@@ -279,6 +280,7 @@ class StudyGroup(TimestampedModel):
         choices=StudyGroupLifecycleStatus.choices,
         default=StudyGroupLifecycleStatus.OPEN_SET,
     )
+    is_enrollment_open = models.BooleanField(default=True)
     archived_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

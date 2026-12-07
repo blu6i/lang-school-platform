@@ -321,6 +321,12 @@ def test_member_capacity_duplicate_remove_and_readd(
         action_type=GroupMembershipAction.EXPELLED,
     ).exists()
 
+    # После автозакрытия при 2/2 и отчисления ученика администратор снова открывает набор
+    group.refresh_from_db()
+    assert group.is_enrollment_open is False
+    group.is_enrollment_open = True
+    group.save(update_fields=["is_enrollment_open"])
+
     # Seat freed -> s3 can now enroll
     assert client_api.post(f"/api/education/groups/{group.id}/members/", {"client_id": s3.id}, format="json").status_code == 201
 

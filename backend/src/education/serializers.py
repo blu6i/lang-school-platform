@@ -79,6 +79,7 @@ class StudyGroupListSerializer(serializers.ModelSerializer):
             "capacity",
             "enrolled_count",
             "lifecycle_status",
+            "is_enrollment_open",
             "archived_at",
             "created_at",
         )

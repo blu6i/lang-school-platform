@@ -347,7 +347,10 @@ class ClientLearningOverviewView(APIView):
                 "attendance_percent": pct,
                 "lessons": rows_by_group.get(grp.id, []),
             }
-            if m.is_active and grp.lifecycle_status != StudyGroupLifecycleStatus.ARCHIVED:
+            if m.is_active and grp.lifecycle_status not in (
+                StudyGroupLifecycleStatus.ARCHIVED,
+                StudyGroupLifecycleStatus.COMPLETED,
+            ):
                 active_groups_payload.append(payload)
             else:
                 completed_groups_payload.append(payload)
