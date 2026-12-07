@@ -19,6 +19,7 @@ help:
 	@echo "  backend-migrate         Применить миграции Django в контейнере"
 	@echo "  backend-makemigrations  Создать новые миграции Django в контейнере"
 	@echo "  backend-cleanup         Удалить истёкшие токены из denylist в контейнере"
+	@echo "  backend-sync-groups     Синхронизировать статусы учебных групп (cron-задача)"
 	@echo "  test                    Запустить все тесты в контейнере (алиас backend-test)"
 	@echo "  backend-test            Запустить тесты backend через pytest в контейнере"
 	@echo "  backend-test-nomig      Запустить тесты backend без миграций (--no-migrations)"
@@ -91,6 +92,10 @@ backend-makemigrations:
 .PHONY: backend-cleanup
 backend-cleanup:
 	$(COMPOSE) exec backend uv run python manage.py cleanup_expired
+
+.PHONY: backend-sync-groups
+backend-sync-groups:
+	$(COMPOSE) exec backend uv run python manage.py sync_study_groups
 
 .PHONY: test
 test: backend-test

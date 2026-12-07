@@ -19,6 +19,7 @@ RUN uv sync --frozen --no-dev
 
 # Copy container runtime configs outside /app so bind-mounting ./backend:/app in dev won't shadow them
 COPY docker/python/gunicorn.conf.py /etc/gunicorn.conf.py
+COPY docker/python/scheduler.py /etc/scheduler.py
 COPY docker/python/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 

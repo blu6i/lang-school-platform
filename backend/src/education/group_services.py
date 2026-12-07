@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Max, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -686,3 +686,60 @@ def get_order_violated_schedule_ids(
             violated.add(sched.id)
         min_seen = min(min_seen, num)
     return violated
+
+
+@transaction.atomic
+def sync_study_group_lifecycles(
+    now: datetime | None = None,
+    *,
+    transition_start: bool = True,
+    transition_complete: bool = True,
+) -> dict[str, int]:
+    """Синхронизирует статусы жизненного цикла учебных групп по расписанию.
+
+    Args:
+        now (datetime | None): Опорное время проверки (по умолчанию `timezone.now()`).
+        transition_start (bool): Переводить ли `open_set` -> `active` при `start_date <= today`.
+        transition_complete (bool): Переводить ли `active` -> `completed` после последнего урока.
+
+    Returns:
+        dict[str, int]: Счётчики переведённых групп (`started`, `completed`).
+    """
+    current_now = now or timezone.now()
+    today = timezone.localdate(current_now)
+    started_count = 0
+    completed_count = 0
+
+    if transition_start:
+        candidates_to_start = StudyGroup.objects.select_for_update(skip_locked=True).filter(
+            lifecycle_status=StudyGroupLifecycleStatus.OPEN_SET,
+            start_date__isnull=False,
+            start_date__lte=today,
+        )
+        for group in candidates_to_start:
+            group.lifecycle_status = StudyGroupLifecycleStatus.ACTIVE
+            group.save(update_fields=["lifecycle_status", "updated_at"])
+            started_count += 1
+
+    if transition_complete:
+        candidates_to_complete = StudyGroup.objects.select_for_update(skip_locked=True).filter(
+            lifecycle_status=StudyGroupLifecycleStatus.ACTIVE,
+        )
+        for group in candidates_to_complete:
+            last_end = (
+                Schedule.objects.filter(group=group)
+                .exclude(status=ScheduleStatus.CANCELED)
+                .aggregate(last_end=Max("scheduled_end_at"))["last_end"]
+            )
+            should_complete = (last_end is not None and last_end <= current_now) or (
+                last_end is None and group.end_date is not None and group.end_date < today
+            )
+            if should_complete:
+                group.lifecycle_status = StudyGroupLifecycleStatus.COMPLETED
+                group.is_enrollment_open = False
+                group.save(
+                    update_fields=["lifecycle_status", "is_enrollment_open", "updated_at"]
+                )
+                completed_count += 1
+
+    return {"started": started_count, "completed": completed_count}

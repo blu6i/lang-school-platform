@@ -1,0 +1,192 @@
+"""Тесты фоновой синхронизации жизненного цикла учебных групп (cron / management-команда)."""
+
+from collections.abc import Callable
+from datetime import date, datetime, time, timedelta
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.utils import timezone
+
+from src.dictionaries.models import (
+    AgeCategory,
+    BellSchedule,
+    Classroom,
+    Language,
+    Level,
+)
+from src.education.group_services import (
+    ScheduleSlotInput,
+    create_study_group,
+    sync_study_group_lifecycles,
+)
+from src.education.models import (
+    Schedule,
+    ScheduleStatus,
+    StudyGroupLifecycleStatus,
+    StudyPlan,
+    StudyPlanLesson,
+)
+from src.users.models import EmployeeProfile, EmployeeRole
+
+User = get_user_model()
+
+
+@pytest.fixture
+def cron_setup(db, user_factory: Callable[..., User]) -> dict:
+    """Подготавливает справочники, план с 2 уроками и преподавателя."""
+    lang = Language.objects.create(code="de", name="Немецкий", is_active=True)
+    level = Level.objects.create(code="A2", name="Elementary", order=2, is_active=True)
+    age_cat = AgeCategory.objects.create(
+        code="adults",
+        name="Взрослые",
+        age_from=18,
+        age_to=99,
+        is_active=True,
+    )
+    classroom = Classroom.objects.create(
+        name="Каб. 201",
+        floor=2,
+        capacity=10,
+        is_active=True,
+    )
+    bell = BellSchedule.objects.create(
+        lesson_number=1,
+        start_time=time(10, 0),
+        end_time=time(10, 45),
+        is_active=True,
+    )
+    plan = StudyPlan.objects.create(
+        name="Немецкий A2",
+        code="UP-DE-A2",
+        language=lang,
+        level=level,
+        age_category=age_cat,
+        max_students=10,
+        is_active=True,
+    )
+    StudyPlanLesson.objects.create(study_plan=plan, lesson_number=1, topic="Урок 1")
+    StudyPlanLesson.objects.create(study_plan=plan, lesson_number=2, topic="Урок 2")
+
+    teacher_user = user_factory(email="teacher_cron@example.com", password="StrongPassword99!")
+    teacher = EmployeeProfile.objects.create(
+        user=teacher_user,
+        role=EmployeeRole.TEACHER,
+        is_active=True,
+    )
+    return {"plan": plan, "teacher": teacher, "classroom": classroom, "bell": bell}
+
+
+@pytest.mark.django_db
+def test_sync_starts_only_groups_with_reached_start_date(cron_setup: dict) -> None:
+    """Группы с start_date <= today переходят в active, будущие остаются в open_set."""
+    today = timezone.localdate()
+    g_ready = create_study_group(
+        code="DE-READY",
+        study_plan=cron_setup["plan"],
+        teacher=cron_setup["teacher"],
+        classroom=cron_setup["classroom"],
+        start_date=today,
+        slots=[ScheduleSlotInput(weekday=0, bell_slot=cron_setup["bell"])],
+        lifecycle_status=StudyGroupLifecycleStatus.OPEN_SET,
+    )
+    g_future = create_study_group(
+        code="DE-FUTURE",
+        study_plan=cron_setup["plan"],
+        teacher=cron_setup["teacher"],
+        classroom=cron_setup["classroom"],
+        start_date=today + timedelta(days=5),
+        slots=[ScheduleSlotInput(weekday=2, bell_slot=cron_setup["bell"])],
+        lifecycle_status=StudyGroupLifecycleStatus.OPEN_SET,
+    )
+
+    res = sync_study_group_lifecycles(transition_start=True, transition_complete=False)
+    assert res == {"started": 1, "completed": 0}
+
+    g_ready.refresh_from_db()
+    g_future.refresh_from_db()
+    assert g_ready.lifecycle_status == StudyGroupLifecycleStatus.ACTIVE
+    assert g_future.lifecycle_status == StudyGroupLifecycleStatus.OPEN_SET
+
+    # Повторный запуск идемпотентен
+    res_again = sync_study_group_lifecycles(transition_start=True, transition_complete=False)
+    assert res_again == {"started": 0, "completed": 0}
+
+
+@pytest.mark.django_db
+def test_sync_completes_group_after_last_non_canceled_lesson(cron_setup: dict) -> None:
+    """Группа переходит в completed после окончания последнего неотменённого урока и закрывает набор."""
+    past_start = date.today() - timedelta(days=20)
+    group = create_study_group(
+        code="DE-COMP",
+        study_plan=cron_setup["plan"],
+        teacher=cron_setup["teacher"],
+        classroom=cron_setup["classroom"],
+        start_date=past_start,
+        slots=[ScheduleSlotInput(weekday=0, bell_slot=cron_setup["bell"])],
+        lifecycle_status=StudyGroupLifecycleStatus.ACTIVE,
+        is_enrollment_open=True,
+    )
+
+    schedules = list(Schedule.objects.filter(group=group).order_by("scheduled_end_at"))
+    assert len(schedules) == 2
+
+    # Пока последний урок ещё не закончился, группа остаётся в active
+    before_last_end = schedules[-1].scheduled_end_at - timedelta(minutes=1)
+    res_before = sync_study_group_lifecycles(
+        now=before_last_end,
+        transition_start=False,
+        transition_complete=True,
+    )
+    assert res_before == {"started": 0, "completed": 0}
+    group.refresh_from_db()
+    assert group.lifecycle_status == StudyGroupLifecycleStatus.ACTIVE
+    assert group.is_enrollment_open is True
+
+    # Если последний урок отменён, окончание определяется по предыдущему неотменённому уроку
+    schedules[-1].status = ScheduleStatus.CANCELED
+    schedules[-1].save(update_fields=["status"])
+    after_first_end = schedules[0].scheduled_end_at + timedelta(minutes=1)
+    res_after = sync_study_group_lifecycles(
+        now=after_first_end,
+        transition_start=False,
+        transition_complete=True,
+    )
+    assert res_after == {"started": 0, "completed": 1}
+
+    group.refresh_from_db()
+    assert group.lifecycle_status == StudyGroupLifecycleStatus.COMPLETED
+    assert group.is_enrollment_open is False
+
+
+@pytest.mark.django_db
+def test_management_command_sync_study_groups_modes(cron_setup: dict) -> None:
+    """Команда sync_study_groups корректно работает в режимах start, complete и all."""
+    today = timezone.localdate()
+    g_start = create_study_group(
+        code="DE-CMD-1",
+        study_plan=cron_setup["plan"],
+        teacher=cron_setup["teacher"],
+        classroom=cron_setup["classroom"],
+        start_date=today,
+        slots=[ScheduleSlotInput(weekday=4, bell_slot=cron_setup["bell"])],
+        lifecycle_status=StudyGroupLifecycleStatus.OPEN_SET,
+    )
+    # Делаем дату окончания последнего урока в прошлом, чтобы проверить разделение режимов
+    past_dt = timezone.make_aware(
+        datetime.combine(today - timedelta(days=1), time(12, 0)),
+        timezone.get_current_timezone(),
+    )
+    Schedule.objects.filter(group=g_start).update(
+        scheduled_start_at=past_dt - timedelta(hours=1),
+        scheduled_end_at=past_dt,
+    )
+
+    call_command("sync_study_groups", mode="start")
+    g_start.refresh_from_db()
+    assert g_start.lifecycle_status == StudyGroupLifecycleStatus.ACTIVE
+
+    call_command("sync_study_groups", mode="complete")
+    g_start.refresh_from_db()
+    assert g_start.lifecycle_status == StudyGroupLifecycleStatus.COMPLETED
+    assert g_start.is_enrollment_open is False
