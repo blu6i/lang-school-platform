@@ -29,7 +29,7 @@ def _auth_manager_client(
     )
     EmployeeProfile.objects.create(
         user=manager,
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.METHODIST,
         is_active=True,
     )
     tokens = api_client.post(

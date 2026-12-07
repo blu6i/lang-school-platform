@@ -128,7 +128,7 @@ def group_setup(
         api_client,
         user_factory,
         email="ms-mgr@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     monday = _next_monday()
     group_data = mgr_client.post(

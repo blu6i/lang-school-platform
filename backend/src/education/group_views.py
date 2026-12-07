@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.core.pagination import StandardResultsSetPagination
-from src.core.permissions import IsAdmin, IsManager
+from src.core.permissions import IsAdmin
 from src.core.query_params import parse_int_list
 from src.education.group_serializers import (
     StudyGroupCollisionCheckSerializer,
@@ -62,7 +62,9 @@ class IsManagerOrTeacherRead(permissions.BasePermission):
             return False
         if emp.role in (EmployeeRole.ADMIN, EmployeeRole.MANAGER):
             return True
-        return bool(emp.role == EmployeeRole.TEACHER and request.method in permissions.SAFE_METHODS)
+        if emp.role in (EmployeeRole.METHODIST, EmployeeRole.TEACHER):
+            return request.method in permissions.SAFE_METHODS
+        return False
 
 
 def _base_groups_queryset() -> QuerySet[StudyGroup]:
@@ -103,7 +105,11 @@ def _detail_group_queryset() -> QuerySet[StudyGroup]:
 class StudyGroupListCreateView(APIView):
     """Список учебных групп с фильтрами/счётчиками и создание новой группы."""
 
-    permission_classes = (IsManagerOrTeacherRead,)
+    def get_permissions(self) -> list[permissions.BasePermission]:
+        """Список доступен CRM-персоналу и преподавателям; создание группы — только руководителю."""
+        if self.request.method == "GET":
+            return [IsManagerOrTeacherRead()]
+        return [IsAdmin()]
 
     def get(self, request: Request) -> Response:
         """
@@ -228,7 +234,7 @@ class StudyGroupListCreateView(APIView):
 class StudyGroupNextCodeView(APIView):
     """Генерирует следующий порядковый код группы для выбранного учебного плана."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsAdmin,)
 
     def get(self, request: Request) -> Response:
         """
@@ -256,7 +262,7 @@ class StudyGroupNextCodeView(APIView):
 class StudyGroupCollisionCheckView(APIView):
     """Проверяет коллизии расписания до подтверждения создания группы."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsAdmin,)
 
     def post(self, request: Request) -> Response:
         """
@@ -288,7 +294,7 @@ class StudyGroupCollisionCheckView(APIView):
 class StudyGroupOccupiedSlotsView(APIView):
     """Возвращает заранее занятые слоты по выбранной дате, преподавателю и аудитории."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsAdmin,)
 
     def post(self, request: Request) -> Response:
         """
@@ -341,7 +347,7 @@ class StudyGroupDetailView(APIView):
 class StudyGroupArchiveView(APIView):
     """Архивация учебной группы."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsAdmin,)
 
     def post(self, request: Request, pk: int) -> Response:
         """

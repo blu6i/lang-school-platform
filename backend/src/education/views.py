@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.core.pagination import StandardResultsSetPagination
-from src.core.permissions import IsManager
+from src.core.permissions import IsCrmStaffRead, IsMethodistOrAdmin
 from src.core.query_params import parse_int_list
 from src.education.models import StudyGroup, StudyGroupLifecycleStatus, StudyPlan
 from src.education.serializers import (
@@ -82,7 +82,7 @@ def _detail_study_plan_queryset() -> QuerySet[StudyPlan]:
 class StudyGroupListView(APIView):
     """Возвращает пагинированный список учебных групп с фильтрацией и заполняемостью."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsCrmStaffRead,)
 
     def get(self, request: Request) -> Response:
         """Возвращает пагинированный список учебных групп с фильтрацией по параметрам.
@@ -132,7 +132,7 @@ class StudyGroupListView(APIView):
 class StudyPlanListCreateView(APIView):
     """Возвращает список учебных планов с фильтрами/счётчиками или создаёт новый УМК."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsMethodistOrAdmin,)
 
     def get(self, request: Request) -> Response:
         """Возвращает пагинированный список учебных планов со счётчиками статусов.
@@ -200,7 +200,7 @@ class StudyPlanListCreateView(APIView):
 class StudyPlanDetailView(APIView):
     """Представление только для чтения учебного плана (редактирование после создания запрещено)."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsMethodistOrAdmin,)
 
     def get(self, request: Request, pk: int) -> Response:
         """Возвращает полную информацию об учебном плане, включая паспорт и уроки.
@@ -219,7 +219,7 @@ class StudyPlanDetailView(APIView):
 class StudyPlanArchiveView(APIView):
     """Архивация активного учебного плана."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsMethodistOrAdmin,)
 
     def post(self, request: Request, pk: int) -> Response:
         """Переводит указанный учебный план в архив.
@@ -240,7 +240,7 @@ class StudyPlanArchiveView(APIView):
 class StudyPlanCopyView(APIView):
     """Клонирование существующего учебного плана с новым названием и кодом."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsMethodistOrAdmin,)
 
     def post(self, request: Request, pk: int) -> Response:
         """Создаёт глубокую копию указанного учебного плана.
@@ -270,7 +270,7 @@ class StudyPlanCopyView(APIView):
 class StudyPlanGroupsListView(APIView):
     """Список учебных групп, привязанных к конкретному учебному плану."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsMethodistOrAdmin,)
 
     def get(self, request: Request, pk: int) -> Response:
         """Возвращает пагинированный список учебных групп, привязанных к учебному плану.

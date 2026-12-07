@@ -167,7 +167,7 @@ def test_study_groups_teacher_reads_only_own_groups(
         api_client,
         user_factory,
         email="grp-mgr-scope@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     monday = _next_monday()
     g1_id = mgr_client.post(
@@ -216,7 +216,7 @@ def test_study_groups_teacher_reads_only_own_groups(
     assert api_client.post(f"/api/education/groups/{g1_id}/archive/", {}, format="json").status_code == 403
 
 
-@pytest.mark.parametrize("role", [EmployeeRole.ADMIN, EmployeeRole.MANAGER])
+@pytest.mark.parametrize("role", [EmployeeRole.ADMIN])
 def test_admin_and_manager_can_create_and_generate_next_code(
     api_client: APIClient,
     user_factory: Callable[..., User],
@@ -276,7 +276,7 @@ def test_group_detail_blocks_edit_with_405(
         api_client,
         user_factory,
         email="grp-noedit@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     monday = _next_monday()
     group_id = client.post(
@@ -317,7 +317,7 @@ def test_group_code_length_and_blank_boundaries(
         api_client,
         user_factory,
         email="grp-code-val@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     resp = client.post(
         "/api/education/groups/",
@@ -356,7 +356,7 @@ def test_group_slots_boundaries_and_duplicates(
         api_client,
         user_factory,
         email="grp-slots-val@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     resp = client.post(
         "/api/education/groups/",
@@ -383,7 +383,7 @@ def test_group_duplicate_code_returns_409(
         api_client,
         user_factory,
         email="grp-dup-code@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     monday = _next_monday()
     payload = {
@@ -413,7 +413,7 @@ def test_group_busy_teacher_and_classroom_collisions(
         api_client,
         user_factory,
         email="grp-col-busy@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     monday = _next_monday()
     assert (
@@ -473,7 +473,7 @@ def test_group_unavailability_collisions_and_archive_filters(
         api_client,
         user_factory,
         email="grp-col-unav@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     monday = _next_monday()
     tuesday = monday + timedelta(days=1)
@@ -565,7 +565,7 @@ def test_occupied_slots_pre_highlight_and_rbac(
         api_client,
         user_factory,
         email="grp-occ-mgr@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     create_resp = client.post(
         "/api/education/groups/",

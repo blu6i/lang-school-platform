@@ -49,7 +49,9 @@ class IsManagerOrGroupTeacher(permissions.BasePermission):
         emp = getattr(user, "employee_profile", None)
         if emp is None or not emp.is_active:
             return False
-        return emp.role in (EmployeeRole.ADMIN, EmployeeRole.MANAGER, EmployeeRole.TEACHER)
+        if emp.role in (EmployeeRole.ADMIN, EmployeeRole.METHODIST, EmployeeRole.TEACHER):
+            return True
+        return bool(emp.role == EmployeeRole.MANAGER and request.method in permissions.SAFE_METHODS)
 
 
 def _get_journal_group(request: Request, pk: int) -> StudyGroup:

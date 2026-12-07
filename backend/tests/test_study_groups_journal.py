@@ -105,7 +105,7 @@ def journal_setup(
         api_client,
         user_factory,
         email="j-mgr@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     start = date.today() + timedelta(days=1)
     g_data = mgr_client.post(

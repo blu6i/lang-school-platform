@@ -117,7 +117,10 @@ class ApplicationListCreateView(APIView):
         else:
             client_profile = getattr(request.user, "client_profile", None)
             if client_profile is None:
-                return Response([], status=status.HTTP_200_OK)
+                return Response(
+                    {"detail": "Недостаточно прав."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             items = qs.filter(client_applicant=client_profile)
 
         params = request.query_params

@@ -10,7 +10,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from src.core.permissions import IsManager
+from src.core.permissions import IsAdmin
 from src.dictionaries.models import (
     AgeCategory,
     BellSchedule,
@@ -60,7 +60,7 @@ class BaseDictionaryViewSet(viewsets.ModelViewSet):
         """Возвращает права доступа в зависимости от действия ViewSet."""
         if self.action in ("list", "retrieve"):
             return [permissions.AllowAny()]
-        return [IsManager()]
+        return [IsAdmin()]
 
 
 class LanguageViewSet(BaseDictionaryViewSet):
@@ -531,10 +531,10 @@ class SchoolInfoView(APIView):
     """Просмотр и обновление информации о языковой школе."""
 
     def get_permissions(self) -> list[permissions.BasePermission]:
-        """Чтение доступно всем, изменение — менеджерам и администраторам."""
+        """Чтение доступно всем, изменение — только руководителям."""
         if self.request.method == "GET":
             return [permissions.AllowAny()]
-        return [IsManager()]
+        return [IsAdmin()]
 
     def _get_singleton(self) -> SchoolInfo:
         """Возвращает единственную запись SchoolInfo (создаёт при первом обращении)."""

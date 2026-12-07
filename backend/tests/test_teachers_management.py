@@ -183,7 +183,7 @@ def test_teacher_can_view_own_profile_availability_groups_only(
     )
 
 
-@pytest.mark.parametrize("role", [EmployeeRole.ADMIN, EmployeeRole.MANAGER])
+@pytest.mark.parametrize("role", [EmployeeRole.ADMIN])
 def test_admin_and_manager_can_create_and_read_teachers(
     api_client: APIClient,
     user_factory: Callable[..., User],
@@ -250,7 +250,7 @@ def test_teacher_name_length_and_blank_boundaries(
         api_client,
         user_factory,
         email="name-val-mgr@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     payload: dict[str, object] = {
         "first_name": "Иван",
@@ -285,7 +285,7 @@ def test_teacher_birth_date_boundaries(
         api_client,
         user_factory,
         email="bdate-mgr@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     payload = {
         "first_name": "Ольга",
@@ -307,7 +307,7 @@ def test_teacher_phone_email_uniqueness_and_self_update(
         api_client,
         user_factory,
         email="uniq-mgr@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     t1 = _create_teacher_via_orm(
         user_factory,
@@ -389,7 +389,7 @@ def test_teacher_qualifications_uniqueness_and_crud(
         api_client,
         user_factory,
         email="qual-mgr@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
 
     # Duplicate language inside create payload -> 400
@@ -489,7 +489,7 @@ def test_teacher_status_transitions_and_list_filters(
         api_client,
         user_factory,
         email="status-mgr@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     t1 = _create_teacher_via_orm(
         user_factory,
@@ -605,7 +605,7 @@ def test_teacher_availability_grid_and_boundaries(
         api_client,
         user_factory,
         email="avail-mgr@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     teacher = _create_teacher_via_orm(
         user_factory,
@@ -687,7 +687,7 @@ def test_teacher_groups_endpoint_filters(
         api_client,
         user_factory,
         email="grp-mgr@example.com",
-        role=EmployeeRole.MANAGER,
+        role=EmployeeRole.ADMIN,
     )
     t1 = _create_teacher_via_orm(
         user_factory,

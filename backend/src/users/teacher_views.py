@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.core.pagination import StandardResultsSetPagination
-from src.core.permissions import IsManager
+from src.core.permissions import IsAdmin, IsCrmStaffRead
 from src.core.query_params import parse_int_list
 from src.dictionaries.models import BellSchedule
 from src.education.models import StudyGroup, StudyGroupLifecycleStatus
@@ -64,7 +64,12 @@ class IsManagerOrSelfTeacher(permissions.BasePermission):
         emp = getattr(user, "employee_profile", None)
         if emp is None or not emp.is_active:
             return False
-        if emp.role in (EmployeeRole.ADMIN, EmployeeRole.MANAGER):
+        if emp.role == EmployeeRole.ADMIN:
+            return True
+        if (
+            emp.role in (EmployeeRole.MANAGER, EmployeeRole.METHODIST)
+            and request.method in permissions.SAFE_METHODS
+        ):
             return True
         if emp.role == EmployeeRole.TEACHER and request.method in permissions.SAFE_METHODS:
             pk = view.kwargs.get("pk")
@@ -89,7 +94,11 @@ def _base_teachers_queryset() -> QuerySet[EmployeeProfile]:
 class TeacherListCreateView(APIView):
     """Список преподавателей с фильтрами и создание карточки преподавателя."""
 
-    permission_classes = (IsManager,)
+    def get_permissions(self) -> list[permissions.BasePermission]:
+        """Чтение списка доступно руководителю, администратору и методисту; создание — руководителю."""
+        if self.request.method == "GET":
+            return [IsCrmStaffRead()]
+        return [IsAdmin()]
 
     def get(self, request: Request) -> Response:
         """
@@ -267,7 +276,7 @@ class TeacherDetailView(APIView):
 class TeacherStatusView(APIView):
     """Изменение рабочего статуса преподавателя (активен, отпуск, больничный, архив)."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsAdmin,)
 
     def post(self, request: Request, pk: int) -> Response:
         """
@@ -305,7 +314,7 @@ class TeacherStatusView(APIView):
 class TeacherQualificationListCreateView(APIView):
     """Добавление языковой компетенции преподавателя."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsAdmin,)
 
     def post(self, request: Request, pk: int) -> Response:
         """
@@ -354,7 +363,7 @@ class TeacherQualificationListCreateView(APIView):
 class TeacherQualificationDetailView(APIView):
     """Обновление или удаление языковой компетенции преподавателя."""
 
-    permission_classes = (IsManager,)
+    permission_classes = (IsAdmin,)
 
     def _get_qualification(self, pk: int, qid: int) -> TeacherQualification:
         """
