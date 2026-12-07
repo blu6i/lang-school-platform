@@ -960,13 +960,16 @@ export function ClassroomDetailPage() {
                 width: "150px",
                 render: (row) => {
                   if (row.lifecycle_status === "active") {
-                    return <StatusBadge status="active" label="Активна" />;
+                    return <StatusBadge status="active" label="Идёт обучение" />;
+                  }
+                  if (row.lifecycle_status === "completed") {
+                    return <StatusBadge status="completed" label="Завершена" />;
                   }
                   if (row.lifecycle_status === "archived") {
                     return <StatusBadge status="archived" label="В архиве" />;
                   }
                   return (
-                    <StatusBadge status="open_set" label="Открыт набор" />
+                    <StatusBadge status="in_progress" label="Формируется" />
                   );
                 },
               },
@@ -993,8 +996,9 @@ export function ClassroomDetailPage() {
                 selectedValues={groupsStatusFilters}
                 onChange={setGroupsStatusFilters}
                 options={[
-                  { value: "open_set", label: "Открыт набор" },
-                  { value: "active", label: "Активные" },
+                  { value: "open_set", label: "Формируется" },
+                  { value: "active", label: "Идёт обучение" },
+                  { value: "completed", label: "Завершена" },
                   { value: "archived", label: "В архиве" },
                 ]}
               />
@@ -1007,10 +1011,12 @@ export function ClassroomDetailPage() {
                 value={groupsStatusFilters
                   .map((st) =>
                     st === "open_set"
-                      ? "Открыт набор"
+                      ? "Формируется"
                       : st === "active"
-                        ? "Активные"
-                        : "В архиве",
+                        ? "Идёт обучение"
+                        : st === "completed"
+                          ? "Завершена"
+                          : "В архиве",
                   )
                   .join(", ")}
                 onRemove={() => setGroupsStatusFilters([])}

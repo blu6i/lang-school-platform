@@ -326,7 +326,26 @@ export function TeacherDetailPage() {
       key: "status",
       header: "Статус",
       render: (row) => (
-        <StatusBadge status={row.lifecycle_status as StatusBadgeStatus} />
+        <StatusBadge
+          status={
+            row.lifecycle_status === "active"
+              ? "active"
+              : row.lifecycle_status === "open_set"
+                ? "in_progress"
+                : row.lifecycle_status === "completed"
+                  ? "completed"
+                  : "archived"
+          }
+          label={
+            row.lifecycle_status === "active"
+              ? "Идёт обучение"
+              : row.lifecycle_status === "open_set"
+                ? "Формируется"
+                : row.lifecycle_status === "completed"
+                  ? "Завершена"
+                  : "В архиве"
+          }
+        />
       ),
     },
   ];
@@ -707,8 +726,9 @@ export function TeacherDetailPage() {
                 selectedValues={groupsStatusFilters}
                 onChange={setGroupsStatusFilters}
                 options={[
-                  { value: "open_set", label: "Открыт набор" },
-                  { value: "active", label: "Активные" },
+                  { value: "open_set", label: "Формируется" },
+                  { value: "active", label: "Идёт обучение" },
+                  { value: "completed", label: "Завершена" },
                   { value: "archived", label: "В архиве" },
                 ]}
               />
@@ -721,10 +741,12 @@ export function TeacherDetailPage() {
                 value={groupsStatusFilters
                   .map((st) =>
                     st === "open_set"
-                      ? "Открыт набор"
+                      ? "Формируется"
                       : st === "active"
-                        ? "Активные"
-                        : "В архиве",
+                        ? "Идёт обучение"
+                        : st === "completed"
+                          ? "Завершена"
+                          : "В архиве",
                   )
                   .join(", ")}
                 onRemove={() => setGroupsStatusFilters([])}

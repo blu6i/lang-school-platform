@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Archive, ArrowRight, ArrowRightLeft, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Archive, ArrowRight, ArrowRightLeft, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { StudyGroupJournalTab } from "../../components/StudyGroupJournalTab";
 import { StudyGroupSchedulesTab } from "../../components/StudyGroupSchedulesTab";
@@ -10,6 +10,7 @@ import {
   archiveStudyGroup,
   BackBreadcrumb,
   Button,
+  closeStudyGroupEnrollment,
   DataTable,
   type DataTableColumn,
   extractApiError,
@@ -22,6 +23,7 @@ import {
   getStudyGroupDetail,
   type GroupMemberItem,
   type GroupScheduleSlotItem,
+  openStudyGroupEnrollment,
   removeGroupMember,
   RowActionsMenu,
   RowActionsTrigger,
@@ -34,6 +36,7 @@ import {
 import {
   AddGroupMemberModal,
   GroupArchiveModal,
+  GroupEnrollmentModal,
   RemoveGroupMemberModal,
 } from "../../components/StudyGroupModals";
 
@@ -48,12 +51,16 @@ export function StudyGroupDetailPage() {
   const { hasRole } = useAuth();
 
   const canManage = hasRole(["admin", "manager"]);
+  const isAdmin = hasRole(["admin"]);
 
   const [activeTab, setActiveTab] = React.useState<GroupTabId>("passport");
   const [focusScheduleId, setFocusScheduleId] = React.useState<number | null>(
     null,
   );
   const [archiveOpen, setArchiveOpen] = React.useState(false);
+  const [enrollmentModalMode, setEnrollmentModalMode] = React.useState<
+    "open" | "close" | null
+  >(null);
 
   // Members tab state
   const [membersSearch, setMembersSearch] = React.useState("");
@@ -95,6 +102,25 @@ export function StudyGroupDetailPage() {
     },
     onError: (err) => {
       toast.error(extractApiError(err, "Не удалось архивировать группу."));
+    },
+  });
+
+  const enrollmentMutation = useMutation({
+    mutationFn: (mode: "open" | "close") =>
+      mode === "open"
+        ? openStudyGroupEnrollment(groupId)
+        : closeStudyGroupEnrollment(groupId),
+    onSuccess: (_data, mode) => {
+      toast.success(
+        mode === "open" ? "Набор в группу открыт." : "Набор в группу закрыт.",
+      );
+      setEnrollmentModalMode(null);
+      invalidateGroup();
+    },
+    onError: (err) => {
+      toast.error(
+        extractApiError(err, "Не удалось изменить статус набора группы."),
+      );
     },
   });
 
@@ -158,6 +184,9 @@ export function StudyGroupDetailPage() {
   const group = groupQuery.data;
   const groupCode = group.code || group.name;
   const isArchived = group.lifecycle_status === "archived";
+  const isCompleted = group.lifecycle_status === "completed";
+  const isEnrollmentOpen =
+    !isArchived && !isCompleted && group.is_enrollment_open !== false;
 
   // Group schedule slots by weekday (0..6)
   const slotsByDay = new Map<number, { label: string; items: GroupScheduleSlotItem[] }>();
@@ -223,7 +252,7 @@ export function StudyGroupDetailPage() {
         />
       ),
     },
-    ...(canManage && !isArchived
+    ...(canManage && !isArchived && !isCompleted
       ? [
           {
             key: "actions",
@@ -261,23 +290,59 @@ export function StudyGroupDetailPage() {
               {groupCode}
             </h1>
             <StatusBadge
-              status={group.lifecycle_status as StatusBadgeStatus}
+              status={
+                group.lifecycle_status === "active"
+                  ? "active"
+                  : group.lifecycle_status === "open_set"
+                    ? "in_progress"
+                    : group.lifecycle_status === "completed"
+                      ? "completed"
+                      : "archived"
+              }
               label={
                 group.lifecycle_status === "active"
-                  ? "В работе"
+                  ? "Идёт обучение"
                   : group.lifecycle_status === "open_set"
-                    ? "Набор открыт"
-                    : "В архиве"
+                    ? "Формируется"
+                    : group.lifecycle_status === "completed"
+                      ? "Завершена"
+                      : "В архиве"
               }
+            />
+            <StatusBadge
+              status={isEnrollmentOpen ? "open_set" : "error"}
+              label={isEnrollmentOpen ? "Набор открыт" : "Набор закрыт"}
             />
           </div>
 
-          {canManage && !isArchived && (
-            <Button variant="outline" onClick={() => setArchiveOpen(true)}>
-              <Archive className="h-4 w-4" />
-              Архивировать
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isAdmin && !isArchived && !isCompleted && (
+              isEnrollmentOpen ? (
+                <Button
+                  variant="danger"
+                  onClick={() => setEnrollmentModalMode("close")}
+                >
+                  <Lock className="h-4 w-4" />
+                  Закрыть набор
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="border-[#b7dec9] bg-[#ebf5f0] text-[#1e6b4d] hover:bg-[#dcefe5]"
+                  onClick={() => setEnrollmentModalMode("open")}
+                >
+                  <LockOpen className="h-4 w-4" />
+                  Открыть набор
+                </Button>
+              )
+            )}
+            {canManage && !isArchived && (
+              <Button variant="outline" onClick={() => setArchiveOpen(true)}>
+                <Archive className="h-4 w-4" />
+                Архивировать
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -311,6 +376,13 @@ export function StudyGroupDetailPage() {
           );
         })}
       </div>
+
+      {/* Инфобар архивации отображается на каждой вкладке */}
+      {isArchived && (
+        <div className="rounded-[10px] border border-[#dce3ec] bg-[#f4f6f9] px-4 py-3 text-[13px] text-[#4a5568]">
+          Группа в архиве: любые действия с группой заблокированы.
+        </div>
+      )}
 
       {activeTab === "passport" && (
         <div className="space-y-5">
@@ -549,10 +621,19 @@ export function StudyGroupDetailPage() {
             }
           />
 
-          {canManage && !isArchived && (
+          {!isArchived && !isCompleted && !isEnrollmentOpen && (
+            <div className="flex items-center gap-2.5 rounded-[10px] border border-[#f5c6cb] bg-[#fdf0ed] px-4 py-3 text-[13px] text-[#c0392b]">
+              <Lock className="size-4 shrink-0" />
+              <span>
+                Набор в группу закрыт — добавление новых учеников заблокировано.
+              </span>
+            </div>
+          )}
+
+          {canManage && !isArchived && !isCompleted && (
             <div className="flex justify-end">
               <Button
-                disabled={group.enrolled_count >= group.capacity}
+                disabled={!isEnrollmentOpen || group.enrolled_count >= group.capacity}
                 onClick={() => setAddMemberOpen(true)}
               >
                 <Plus className="h-4 w-4" />
@@ -566,7 +647,7 @@ export function StudyGroupDetailPage() {
       {activeTab === "schedules" && (
         <StudyGroupSchedulesTab
           groupId={groupId}
-          isArchived={isArchived}
+          isArchived={isArchived || isCompleted}
           canManage={canManage}
           onOpenInJournal={() => setActiveTab("journal")}
           focusScheduleId={focusScheduleId}
@@ -610,6 +691,19 @@ export function StudyGroupDetailPage() {
         loading={archiveMutation.isPending}
         onConfirm={() => archiveMutation.mutate()}
       />
+
+      {enrollmentModalMode && (
+        <GroupEnrollmentModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setEnrollmentModalMode(null);
+          }}
+          group={group}
+          mode={enrollmentModalMode}
+          loading={enrollmentMutation.isPending}
+          onConfirm={() => enrollmentMutation.mutate(enrollmentModalMode)}
+        />
+      )}
 
       <AddGroupMemberModal
         open={addMemberOpen}

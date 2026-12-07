@@ -43,7 +43,7 @@ export interface ClassroomGroupItem {
   schedule_summary: string;
   capacity: number;
   members_count: number;
-  lifecycle_status: "open_set" | "active" | "archived";
+  lifecycle_status: "open_set" | "active" | "completed" | "archived";
 }
 
 export interface ClassroomAvailabilityCell {

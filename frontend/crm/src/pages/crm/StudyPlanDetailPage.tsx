@@ -30,8 +30,9 @@ import {
 type DetailTab = "passport" | "lessons" | "groups";
 
 const GROUP_STATUS_LABELS: Record<string, string> = {
-  open_set: "Набор открыт",
-  active: "Активна",
+  open_set: "Формируется",
+  active: "Идёт обучение",
+  completed: "Завершена",
   archived: "В архиве",
 };
 
@@ -42,9 +43,10 @@ const GROUP_STATUS_LABELS: Record<string, string> = {
  */
 function mapGroupBadgeStatus(
   status: string,
-): "active" | "open_set" | "archived" {
+): "active" | "in_progress" | "completed" | "archived" {
   if (status === "active") return "active";
-  if (status === "open_set") return "open_set";
+  if (status === "open_set") return "in_progress";
+  if (status === "completed") return "completed";
   return "archived";
 }
 
@@ -644,8 +646,9 @@ export function StudyPlanDetailPage() {
                 selectedValues={draftGroupStatus}
                 onChange={setDraftGroupStatus}
                 options={[
-                  { value: "open_set", label: "Набор открыт" },
-                  { value: "active", label: "Активна" },
+                  { value: "open_set", label: "Формируется" },
+                  { value: "active", label: "Идёт обучение" },
+                  { value: "completed", label: "Завершена" },
                   { value: "archived", label: "В архиве" },
                 ]}
               />
