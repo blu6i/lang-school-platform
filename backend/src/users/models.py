@@ -15,6 +15,7 @@ class EmployeeRole(models.TextChoices):
 
     ADMIN = "admin", "Admin"
     MANAGER = "manager", "Manager"
+    METHODIST = "methodist", "Methodist"
     TEACHER = "teacher", "Teacher"
 
 
@@ -424,7 +425,7 @@ class ContractConsentAudit(models.Model):
 
 
 class EmployeeProfile(TimestampedModel):
-    """Профиль сотрудника (Admin, Manager, Teacher), связанный 1-к-1 с пользователем."""
+    """Профиль сотрудника (Admin, Manager, Methodist, Teacher), связанный 1-к-1 с пользователем."""
 
     user = models.OneToOneField(
         User,

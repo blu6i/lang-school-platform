@@ -102,3 +102,47 @@ class IsAdmin(BasePermission):
         if user.is_superuser:
             return True
         return _get_employee_role(request) == "admin"
+
+
+class IsMethodistOrAdmin(BasePermission):
+    """Разрешает доступ методистам и руководителям."""
+
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        """
+        Проверяет права методиста, руководителя или суперпользователя.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+            view (APIView): Целевой класс представления DRF.
+
+        Returns:
+            bool: True, если доступ разрешён.
+        """
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_superuser:
+            return True
+        return _get_employee_role(request) in ("methodist", "admin")
+
+
+class IsCrmStaffRead(BasePermission):
+    """Разрешает доступ руководителям, администраторам и методистам."""
+
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        """
+        Проверяет наличие роли руководителя, администратора, методиста или суперпользователя.
+
+        Args:
+            request (Request): Входящий HTTP-запрос DRF.
+            view (APIView): Целевой класс представления DRF.
+
+        Returns:
+            bool: True, если доступ разрешён.
+        """
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_superuser:
+            return True
+        return _get_employee_role(request) in ("admin", "manager", "methodist")
