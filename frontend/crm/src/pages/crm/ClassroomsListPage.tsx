@@ -306,36 +306,45 @@ export function ClassroomsListPage() {
   ]);
 
   const equipmentList = classroomEquipment.data ?? [];
-  const selectedEquipmentNames = equipmentList
-    .filter((e) => equipmentFilters.includes(String(e.id)))
-    .map((e) => e.name);
 
   const filterChips =
     floorFilters.length > 0 ||
     capacityFilters.length > 0 ||
     equipmentFilters.length > 0 ? (
       <>
-        {floorFilters.length > 0 && (
+        {floorFilters.map((f) => (
           <FilterChip
+            key={`floor-${f}`}
             label="Этаж"
-            value={floorFilters.map((f) => `${f} этаж`).join(", ")}
-            onRemove={() => setFloorFilters([])}
+            value={`${f} этаж`}
+            onRemove={() =>
+              setFloorFilters((prev) => prev.filter((item) => item !== f))
+            }
           />
-        )}
-        {capacityFilters.length > 0 && (
+        ))}
+        {capacityFilters.map((c) => (
           <FilterChip
+            key={`cap-${c}`}
             label="Вместимость"
-            value={capacityFilters.map((c) => `от ${c} мест`).join(", ")}
-            onRemove={() => setCapacityFilters([])}
+            value={`от ${c} мест`}
+            onRemove={() =>
+              setCapacityFilters((prev) => prev.filter((item) => item !== c))
+            }
           />
-        )}
-        {selectedEquipmentNames.length > 0 && (
-          <FilterChip
-            label="Оборудование"
-            value={selectedEquipmentNames.join(", ")}
-            onRemove={() => setEquipmentFilters([])}
-          />
-        )}
+        ))}
+        {equipmentFilters.map((id) => {
+          const item = equipmentList.find((e) => String(e.id) === id);
+          return (
+            <FilterChip
+              key={`eq-${id}`}
+              label="Оборудование"
+              value={item?.name ?? id}
+              onRemove={() =>
+                setEquipmentFilters((prev) => prev.filter((v) => v !== id))
+              }
+            />
+          );
+        })}
       </>
     ) : undefined;
 

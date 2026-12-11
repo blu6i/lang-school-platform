@@ -533,13 +533,18 @@ export function StudyPlanDetailPage() {
 
           {groupStatusFilter.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <FilterChip
-                label="Статус"
-                value={groupStatusFilter
-                  .map((st) => GROUP_STATUS_LABELS[st] ?? st)
-                  .join(", ")}
-                onRemove={() => setGroupStatusFilter([])}
-              />
+              {groupStatusFilter.map((st) => (
+                <FilterChip
+                  key={`grp-st-${st}`}
+                  label="Статус"
+                  value={GROUP_STATUS_LABELS[st] ?? st}
+                  onRemove={() =>
+                    setGroupStatusFilter((prev) =>
+                      prev.filter((item) => item !== st),
+                    )
+                  }
+                />
+              ))}
             </div>
           )}
 

@@ -97,28 +97,6 @@ export function StudyPlansListPage() {
   const levelList = levels.data ?? [];
   const ageCategoryList = ageCategories.data ?? [];
 
-  const selectedLanguageLabel = (() => {
-    if (languageIds.length === 0) return "Все";
-    const names = languageList
-      .filter((item) => languageIds.includes(String(item.id)))
-      .map((item) => item.name);
-    return names.length ? names.join(", ") : "Все";
-  })();
-  const selectedLevelLabel = (() => {
-    if (levelIds.length === 0) return "Все";
-    const names = levelList
-      .filter((item) => levelIds.includes(String(item.id)))
-      .map((item) => `${item.name} (${item.code})`);
-    return names.length ? names.join(", ") : "Все";
-  })();
-  const selectedAgeLabel = (() => {
-    if (ageCategoryIds.length === 0) return "Все";
-    const names = ageCategoryList
-      .filter((item) => ageCategoryIds.includes(String(item.id)))
-      .map((item) => `${item.name} (${item.age_from}–${item.age_to})`);
-    return names.length ? names.join(", ") : "Все";
-  })();
-
   const items = studyPlansQuery.data?.results ?? [];
   const totalItems = studyPlansQuery.data?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
@@ -279,36 +257,50 @@ export function StudyPlansListPage() {
           levelIds.length > 0 ||
           ageCategoryIds.length > 0 ? (
             <>
-              {languageIds.length > 0 && (
-                <FilterChip
-                  label="Язык"
-                  value={selectedLanguageLabel}
-                  onRemove={() => {
-                    setLanguageIds([]);
-                    setPage(1);
-                  }}
-                />
-              )}
-              {levelIds.length > 0 && (
-                <FilterChip
-                  label="Уровень"
-                  value={selectedLevelLabel}
-                  onRemove={() => {
-                    setLevelIds([]);
-                    setPage(1);
-                  }}
-                />
-              )}
-              {ageCategoryIds.length > 0 && (
-                <FilterChip
-                  label="Возраст"
-                  value={selectedAgeLabel}
-                  onRemove={() => {
-                    setAgeCategoryIds([]);
-                    setPage(1);
-                  }}
-                />
-              )}
+              {languageIds.map((id) => {
+                const item = languageList.find((l) => String(l.id) === id);
+                return (
+                  <FilterChip
+                    key={`lang-${id}`}
+                    label="Язык"
+                    value={item?.name ?? id}
+                    onRemove={() => {
+                      setLanguageIds((prev) => prev.filter((v) => v !== id));
+                      setPage(1);
+                    }}
+                  />
+                );
+              })}
+              {levelIds.map((id) => {
+                const item = levelList.find((l) => String(l.id) === id);
+                return (
+                  <FilterChip
+                    key={`lvl-${id}`}
+                    label="Уровень"
+                    value={item ? `${item.name} (${item.code})` : id}
+                    onRemove={() => {
+                      setLevelIds((prev) => prev.filter((v) => v !== id));
+                      setPage(1);
+                    }}
+                  />
+                );
+              })}
+              {ageCategoryIds.map((id) => {
+                const item = ageCategoryList.find((a) => String(a.id) === id);
+                return (
+                  <FilterChip
+                    key={`age-${id}`}
+                    label="Возраст"
+                    value={
+                      item ? `${item.name} (${item.age_from}–${item.age_to})` : id
+                    }
+                    onRemove={() => {
+                      setAgeCategoryIds((prev) => prev.filter((v) => v !== id));
+                      setPage(1);
+                    }}
+                  />
+                );
+              })}
             </>
           ) : undefined
         }

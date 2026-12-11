@@ -1,24 +1,21 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Edit3,
-  Filter,
   LogOut,
   Plus,
   RotateCcw,
-  Search,
   Send,
   UserX,
-  X,
 } from "lucide-react";
 import {
   AccountStatusBadge,
   AnchoredDropdown,
   Button,
   createStaffMember,
+  DataTable,
+  type DataTableColumn,
   deactivateStaffMember,
   extractApiError,
   FilterChip,
@@ -65,10 +62,8 @@ export function StaffManagementPage() {
   const [searchInput, setSearchInput] = React.useState("");
   const debouncedSearch = useDebouncedValue(searchInput, 300);
   const [roleFilters, setRoleFilters] = React.useState<EmployeeRole[]>([]);
+  const [filterOpen, setFilterOpen] = React.useState(false);
   const [page, setPage] = React.useState(1);
-
-  const [filterPopoverAnchor, setFilterPopoverAnchor] =
-    React.useState<HTMLElement | null>(null);
 
   const [actionsMenu, setActionsMenu] = React.useState<{
     member: StaffMember;
@@ -210,22 +205,97 @@ export function StaffManagementPage() {
     deactivated: 0,
   };
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const startRow = totalCount === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
-  const endRow = Math.min(page * PAGE_SIZE, totalCount);
 
-  const hasActiveFilters =
-    statusTab !== "all" || Boolean(debouncedSearch) || roleFilters.length > 0;
+  const columns: DataTableColumn<StaffMember>[] = [
+    {
+      key: "full_name",
+      header: "ФИО",
+      widthMode: "fill",
+      render: (member) => (
+        <span className="text-[14px] font-semibold text-[#1e4d3b]">
+          {member.full_name}
+        </span>
+      ),
+    },
+    {
+      key: "role",
+      header: "Роль",
+      widthMode: "fixed",
+      width: "160px",
+      render: (member) => <RoleBadge role={member.role} />,
+    },
+    {
+      key: "contacts",
+      header: "Контакты",
+      widthMode: "fixed",
+      width: "220px",
+      render: (member) => (
+        <div className="flex flex-col gap-[3px]">
+          {member.phone && (
+            <p className="text-[13px] text-[#242b36] whitespace-nowrap">
+              {formatPhoneDisplay(member.phone)}
+            </p>
+          )}
+          <p className="truncate text-[12px] text-[#737a87]">{member.email}</p>
+        </div>
+      ),
+    },
+    {
+      key: "account_status",
+      header: "Статус",
+      widthMode: "fixed",
+      width: "175px",
+      render: (member) => <AccountStatusBadge status={member.account_status} />,
+    },
+    {
+      key: "last_login",
+      header: "Последний вход",
+      widthMode: "fixed",
+      width: "150px",
+      render: (member) => (
+        <span className="text-[13px] text-[#5c6673] whitespace-nowrap">
+          {member.last_login ? formatIsoDateTimeRu(member.last_login) : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      widthMode: "hug",
+      align: "right",
+      render: (member) => (
+        <RowActionsTrigger
+          onClick={(e) => {
+            const el = e.currentTarget;
+            setActionsMenu((prev) =>
+              prev?.member.id === member.id
+                ? null
+                : { member, anchorEl: el },
+            );
+          }}
+        />
+      ),
+    },
+  ];
 
-  const resetFilters = () => {
-    setStatusTab("all");
-    setSearchInput("");
-    setRoleFilters([]);
-  };
+  const filterChips = (
+    <>
+      {roleFilters.map((r) => (
+        <FilterChip
+          key={r}
+          label="Роль"
+          value={USER_ROLE_LABELS[r]}
+          onRemove={() =>
+            setRoleFilters((prev) => prev.filter((item) => item !== r))
+          }
+        />
+      ))}
+    </>
+  );
 
   return (
-    <section className="flex flex-col gap-[20px]">
-      {/* Шапка страницы */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[24px] font-bold leading-tight text-[#1c242e]">
           Сотрудники CRM
         </h1>
@@ -243,264 +313,60 @@ export function StaffManagementPage() {
         </Button>
       </div>
 
-      {/* Карточка таблицы */}
-      <div className="overflow-hidden rounded-[14px] border border-[#e8e3db] bg-white">
-        {/* Панель фильтров */}
-        <div className="flex flex-col gap-[12px] p-[16px]">
-          <div className="flex flex-wrap items-center justify-between gap-[12px]">
-            {/* Табы статусов */}
-            <div className="flex flex-wrap items-center gap-[6px]">
-              {(
-                [
-                  { id: "all", label: `Все (${counts.all})` },
-                  { id: "active", label: `Активен (${counts.active})` },
-                  { id: "pending", label: `Ожидает активации (${counts.pending})` },
-                  {
-                    id: "deactivated",
-                    label: `Деактивирован (${counts.deactivated})`,
-                  },
-                ] as const
-              ).map((tab) => {
-                const isActive = statusTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setStatusTab(tab.id)}
-                    className={`h-[32px] rounded-[8px] px-[12px] text-[13px] font-medium transition-colors ${
-                      isActive
-                        ? "bg-[#2d5a4c] text-[#f7fafc]"
-                        : "border border-[#d9d5ca] bg-white text-[#1a202c] hover:bg-[#faf9f5]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Поиск и кнопка Фильтры */}
-            <div className="flex flex-wrap items-center gap-[10px]">
-              <div className="flex h-[40px] w-[260px] items-center gap-[8px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] focus-within:border-[#2d5a4c]">
-                <Search className="size-4 shrink-0 text-[#718096]" />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Поиск по ФИО, контактам..."
-                  className="w-full bg-transparent text-[14px] text-[#1a202c] outline-none placeholder:text-[#718096]"
-                />
-                {searchInput && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchInput("")}
-                    className="text-[#718096] hover:text-[#1a202c]"
-                    aria-label="Очистить поиск"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                leadingIcon={<Filter className="size-4" />}
-                onClick={(e) => {
-                  setFilterPopoverAnchor((prev) =>
-                    prev ? null : e.currentTarget,
-                  );
-                }}
-              >
-                Фильтры
-              </Button>
-            </div>
-          </div>
-
-          {roleFilters.length > 0 && (
-            <div className="flex flex-wrap items-center gap-[8px]">
-              {roleFilters.map((r) => (
-                <FilterChip
-                  key={r}
-                  label="Роль"
-                  value={USER_ROLE_LABELS[r]}
-                  onRemove={() =>
-                    setRoleFilters((prev) => prev.filter((item) => item !== r))
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Таблица или пустое состояние */}
-        {staffQuery.isLoading ? (
-          <div className="border-t border-[#ebe8de] px-6 py-12 text-center text-[14px] text-[#737a87]">
-            Загрузка списка сотрудников...
-          </div>
-        ) : results.length === 0 ? (
-          <div className="flex flex-col items-center justify-center border-t border-[#ebe8de] px-6 py-[56px] text-center">
-            <div className="flex size-[48px] items-center justify-center rounded-full bg-[#f6f4ef]">
-              <Search className="size-[22px] text-[#737a87]" />
-            </div>
-            <h2 className="mt-[12px] text-[16px] font-semibold text-[#1c242e]">
-              Сотрудники не найдены
-            </h2>
-            <p className="mt-[6px] max-w-[480px] text-[13px] text-[#737a87]">
-              По заданным параметрам поиска и фильтрации нет ни одного сотрудника.
-            </p>
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                className="mt-[16px]"
-                onClick={resetFilters}
-              >
-                Сбросить фильтры
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] border-collapse text-left">
-              <thead>
-                <tr className="border-y border-[#ebe8de] bg-[#faf9f5] text-[12px] font-semibold text-[#737a87]">
-                  <th className="px-[20px] py-[12px]">ФИО</th>
-                  <th className="w-[155px] px-[14px] py-[12px]">Роль</th>
-                  <th className="w-[220px] px-[14px] py-[12px]">Контакты</th>
-                  <th className="w-[170px] px-[14px] py-[12px]">Статус</th>
-                  <th className="w-[140px] px-[14px] py-[12px]">Последний вход</th>
-                  <th className="w-[56px] px-[20px] py-[12px]" />
-                </tr>
-              </thead>
-              <tbody>
-                {results.map((member) => (
-                  <tr
-                    key={member.id}
-                    className="border-b border-[#eae7df] bg-white transition-colors hover:bg-[#faf9f5]"
-                  >
-                    <td className="px-[20px] py-[14px]">
-                      <p className="text-[14px] font-semibold text-[#1e4d3b]">
-                        {member.full_name}
-                      </p>
-                    </td>
-                    <td className="px-[14px] py-[14px]">
-                      <RoleBadge role={member.role} />
-                    </td>
-                    <td className="px-[14px] py-[14px]">
-                      <div className="flex flex-col gap-[3px]">
-                        {member.phone && (
-                          <p className="text-[13px] text-[#242b36] whitespace-nowrap">
-                            {formatPhoneDisplay(member.phone)}
-                          </p>
-                        )}
-                        <p className="truncate text-[12px] text-[#737a87]">
-                          {member.email}
-                        </p>
-                      </div>
-                    </td>
-                    <td className="px-[14px] py-[14px]">
-                      <AccountStatusBadge status={member.account_status} />
-                    </td>
-                    <td className="px-[14px] py-[14px] text-[13px] text-[#5c6673] whitespace-nowrap">
-                      {member.last_login
-                        ? formatIsoDateTimeRu(member.last_login)
-                        : "—"}
-                    </td>
-                    <td className="px-[20px] py-[14px] text-right">
-                      <RowActionsTrigger
-                        onClick={(e) => {
-                          const el = e.currentTarget;
-                          setActionsMenu((prev) =>
-                            prev?.member.id === member.id
-                              ? null
-                              : { member, anchorEl: el },
-                          );
-                        }}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Футер пагинации */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#ebe8de] px-[16px] py-[14px]">
-          <p className="text-[13px] text-[#737a87]">
-            Показано {startRow}–{endRow} из {totalCount} сотрудников
-          </p>
-          <div className="flex items-center gap-[6px]">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="size-8 px-0"
-              aria-label="Предыдущая страница"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPage(p)}
-                className={`inline-flex size-8 items-center justify-center rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer ${
-                  p === page
-                    ? "bg-[#2d5a4c] text-white"
-                    : "text-[#4a5568] hover:bg-[#f1efea]"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="size-8 px-0"
-              aria-label="Следующая страница"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Унифицированное меню фильтров (TableFilterMenu) */}
-      <AnchoredDropdown
-        open={Boolean(filterPopoverAnchor)}
-        anchorEl={filterPopoverAnchor}
-        onClose={() => setFilterPopoverAnchor(null)}
-        align="right"
-      >
-        <TableFilterMenu
-          onClose={() => setFilterPopoverAnchor(null)}
-          onReset={() => setRoleFilters([])}
-          onApply={() => setFilterPopoverAnchor(null)}
-        >
-          <MultiSelectFilterField
-            label="Роль"
-            placeholder="Все роли"
-            selectAllLabel="Выбрать все роли"
-            selectedValues={roleFilters}
-            onChange={(vals) => setRoleFilters(vals as EmployeeRole[])}
-            options={[
-              { value: "admin", label: USER_ROLE_LABELS.admin },
-              { value: "manager", label: USER_ROLE_LABELS.manager },
-              { value: "methodist", label: USER_ROLE_LABELS.methodist },
-              { value: "teacher", label: USER_ROLE_LABELS.teacher },
-            ]}
-          />
-        </TableFilterMenu>
-      </AnchoredDropdown>
+      <DataTable<StaffMember>
+        data={results}
+        columns={columns}
+        getRowKey={(row) => String(row.id)}
+        tabs={[
+          { id: "all", label: "Все", count: counts.all },
+          { id: "active", label: "Активен", count: counts.active },
+          { id: "pending", label: "Ожидает активации", count: counts.pending },
+          {
+            id: "deactivated",
+            label: "Деактивирован",
+            count: counts.deactivated,
+          },
+        ]}
+        activeTabId={statusTab}
+        onTabChange={(id) => setStatusTab(id as StatusTab)}
+        searchValue={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Поиск по ФИО, контактам..."
+        onFilterClick={() => setFilterOpen((prev) => !prev)}
+        filterOpen={filterOpen}
+        onFilterClose={() => setFilterOpen(false)}
+        filterMenu={
+          <TableFilterMenu
+            onClose={() => setFilterOpen(false)}
+            onReset={() => setRoleFilters([])}
+            onApply={() => setFilterOpen(false)}
+          >
+            <MultiSelectFilterField
+              label="Роль"
+              placeholder="Все роли"
+              selectAllLabel="Выбрать все роли"
+              selectedValues={roleFilters}
+              onChange={(vals) => setRoleFilters(vals as EmployeeRole[])}
+              options={[
+                { value: "admin", label: USER_ROLE_LABELS.admin },
+                { value: "manager", label: USER_ROLE_LABELS.manager },
+                { value: "methodist", label: USER_ROLE_LABELS.methodist },
+                { value: "teacher", label: USER_ROLE_LABELS.teacher },
+              ]}
+            />
+          </TableFilterMenu>
+        }
+        filterChips={roleFilters.length > 0 ? filterChips : undefined}
+        page={page}
+        totalPages={totalPages}
+        totalItems={totalCount}
+        onPageChange={setPage}
+        emptyText={
+          staffQuery.isLoading
+            ? "Загрузка списка сотрудников..."
+            : "Сотрудники не найдены."
+        }
+      />
 
       {/* Выпадающее меню действий строки */}
       <AnchoredDropdown

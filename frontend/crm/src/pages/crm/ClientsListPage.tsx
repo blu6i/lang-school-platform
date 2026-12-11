@@ -227,44 +227,39 @@ export function ClientsListPage() {
     groupFilters.length > 0 ||
     pdnFilters.length > 0 ? (
       <>
-        {categoryFilters.length > 0 && (
+        {categoryFilters.map((v) => (
           <FilterChip
+            key={`cat-${v}`}
             label="Возраст"
-            value={categoryFilters
-              .map((v) =>
-                v === "child" ? "Несовершеннолетние" : "Взрослые (18+)",
-              )
-              .join(", ")}
+            value={v === "child" ? "Несовершеннолетние" : "Взрослые (18+)"}
             onRemove={() => {
-              setCategoryFilters([]);
+              setCategoryFilters((prev) => prev.filter((item) => item !== v));
               setPage(1);
             }}
           />
-        )}
-        {groupFilters.length > 0 && (
+        ))}
+        {groupFilters.map((v) => (
           <FilterChip
+            key={`grp-${v}`}
             label="Группа"
-            value={groupFilters
-              .map((v) => (v === "true" ? "Назначена" : "Не назначена"))
-              .join(", ")}
+            value={v === "true" ? "Назначена" : "Не назначена"}
             onRemove={() => {
-              setGroupFilters([]);
+              setGroupFilters((prev) => prev.filter((item) => item !== v));
               setPage(1);
             }}
           />
-        )}
-        {pdnFilters.length > 0 && (
+        ))}
+        {pdnFilters.map((v) => (
           <FilterChip
+            key={`pdn-${v}`}
             label="Согласие ПДн"
-            value={pdnFilters
-              .map((v) => (v === "true" ? "Подписано" : "Не подписано"))
-              .join(", ")}
+            value={v === "true" ? "Подписано" : "Не подписано"}
             onRemove={() => {
-              setPdnFilters([]);
+              setPdnFilters((prev) => prev.filter((item) => item !== v));
               setPage(1);
             }}
           />
-        )}
+        ))}
       </>
     ) : undefined;
 

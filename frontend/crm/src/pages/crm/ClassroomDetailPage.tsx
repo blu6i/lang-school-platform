@@ -1011,21 +1011,28 @@ export function ClassroomDetailPage() {
           }
           filterChips={
             groupsStatusFilters.length > 0 ? (
-              <FilterChip
-                label="Статус"
-                value={groupsStatusFilters
-                  .map((st) =>
-                    st === "open_set"
-                      ? "Формируется"
-                      : st === "active"
-                        ? "Идёт обучение"
-                        : st === "completed"
-                          ? "Завершена"
-                          : "В архиве",
-                  )
-                  .join(", ")}
-                onRemove={() => setGroupsStatusFilters([])}
-              />
+              <>
+                {groupsStatusFilters.map((st) => (
+                  <FilterChip
+                    key={`grp-st-${st}`}
+                    label="Статус"
+                    value={
+                      st === "open_set"
+                        ? "Формируется"
+                        : st === "active"
+                          ? "Идёт обучение"
+                          : st === "completed"
+                            ? "Завершена"
+                            : "В архиве"
+                    }
+                    onRemove={() =>
+                      setGroupsStatusFilters((prev) =>
+                        prev.filter((item) => item !== st),
+                      )
+                    }
+                  />
+                ))}
+              </>
             ) : undefined
           }
           totalItems={filteredGroups.length}
