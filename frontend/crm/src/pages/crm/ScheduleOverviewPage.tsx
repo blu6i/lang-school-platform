@@ -227,7 +227,7 @@ export function ScheduleOverviewPage() {
       key: "time",
       header: "Время",
       render: (row) => (
-        <span className="whitespace-nowrap text-[13px] font-medium text-[#1a202c]">
+        <span className="whitespace-nowrap text-[14px] font-medium text-[#1a202c]">
           {formatTimeRange(row.scheduled_start_at, row.scheduled_end_at, {
             separator: " – ",
             fallback: "—",
@@ -243,7 +243,7 @@ export function ScheduleOverviewPage() {
           <div className="flex items-center gap-1.5">
             <Link
               to={`/groups/${row.group_id}`}
-              className="text-[13px] font-semibold text-[#2d5a4c] hover:underline"
+              className="text-[14px] font-semibold text-[#2d5a4c] hover:underline"
             >
               {row.group_code || row.group_name}
             </Link>
@@ -266,12 +266,12 @@ export function ScheduleOverviewPage() {
         row.teacher_id ? (
           <Link
             to={`/teachers/${row.teacher_id}`}
-            className="text-[13px] font-medium text-[#1a202c] hover:text-[#2d5a4c] hover:underline"
+            className="text-[14px] font-medium text-[#1a202c] hover:text-[#2d5a4c] hover:underline"
           >
             {row.teacher_name || "—"}
           </Link>
         ) : (
-          <span className="text-[13px] text-[#718096]">—</span>
+          <span className="text-[14px] text-[#718096]">—</span>
         ),
     },
     {
@@ -281,12 +281,12 @@ export function ScheduleOverviewPage() {
         row.classroom_id ? (
           <Link
             to={`/classrooms/${row.classroom_id}`}
-            className="text-[13px] font-medium text-[#2d5a4c] hover:underline"
+            className="text-[14px] font-medium text-[#2d5a4c] hover:underline"
           >
             {row.classroom_name || "—"}
           </Link>
         ) : (
-          <span className="text-[13px] text-[#718096]">—</span>
+          <span className="text-[14px] text-[#718096]">—</span>
         ),
     },
     {
@@ -335,7 +335,7 @@ export function ScheduleOverviewPage() {
         }
         const pct = row.attendance_percent ?? Math.round((present / total) * 100);
         return (
-          <span className="whitespace-nowrap text-[13px] font-medium text-[#1a202c]">
+          <span className="whitespace-nowrap text-[14px] font-medium text-[#1a202c]">
             {present}/{total} ({pct}%)
           </span>
         );

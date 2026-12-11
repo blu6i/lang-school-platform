@@ -232,7 +232,7 @@ export function StaffManagementPage() {
       render: (member) => (
         <div className="flex flex-col gap-[3px]">
           {member.phone && (
-            <p className="text-[13px] text-[#242b36] whitespace-nowrap">
+            <p className="text-[14px] text-[#242b36] whitespace-nowrap">
               {formatPhoneDisplay(member.phone)}
             </p>
           )}
@@ -253,7 +253,7 @@ export function StaffManagementPage() {
       widthMode: "fixed",
       width: "150px",
       render: (member) => (
-        <span className="text-[13px] text-[#5c6673] whitespace-nowrap">
+        <span className="text-[14px] text-[#5c6673] whitespace-nowrap">
           {member.last_login ? formatIsoDateTimeRu(member.last_login) : "—"}
         </span>
       ),

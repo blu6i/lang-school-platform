@@ -565,7 +565,7 @@ export function StudyPlanDetailPage() {
                   <tr>
                     <td
                       colSpan={6}
-                      className="px-4 py-6 text-center text-[13px] text-[#737875]"
+                      className="px-4 py-6 text-center text-[14px] text-[#737875]"
                     >
                       Загрузка групп...
                     </td>
@@ -574,7 +574,7 @@ export function StudyPlanDetailPage() {
                   <tr>
                     <td
                       colSpan={6}
-                      className="px-4 py-6 text-center text-[13px] text-[#737875]"
+                      className="px-4 py-6 text-center text-[14px] text-[#737875]"
                     >
                       Прикреплённые группы не найдены.
                     </td>
@@ -583,7 +583,7 @@ export function StudyPlanDetailPage() {
                   attachedGroups.map((group) => (
                     <tr
                       key={group.id}
-                      className="border-b border-[#ebe8df] text-[13px] last:border-b-0"
+                      className="border-b border-[#ebe8df] text-[14px] last:border-b-0"
                     >
                       <td className="px-4 py-3 font-semibold text-[#2d5a4c]">
                         {group.name}
