@@ -155,21 +155,38 @@ export function TeachersListPage() {
     {
       key: "qualifications",
       header: "Языковые компетенции",
-      render: (row) =>
-        row.qualifications.length === 0 ? (
-          <span className="text-[var(--text-muted,#718096)]">Не указаны</span>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {row.qualifications.map((q) => (
+      render: (row) => {
+        if (row.qualifications.length === 0) {
+          return (
+            <span className="text-[var(--text-muted,#718096)]">Не указаны</span>
+          );
+        }
+        const visible = row.qualifications.slice(0, 2);
+        const restCount = row.qualifications.length - visible.length;
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {visible.map((q) => (
               <span
                 key={q.id}
-                className="inline-flex items-center rounded-full border border-[#ebe8df] bg-[#faf9f5] px-2.5 py-0.5 text-[12px] font-medium text-[var(--text-primary,#1a202c)]"
+                className="inline-flex h-[26px] items-center rounded-full border border-[#ebe8df] bg-[#faf9f5] px-2.5 text-[12px] font-medium text-[var(--text-primary,#1a202c)]"
               >
                 {q.language_name} · {q.level_code}
               </span>
             ))}
+            {restCount > 0 && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-[26px] px-2.5 text-[12px]"
+                onClick={() => navigate(`/teachers/${row.id}`)}
+              >
+                +{restCount}
+              </Button>
+            )}
           </div>
-        ),
+        );
+      },
     },
     {
       key: "status",
