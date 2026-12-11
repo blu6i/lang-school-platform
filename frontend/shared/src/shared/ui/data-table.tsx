@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Filter, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Filter, Search } from "lucide-react";
 
 import { cn } from "../lib/utils";
 import { Button } from "./button";
@@ -235,12 +235,14 @@ export function DataTable<T>({
           {onPageChange && totalPages > 1 && (
             <div className="flex items-center gap-1.5">
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
+                className="size-8 px-0"
+                aria-label="Предыдущая страница"
                 disabled={page <= 1}
                 onClick={() => onPageChange(page - 1)}
               >
-                Предыдущая
+                <ChevronLeft className="size-4" />
               </Button>
               {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                 <button
@@ -258,12 +260,14 @@ export function DataTable<T>({
                 </button>
               ))}
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
+                className="size-8 px-0"
+                aria-label="Следующая страница"
                 disabled={page >= totalPages}
                 onClick={() => onPageChange(page + 1)}
               >
-                Следующая
+                <ChevronRight className="size-4" />
               </Button>
             </div>
           )}

@@ -1,6 +1,8 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Edit3,
   Filter,
@@ -435,24 +437,28 @@ export function StaffManagementPage() {
             <div className="flex items-center gap-[6px]">
               <Button
                 type="button"
-                variant="secondary"
+                variant="ghost"
                 size="sm"
+                className="size-8 px-0"
+                aria-label="Предыдущая страница"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                Предыдущая
+                <ChevronLeft className="size-4" />
               </Button>
               <span className="inline-flex h-[32px] min-w-[32px] items-center justify-center rounded-[8px] bg-[#2d5a4c] px-2 text-[13px] font-medium text-white">
                 {page}
               </span>
               <Button
                 type="button"
-                variant="secondary"
+                variant="ghost"
                 size="sm"
+                className="size-8 px-0"
+                aria-label="Следующая страница"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
-                Следующая
+                <ChevronRight className="size-4" />
               </Button>
             </div>
           </div>
