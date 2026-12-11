@@ -272,9 +272,9 @@ export function ClientsListPage() {
     <section className="relative space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-[var(--text-primary,#1a202c)]">
+          <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
             Клиенты и представители
-          </h2>
+          </h1>
         </div>
 
         <Button

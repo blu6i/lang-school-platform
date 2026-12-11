@@ -458,7 +458,7 @@ export function StudyPlanCreatePage() {
           Учебные планы
         </Link>
         <span className="text-[14px] text-[#a6a8a6]">/</span>
-        <h1 className="text-[22px] font-bold text-[#1c211f]">
+        <h1 className="text-[24px] font-bold text-[#1c211f]">
           {isCopyMode
             ? "Создание копии учебного плана"
             : "Создание учебного плана"}

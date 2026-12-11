@@ -485,7 +485,7 @@ export function ApplicationDetailPage() {
             Заявки
           </Link>
           <span className="text-[var(--text-muted,#718096)]">/</span>
-          <h1 className="text-[22px] font-bold text-[var(--text-primary,#1a202c)]">
+          <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
             Заявка № {app.id}
           </h1>
           <StatusBadge

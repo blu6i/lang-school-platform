@@ -241,14 +241,9 @@ export function TeachersListPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-[24px] font-bold tracking-tight text-[#1a202c]">
-            Преподавательский состав
-          </h1>
-          <p className="text-[14px] text-[#718096]">
-            Профили преподавателей, языковые компетенции, доступность и группы
-          </p>
-        </div>
+        <h1 className="text-[24px] font-bold tracking-tight text-[#1a202c]">
+          Преподавательский состав
+        </h1>
 
         {isAdmin && (
           <Button onClick={() => navigate("/teachers/new")}>

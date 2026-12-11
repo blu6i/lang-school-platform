@@ -412,7 +412,7 @@ export function ScheduleOverviewPage() {
       {/* Заголовок страницы */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-[#1a202c]">
+          <h1 className="text-[24px] font-bold tracking-[-0.02em] text-[#1a202c]">
             Календарь и расписание
           </h1>
           <span className="rounded-full border border-[#ebe8df] bg-white px-3 py-1 text-[13px] font-medium text-[#718096]">

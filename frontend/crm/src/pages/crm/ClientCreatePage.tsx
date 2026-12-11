@@ -204,7 +204,7 @@ export function ClientCreatePage() {
           Клиенты и представители
         </button>
         <span className="text-[13px] text-[var(--text-muted,#718096)]">/</span>
-        <h1 className="text-[20px] font-bold text-[var(--text-primary,#1a202c)]">
+        <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
           Создание профиля клиента
         </h1>
       </div>

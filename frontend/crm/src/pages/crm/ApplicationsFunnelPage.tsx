@@ -223,9 +223,9 @@ export function ApplicationsFunnelPage() {
     <section className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-semibold text-[var(--text-primary,#1a202c)]">
+          <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
             Заявки
-          </h2>
+          </h1>
         </div>
       </div>
 

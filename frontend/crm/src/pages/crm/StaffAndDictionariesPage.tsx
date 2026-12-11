@@ -544,7 +544,7 @@ export function StaffAndDictionariesPage() {
   return (
     <section className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h1 className="text-[22px] font-bold text-[var(--text-primary,#1a202c)]">
+        <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
           Справочники и настройки
         </h1>
       </div>

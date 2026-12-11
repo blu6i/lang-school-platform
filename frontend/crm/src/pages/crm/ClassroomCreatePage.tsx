@@ -126,7 +126,7 @@ export function ClassroomCreatePage() {
           Кабинеты
         </Link>
         <span className="text-[14px] text-[var(--text-muted,#718096)]">/</span>
-        <h1 className="text-[22px] font-bold text-[var(--text-primary,#1a202c)]">
+        <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
           Создание кабинета
         </h1>
       </div>
