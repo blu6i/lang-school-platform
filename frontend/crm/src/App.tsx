@@ -1,8 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import type { ReactElement } from "react";
 
 import {
+  AccountActivateFlow,
   AuthFlow,
   AuthErrorScreen,
   AuthLoadingScreen,
@@ -39,6 +47,8 @@ const queryClient = new QueryClient();
  * Корневая оболочка CRM с проверкой авторизации и ролевой маршрутизацией.
  */
 function CrmAppShell() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const {
     isAuthenticated,
     isLoading,
@@ -47,6 +57,17 @@ function CrmAppShell() {
     hasStoredSession,
     hasRole,
   } = useAuth();
+
+  if (location.pathname === "/activate") {
+    const token = new URLSearchParams(location.search).get("token") ?? "";
+    return (
+      <AccountActivateFlow
+        token={token}
+        onGoToLogin={() => navigate("/", { replace: true })}
+        onSuccess={() => navigate("/", { replace: true })}
+      />
+    );
+  }
 
   if (isLoading) {
     return <AuthLoadingScreen />;

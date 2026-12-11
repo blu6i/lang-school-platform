@@ -233,7 +233,17 @@ export * from "./entities/study-plan/types";
 export * from "./entities/teacher/api";
 export * from "./entities/teacher/types";
 export * from "./entities/user/api";
+export * from "./entities/user/staffApi";
+export * from "./entities/user/staffTypes";
 export * from "./entities/user/types";
+export {
+  AccountStatusBadge,
+  type AccountStatusBadgeProps,
+} from "./entities/user/ui/AccountStatusBadge";
+export {
+  RoleBadge,
+  type RoleBadgeProps,
+} from "./entities/user/ui/RoleBadge";
 export {
   formatUserFullName,
   type FullNameSource,
@@ -254,6 +264,10 @@ export {
   AuthLoadingScreen,
   type AuthLoadingScreenProps,
 } from "./features/auth/AuthLoadingScreen";
+export {
+  AccountActivateFlow,
+  type AccountActivateFlowProps,
+} from "./features/auth/AccountActivateFlow";
 export { AuthFlow, type AuthFlowProps } from "./features/auth/AuthFlow";
 export { AuthErrorScreen, type AuthErrorScreenProps } from "./features/auth/AuthErrorScreen";
 export { LoginForm, type LoginFormProps } from "./features/auth/LoginForm";
