@@ -190,7 +190,6 @@ export function StaffCreateModal({
   const [lastName, setLastName] = React.useState("");
   const [firstName, setFirstName] = React.useState("");
   const [middleName, setMiddleName] = React.useState("");
-  const [birthDate, setBirthDate] = React.useState("");
   const [phoneDigits, setPhoneDigits] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [role, setRole] = React.useState<EmployeeRole>("manager");
@@ -201,7 +200,6 @@ export function StaffCreateModal({
       setLastName("");
       setFirstName("");
       setMiddleName("");
-      setBirthDate("");
       setPhoneDigits("");
       setEmail("");
       setRole("manager");
@@ -230,7 +228,6 @@ export function StaffCreateModal({
       last_name: lastName.trim(),
       first_name: firstName.trim(),
       middle_name: middleName.trim(),
-      birth_date: birthDate || null,
       phone: phoneDigits.length > 0 ? normalizePhone(phoneDigits) : null,
       email: email.trim().toLowerCase(),
       role,
@@ -314,33 +311,17 @@ export function StaffCreateModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-medium text-[#4a5568]">
-                Отчество
-              </label>
-              <input
-                type="text"
-                value={middleName}
-                onChange={(e) => setMiddleName(e.target.value)}
-                placeholder="Сергеевич"
-                className="h-[40px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] text-[14px] text-[#1a202c] outline-none focus:border-[#2d5a4c]"
-              />
-            </div>
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-medium text-[#4a5568]">
-                Дата рождения
-              </label>
-              <div className="flex h-[40px] items-center gap-[8px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] focus-within:border-[#2d5a4c]">
-                <img src={figmaIcons.inputDate} alt="" className="size-5 shrink-0" />
-                <input
-                  type="date"
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full bg-transparent text-[14px] text-[#1a202c] outline-none"
-                />
-              </div>
-            </div>
+          <div className="flex flex-col gap-[6px]">
+            <label className="text-[13px] font-medium text-[#4a5568]">
+              Отчество
+            </label>
+            <input
+              type="text"
+              value={middleName}
+              onChange={(e) => setMiddleName(e.target.value)}
+              placeholder="Сергеевич"
+              className="h-[40px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] text-[14px] text-[#1a202c] outline-none focus:border-[#2d5a4c]"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
@@ -456,7 +437,6 @@ export function StaffEditModal({
   const [phoneDigits, setPhoneDigits] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [role, setRole] = React.useState<EmployeeRole>("manager");
-  const [birthDate, setBirthDate] = React.useState("");
   const [formError, setFormError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -467,7 +447,6 @@ export function StaffEditModal({
       setPhoneDigits(extractPhoneDigits(member.phone ?? "") ?? "");
       setEmail(member.email ?? "");
       setRole(member.role);
-      setBirthDate(member.birth_date ?? "");
       setFormError(null);
     }
   }, [open, member]);
@@ -499,7 +478,6 @@ export function StaffEditModal({
       phone: phoneDigits.length > 0 ? normalizePhone(phoneDigits) : null,
       email: email.trim().toLowerCase(),
       role,
-      birth_date: birthDate || null,
     });
   };
 
@@ -624,21 +602,6 @@ export function StaffEditModal({
                   </option>
                 ))}
               </select>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-[6px]">
-            <label className="text-[13px] font-medium text-[#4a5568]">
-              Дата рождения
-            </label>
-            <div className="flex h-[40px] items-center gap-[8px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] focus-within:border-[#2d5a4c]">
-              <img src={figmaIcons.inputDate} alt="" className="size-5 shrink-0" />
-              <input
-                type="date"
-                value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
-                className="w-full bg-transparent text-[14px] text-[#1a202c] outline-none"
-              />
             </div>
           </div>
 
