@@ -429,40 +429,49 @@ export function StaffManagementPage() {
         )}
 
         {/* Футер пагинации */}
-        {totalCount > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-[16px] py-[14px]">
-            <p className="text-[13px] text-[#737a87]">
-              Показано {startRow}–{endRow} из {totalCount} сотрудников
-            </p>
-            <div className="flex items-center gap-[6px]">
-              <Button
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#ebe8de] px-[16px] py-[14px]">
+          <p className="text-[13px] text-[#737a87]">
+            Показано {startRow}–{endRow} из {totalCount} сотрудников
+          </p>
+          <div className="flex items-center gap-[6px]">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="size-8 px-0"
+              aria-label="Предыдущая страница"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+              <button
+                key={p}
                 type="button"
-                variant="ghost"
-                size="sm"
-                className="size-8 px-0"
-                aria-label="Предыдущая страница"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => setPage(p)}
+                className={`inline-flex size-8 items-center justify-center rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer ${
+                  p === page
+                    ? "bg-[#2d5a4c] text-white"
+                    : "text-[#4a5568] hover:bg-[#f1efea]"
+                }`}
               >
-                <ChevronLeft className="size-4" />
-              </Button>
-              <span className="inline-flex h-[32px] min-w-[32px] items-center justify-center rounded-[8px] bg-[#2d5a4c] px-2 text-[13px] font-medium text-white">
-                {page}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="size-8 px-0"
-                aria-label="Следующая страница"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                <ChevronRight className="size-4" />
-              </Button>
-            </div>
+                {p}
+              </button>
+            ))}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="size-8 px-0"
+              aria-label="Следующая страница"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              <ChevronRight className="size-4" />
+            </Button>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Унифицированное меню фильтров (TableFilterMenu) */}

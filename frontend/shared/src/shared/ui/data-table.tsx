@@ -225,22 +225,22 @@ export function DataTable<T>({
         </table>
       </div>
 
-      {(totalItems !== undefined || totalPages > 1) && (
+      {(totalItems !== undefined || totalPages >= 1) && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle,#ebe8df)] px-5 py-3 text-[13px] text-[var(--text-secondary,#4a5568)]">
           <span>
             {totalItems !== undefined
               ? `Показано ${data.length} из ${totalItems}`
               : `Страница ${page} из ${totalPages}`}
           </span>
-          {onPageChange && totalPages > 1 && (
+          {totalPages >= 1 && (
             <div className="flex items-center gap-1.5">
               <Button
                 variant="ghost"
                 size="sm"
                 className="size-8 px-0"
                 aria-label="Предыдущая страница"
-                disabled={page <= 1}
-                onClick={() => onPageChange(page - 1)}
+                disabled={!onPageChange || page <= 1}
+                onClick={() => onPageChange?.(page - 1)}
               >
                 <ChevronLeft className="size-4" />
               </Button>
@@ -248,9 +248,10 @@ export function DataTable<T>({
                 <button
                   key={p}
                   type="button"
-                  onClick={() => onPageChange(p)}
+                  onClick={() => onPageChange?.(p)}
                   className={cn(
-                    "inline-flex size-8 items-center justify-center rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer",
+                    "inline-flex size-8 items-center justify-center rounded-[8px] text-[13px] font-medium transition-colors",
+                    onPageChange ? "cursor-pointer" : "cursor-default",
                     p === page
                       ? "bg-[var(--brand-primary,#2d5a4c)] text-[var(--text-on-dark,#f7fafc)]"
                       : "text-[var(--text-secondary,#4a5568)] hover:bg-[var(--surface-hover,#f1efea)]",
@@ -264,8 +265,8 @@ export function DataTable<T>({
                 size="sm"
                 className="size-8 px-0"
                 aria-label="Следующая страница"
-                disabled={page >= totalPages}
-                onClick={() => onPageChange(page + 1)}
+                disabled={!onPageChange || page >= totalPages}
+                onClick={() => onPageChange?.(page + 1)}
               >
                 <ChevronRight className="size-4" />
               </Button>
