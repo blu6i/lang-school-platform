@@ -356,6 +356,25 @@ export function StaffAndDictionariesPage() {
     label: string;
   } | null>(null);
 
+  const tabsListRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const el = tabsListRef.current;
+    if (!el) return;
+
+    // Перенаправляем вертикальную прокрутку колёсиком мыши в горизонтальный скролл вкладок.
+    const handleWheel = (event: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && event.deltaY !== 0) {
+        event.preventDefault();
+        el.scrollLeft += event.deltaY;
+      }
+    };
+
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, []);
+
   const invalidateDictionaries = () => {
     void queryClient.invalidateQueries({ queryKey: ["dictionaries"] });
   };
@@ -602,9 +621,10 @@ export function StaffAndDictionariesPage() {
 
       <div className="flex flex-col gap-4">
         <div
+          ref={tabsListRef}
           role="tablist"
           aria-label="Разделы справочников"
-          className="flex w-full items-center gap-1 overflow-x-auto rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-1.5"
+          className="flex w-full items-center gap-1 overflow-x-auto rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-2 pt-2 pb-3"
         >
           {dictionaryTabs.map((tab) => {
             const isActive = activeTab === tab.id;
