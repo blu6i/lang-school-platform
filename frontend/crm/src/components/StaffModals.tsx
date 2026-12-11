@@ -208,7 +208,6 @@ export function StaffCreateModal({
       setLastName("");
       setFirstName("");
       setMiddleName("");
-      setPhoneDigits("");
       setEmail("");
       setRole("manager");
       setFormError(null);
@@ -223,10 +222,6 @@ export function StaffCreateModal({
       setFormError("Укажите фамилию и имя сотрудника.");
       return;
     }
-    if (phoneDigits.length > 0 && phoneDigits.length !== 10) {
-      setFormError("Введите корректный 10-значный номер телефона.");
-      return;
-    }
     if (!email.trim()) {
       setFormError("Укажите email сотрудника для входа в CRM.");
       return;
@@ -236,7 +231,6 @@ export function StaffCreateModal({
       last_name: lastName.trim(),
       first_name: firstName.trim(),
       middle_name: middleName.trim(),
-      phone: phoneDigits.length > 0 ? normalizePhone(phoneDigits) : null,
       email: email.trim().toLowerCase(),
       role,
     });
@@ -334,45 +328,24 @@ export function StaffCreateModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-medium text-[#4a5568]">
-                Телефон
-              </label>
-              <div className="flex h-[40px] items-center gap-[8px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] focus-within:border-[#2d5a4c]">
-                <img src={figmaIcons.phone} alt="" className="size-5 shrink-0" />
-                <span className="text-[14px] text-[#4a5568]">+7</span>
-                <span className="h-[20px] w-px bg-[#d9d5ca]" />
-                <input
-                  type="tel"
-                  value={formatPhoneMask(phoneDigits)}
-                  onChange={(e) =>
-                    setPhoneDigits(extractPhoneDigits(e.target.value) ?? "")
-                  }
-                  placeholder="(925) 345-67-89"
-                  className="w-full bg-transparent text-[14px] text-[#1a202c] outline-none placeholder:text-[#718096]"
-                />
-              </div>
+          <div className="flex flex-col gap-[6px]">
+            <label className="text-[13px] font-medium text-[#4a5568]">
+              Email
+              <RequiredMark />
+            </label>
+            <div className="flex h-[40px] items-center gap-[8px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] focus-within:border-[#2d5a4c]">
+              <img src={figmaIcons.email} alt="" className="size-5 shrink-0" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="kozlov@speakflow.ru"
+                className="w-full bg-transparent text-[14px] text-[#1a202c] outline-none placeholder:text-[#718096]"
+              />
             </div>
-            <div className="flex flex-col gap-[6px]">
-              <label className="text-[13px] font-medium text-[#4a5568]">
-                Email
-                <RequiredMark />
-              </label>
-              <div className="flex h-[40px] items-center gap-[8px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] focus-within:border-[#2d5a4c]">
-                <img src={figmaIcons.email} alt="" className="size-5 shrink-0" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="kozlov@speakflow.ru"
-                  className="w-full bg-transparent text-[14px] text-[#1a202c] outline-none placeholder:text-[#718096]"
-                />
-              </div>
-              <p className="text-[11px] text-[#737a87]">
-                Используется для входа и отправки приглашения
-              </p>
-            </div>
+            <p className="text-[11px] text-[#737a87]">
+              Используется для входа и отправки приглашения
+            </p>
           </div>
 
           <div className="flex flex-col gap-[8px]">
