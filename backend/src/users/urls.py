@@ -1,6 +1,14 @@
 """Маршруты модуля пользователей и клиентов."""
 from django.urls import path
 
+from src.users.staff_views import (
+    StaffDeactivateView,
+    StaffDetailUpdateView,
+    StaffListCreateView,
+    StaffResendInviteView,
+    StaffResetSessionsView,
+    StaffRestoreView,
+)
 from src.users.teacher_views import (
     TeacherAvailabilityView,
     TeacherDetailView,
@@ -66,5 +74,27 @@ urlpatterns = [
         "teachers/<int:pk>/groups/",
         TeacherGroupsListView.as_view(),
         name="teacher-groups",
+    ),
+    path("staff/", StaffListCreateView.as_view(), name="staff-list-create"),
+    path("staff/<int:pk>/", StaffDetailUpdateView.as_view(), name="staff-detail-update"),
+    path(
+        "staff/<int:pk>/resend-invite/",
+        StaffResendInviteView.as_view(),
+        name="staff-resend-invite",
+    ),
+    path(
+        "staff/<int:pk>/deactivate/",
+        StaffDeactivateView.as_view(),
+        name="staff-deactivate",
+    ),
+    path(
+        "staff/<int:pk>/restore/",
+        StaffRestoreView.as_view(),
+        name="staff-restore",
+    ),
+    path(
+        "staff/<int:pk>/reset-sessions/",
+        StaffResetSessionsView.as_view(),
+        name="staff-reset-sessions",
     ),
 ]

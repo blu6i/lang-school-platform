@@ -524,3 +524,32 @@ class TeacherUnavailabilityAudit(TimestampedModel):
             f"{self.teacher_employee} ({self.get_unavailability_type_display()}): "
             f"{self.unavailable_from:%d.%m.%Y}–{self.unavailable_to:%d.%m.%Y}"
         )
+
+
+class EmployeeInviteToken(models.Model):
+    """Одноразовый токен приглашения для активации учётной записи сотрудника CRM."""
+
+    employee = models.ForeignKey(
+        EmployeeProfile,
+        on_delete=models.CASCADE,
+        related_name="invite_tokens",
+    )
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="issued_staff_invites",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "employee_invite_tokens"
+        ordering = ("-created_at", "-id")
+
+    def __str__(self) -> str:
+        """Возвращает строковое представление токена приглашения сотрудника."""
+        return f"Invite({self.employee_id}, expires={self.expires_at:%d.%m.%Y %H:%M})"

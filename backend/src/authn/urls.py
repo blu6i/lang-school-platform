@@ -13,6 +13,7 @@ from src.authn.views import (
     SessionDetailView,
     SessionListView,
 )
+from src.users.staff_views import StaffInviteAcceptView, StaffInviteValidateView
 
 urlpatterns = [
     path("login", LoginView.as_view(), name="auth-login"),
@@ -36,5 +37,15 @@ urlpatterns = [
         "account/restore",
         AccountRestoreView.as_view(),
         name="auth-account-restore",
+    ),
+    path(
+        "invite/validate",
+        StaffInviteValidateView.as_view(),
+        name="auth-invite-validate",
+    ),
+    path(
+        "invite/accept",
+        StaffInviteAcceptView.as_view(),
+        name="auth-invite-accept",
     ),
 ]
