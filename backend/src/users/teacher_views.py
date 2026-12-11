@@ -23,6 +23,7 @@ from src.users.models import (
     TeacherUnavailabilityType,
 )
 from src.users.services import DuplicateClientError
+from src.users.staff_services import INVITE_TTL_HOURS, issue_employee_invite
 from src.users.teacher_serializers import (
     TeacherCreateSerializer,
     TeacherDetailSerializer,
@@ -187,9 +188,14 @@ class TeacherListCreateView(APIView):
         except (DuplicateTeacherError, DuplicateClientError) as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
 
+        _, raw_token = issue_employee_invite(teacher, created_by=request.user)
         full_teacher = _base_teachers_queryset().get(pk=teacher.pk)
+        payload = TeacherDetailSerializer(full_teacher).data
+        payload["invite_token"] = raw_token
+        payload["invite_path"] = f"/crm/activate?token={raw_token}"
+        payload["expires_in_hours"] = INVITE_TTL_HOURS
         return Response(
-            TeacherDetailSerializer(full_teacher).data,
+            payload,
             status=status.HTTP_201_CREATED,
         )
 

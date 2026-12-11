@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, Copy, Plus, X } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 import {
   AccountStatusBadge,
   Button,
@@ -10,12 +10,10 @@ import {
   normalizePhone,
   RoleBadge,
   USER_ROLE_LABELS,
-  useDictionaries,
   type CreateStaffPayload,
   type CreateStaffResponse,
   type EmployeeRole,
   type StaffMember,
-  type StaffQualificationInput,
   type UpdateStaffPayload,
 } from "@lang-school/shared";
 
@@ -42,6 +40,132 @@ const ROLE_OPTIONS: { value: EmployeeRole; label: string; hint: string }[] = [
   },
 ];
 
+const CREATE_ROLE_OPTIONS = ROLE_OPTIONS.filter(
+  (opt) => opt.value !== "teacher",
+);
+
+export interface InviteCreatedModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title?: string;
+  fullName: string;
+  email?: string | null;
+  role: EmployeeRole;
+  invitePath: string;
+  expiresInHours: number;
+  finishLabel?: string;
+  onFinish: () => void;
+}
+
+/**
+ * Модальное окно успешного создания сотрудника/преподавателя с выдачей одноразовой ссылки.
+ */
+export function InviteCreatedModal({
+  open,
+  onOpenChange,
+  title = "Сотрудник создан",
+  fullName,
+  email,
+  role,
+  invitePath,
+  expiresInHours,
+  finishLabel = "Готово",
+  onFinish,
+}: InviteCreatedModalProps) {
+  const [copied, setCopied] = React.useState(false);
+  const inviteUrl = invitePath ? `${window.location.origin}${invitePath}` : "";
+
+  React.useEffect(() => {
+    if (!open) setCopied(false);
+  }, [open]);
+
+  const handleCopyInvite = async () => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <div className="w-[560px] max-w-[95vw] rounded-[16px] border border-[#e8e3db] bg-white p-[24px] shadow-[0px_10px_28px_0px_#141a1f1a]">
+        <div className="flex items-start justify-between border-b border-[#ebe8de] pb-[12px]">
+          <h2 className="text-[18px] font-semibold text-[#1c242e]">{title}</h2>
+          <button
+            type="button"
+            onClick={onFinish}
+            className="rounded-md p-1 text-[#737a87] hover:bg-[#f6f4ef] hover:text-[#1c242e]"
+            aria-label="Закрыть"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+
+        <div className="mt-[18px] flex items-center gap-[12px] rounded-[12px] border border-[#a7f3d0] bg-[#ecfdf5] p-[14px]">
+          <img src={figmaIcons.check} alt="" className="size-5 shrink-0" />
+          <div className="flex flex-col gap-[6px]">
+            <p className="text-[14px] font-semibold text-[#1c242e]">{fullName}</p>
+            <div className="flex flex-wrap items-center gap-[6px]">
+              <RoleBadge role={role} />
+              <AccountStatusBadge status="pending" />
+            </div>
+            {email && (
+              <p className="text-[12px] text-[#047857]">
+                Приглашение также отправлено на {email}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-[18px] flex flex-col gap-[8px]">
+          <label className="text-[13px] font-medium text-[#4a5568]">
+            Одноразовая ссылка-приглашение
+          </label>
+          <div className="flex items-center gap-[8px]">
+            <div className="flex h-[40px] min-w-0 flex-1 items-center rounded-[8px] border border-dashed border-[#d9d5ca] bg-[#faf9f5] px-[12px]">
+              <span className="truncate text-[13px] text-[#1a202c]">
+                {inviteUrl}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              leadingIcon={<Copy className="size-4" />}
+              onClick={() => void handleCopyInvite()}
+            >
+              Скопировать ссылку
+            </Button>
+          </div>
+          <div className="flex items-center gap-[6px] text-[12px]">
+            {copied ? (
+              <>
+                <Check className="size-3.5 text-[#047857]" />
+                <span className="font-medium text-[#047857]">
+                  Скопировано · Срок действия ссылки — {expiresInHours} часов
+                </span>
+              </>
+            ) : (
+              <span className="text-[#737a87]">
+                Срок действия ссылки — {expiresInHours} часов
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-[24px] flex justify-end">
+          <Button type="button" variant="primary" size="md" onClick={onFinish}>
+            {finishLabel}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 interface StaffCreateModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -52,8 +176,8 @@ interface StaffCreateModalProps {
 }
 
 /**
- * Модальное окно создания сотрудника CRM с условным блоком компетенций преподавателя
- * и экраном выдачи одноразовой ссылки-приглашения.
+ * Модальное окно создания административного или методического сотрудника CRM
+ * и выдачи одноразовой ссылки-приглашения.
  */
 export function StaffCreateModal({
   open,
@@ -63,8 +187,6 @@ export function StaffCreateModal({
   onSubmit,
   onFinish,
 }: StaffCreateModalProps) {
-  const { languages, levels } = useDictionaries();
-
   const [lastName, setLastName] = React.useState("");
   const [firstName, setFirstName] = React.useState("");
   const [middleName, setMiddleName] = React.useState("");
@@ -72,11 +194,7 @@ export function StaffCreateModal({
   const [phoneDigits, setPhoneDigits] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [role, setRole] = React.useState<EmployeeRole>("manager");
-  const [qualifications, setQualifications] = React.useState<
-    { languageId: string; levelId: string }[]
-  >([]);
   const [formError, setFormError] = React.useState<string | null>(null);
-  const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) {
@@ -87,20 +205,9 @@ export function StaffCreateModal({
       setPhoneDigits("");
       setEmail("");
       setRole("manager");
-      setQualifications([]);
       setFormError(null);
-      setCopied(false);
     }
   }, [open]);
-
-  const handleAddQualification = () => {
-    const firstLang = languages.data?.[0]?.id ? String(languages.data[0].id) : "";
-    const firstLevel = levels.data?.[0]?.id ? String(levels.data[0].id) : "";
-    setQualifications((prev) => [
-      ...prev,
-      { languageId: firstLang, levelId: firstLevel },
-    ]);
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,22 +225,6 @@ export function StaffCreateModal({
       setFormError("Укажите email сотрудника для входа в CRM.");
       return;
     }
-    if (role === "teacher" && !birthDate) {
-      setFormError("Для роли «Преподаватель» необходимо указать дату рождения.");
-      return;
-    }
-
-    const parsedQuals: StaffQualificationInput[] = [];
-    if (role === "teacher") {
-      for (const q of qualifications) {
-        if (q.languageId && q.levelId) {
-          parsedQuals.push({
-            language_id: Number(q.languageId),
-            level_id: Number(q.levelId),
-          });
-        }
-      }
-    }
 
     onSubmit({
       last_name: lastName.trim(),
@@ -143,98 +234,22 @@ export function StaffCreateModal({
       phone: phoneDigits.length > 0 ? normalizePhone(phoneDigits) : null,
       email: email.trim().toLowerCase(),
       role,
-      qualifications: parsedQuals,
     });
-  };
-
-  const inviteUrl = createdResult
-    ? `${window.location.origin}${createdResult.invite_path}`
-    : "";
-
-  const handleCopyInvite = async () => {
-    if (!inviteUrl) return;
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
   };
 
   if (createdResult) {
     return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <div className="w-[560px] max-w-[95vw] rounded-[16px] border border-[#e8e3db] bg-white p-[24px] shadow-[0px_10px_28px_0px_#141a1f1a]">
-          <div className="flex items-start justify-between border-b border-[#ebe8de] pb-[12px]">
-            <h2 className="text-[18px] font-semibold text-[#1c242e]">
-              Сотрудник создан
-            </h2>
-            <button
-              type="button"
-              onClick={onFinish}
-              className="rounded-md p-1 text-[#737a87] hover:bg-[#f6f4ef] hover:text-[#1c242e]"
-              aria-label="Закрыть"
-            >
-              <X className="size-5" />
-            </button>
-          </div>
-
-          <div className="mt-[18px] flex items-center gap-[12px] rounded-[12px] border border-[#a7f3d0] bg-[#ecfdf5] p-[14px]">
-            <img src={figmaIcons.check} alt="" className="size-5 shrink-0" />
-            <div className="flex flex-col gap-[6px]">
-              <p className="text-[14px] font-semibold text-[#1c242e]">
-                {createdResult.employee.full_name}
-              </p>
-              <div className="flex flex-wrap items-center gap-[6px]">
-                <RoleBadge role={createdResult.employee.role} />
-                <AccountStatusBadge status={createdResult.employee.account_status} />
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-[18px] flex flex-col gap-[8px]">
-            <label className="text-[13px] font-medium text-[#4a5568]">
-              Одноразовая ссылка-приглашение
-            </label>
-            <div className="flex items-center gap-[8px]">
-              <div className="flex h-[40px] min-w-0 flex-1 items-center rounded-[8px] border border-dashed border-[#d9d5ca] bg-[#faf9f5] px-[12px]">
-                <span className="truncate text-[13px] text-[#1a202c]">
-                  {inviteUrl}
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                leadingIcon={<Copy className="size-4" />}
-                onClick={() => void handleCopyInvite()}
-              >
-                Скопировать ссылку
-              </Button>
-            </div>
-            <div className="flex items-center gap-[6px] text-[12px]">
-              {copied ? (
-                <>
-                  <Check className="size-3.5 text-[#047857]" />
-                  <span className="font-medium text-[#047857]">
-                    Скопировано · Срок действия ссылки — {createdResult.expires_in_hours} часов
-                  </span>
-                </>
-              ) : (
-                <span className="text-[#737a87]">
-                  Срок действия ссылки — {createdResult.expires_in_hours} часов
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-[24px] flex justify-end">
-            <Button type="button" variant="primary" size="md" onClick={onFinish}>
-              Готово
-            </Button>
-          </div>
-        </div>
-      </Dialog>
+      <InviteCreatedModal
+        open={open}
+        onOpenChange={onOpenChange}
+        title="Сотрудник создан"
+        fullName={createdResult.employee.full_name}
+        email={createdResult.employee.email}
+        role={createdResult.employee.role}
+        invitePath={createdResult.invite_path}
+        expiresInHours={createdResult.expires_in_hours}
+        onFinish={onFinish}
+      />
     );
   }
 
@@ -252,9 +267,7 @@ export function StaffCreateModal({
               Добавить сотрудника
             </h2>
             <p className="mt-[2px] text-[13px] text-[#737a87]">
-              {role === "teacher"
-                ? "Выбрана роль «Преподаватель» — укажите языковые компетенции"
-                : "Заполните данные и назначьте роль доступа в CRM"}
+              Заполните данные и назначьте роль доступа в CRM
             </p>
           </div>
           <button
@@ -316,7 +329,7 @@ export function StaffCreateModal({
             </div>
             <div className="flex flex-col gap-[6px]">
               <label className="text-[13px] font-medium text-[#4a5568]">
-                Дата рождения {role === "teacher" ? "*" : ""}
+                Дата рождения
               </label>
               <div className="flex h-[40px] items-center gap-[8px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] focus-within:border-[#2d5a4c]">
                 <img src={figmaIcons.inputDate} alt="" className="size-5 shrink-0" />
@@ -379,7 +392,7 @@ export function StaffCreateModal({
               onChange={(e) => setRole(e.target.value as EmployeeRole)}
               className="h-[40px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] text-[14px] text-[#1a202c] outline-none focus:border-[#2d5a4c]"
             >
-              {ROLE_OPTIONS.map((opt) => (
+              {CREATE_ROLE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -387,89 +400,10 @@ export function StaffCreateModal({
             </select>
             {selectedRoleInfo && (
               <p className="text-[11px] leading-[15px] text-[#737a87]">
-                {selectedRoleInfo.hint}
+                {selectedRoleInfo.hint} Для добавления преподавателя используйте раздел «Преподаватели».
               </p>
             )}
           </div>
-
-          {role === "teacher" && (
-            <div className="flex flex-col gap-[10px] rounded-[12px] border border-[#e8e3db] bg-[#faf9f5] p-[15px]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-semibold text-[#1c242e]">
-                  Языковые компетенции
-                </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  leadingIcon={<Plus className="size-3.5" />}
-                  onClick={handleAddQualification}
-                >
-                  Добавить язык
-                </Button>
-              </div>
-              {qualifications.length === 0 ? (
-                <p className="text-[12px] text-[#737a87]">
-                  Компетенции можно добавить сейчас или позже в карточке преподавателя.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-[8px]">
-                  {qualifications.map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-[10px]">
-                      <select
-                        value={item.languageId}
-                        onChange={(e) =>
-                          setQualifications((prev) =>
-                            prev.map((row, i) =>
-                              i === idx
-                                ? { ...row, languageId: e.target.value }
-                                : row,
-                            ),
-                          )
-                        }
-                        className="h-[40px] flex-1 rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] text-[14px] text-[#1a202c] outline-none"
-                      >
-                        {(languages.data ?? []).map((lang) => (
-                          <option key={lang.id} value={lang.id}>
-                            {lang.name}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={item.levelId}
-                        onChange={(e) =>
-                          setQualifications((prev) =>
-                            prev.map((row, i) =>
-                              i === idx ? { ...row, levelId: e.target.value } : row,
-                            ),
-                          )
-                        }
-                        className="h-[40px] flex-1 rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] text-[14px] text-[#1a202c] outline-none"
-                      >
-                        {(levels.data ?? []).map((lvl) => (
-                          <option key={lvl.id} value={lvl.id}>
-                            {lvl.code} · {lvl.name}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setQualifications((prev) =>
-                            prev.filter((_, i) => i !== idx),
-                          )
-                        }
-                        className="rounded p-1.5 text-[#737a87] hover:bg-white hover:text-[#b91c1c]"
-                        aria-label="Удалить компетенцию"
-                      >
-                        <X className="size-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         <div className="mt-[24px] flex items-center justify-end gap-[10px]">

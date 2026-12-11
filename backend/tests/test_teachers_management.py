@@ -400,6 +400,7 @@ def test_teacher_qualifications_uniqueness_and_crud(
             "last_name": "Волков",
             "birth_date": _exact_years_ago(29),
             "phone": "+79996667788",
+            "email": "volkov-dup@example.com",
             "qualifications": [
                 {"language": lang_en.id, "level": level_b2.id},
                 {"language": lang_en.id, "level": level_c1.id},
@@ -417,6 +418,7 @@ def test_teacher_qualifications_uniqueness_and_crud(
             "last_name": "Волков",
             "birth_date": _exact_years_ago(29),
             "phone": "+79996667788",
+            "email": "volkov-ok@example.com",
             "qualifications": [
                 {"language": lang_en.id, "level": level_b2.id},
             ],

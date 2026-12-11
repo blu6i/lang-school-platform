@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -160,11 +161,11 @@ class TestStaffRegistrationAndRBAC:
         assert detail_resp.status_code == 200
         assert detail_resp.json()["account_status"] == "active"
 
-    def test_create_teacher_staff_with_qualifications(
+    def test_teacher_created_only_via_teachers_with_mandatory_crm_invite(
         self,
         user_factory: Callable[..., User],
     ) -> None:
-        """Проверяет создание преподавателя через /api/users/staff/ с компетенциями."""
+        """Проверяет запрет создания преподавателя через /staff/ и авто-инвайт при создании в /teachers/."""
         admin_client, _ = _auth_crm(
             user_factory,
             email="director2@school.ru",
@@ -173,7 +174,8 @@ class TestStaffRegistrationAndRBAC:
         lang = Language.objects.create(code="ENG", name="Английский")
         level = Level.objects.create(code="B2", name="Upper-Intermediate")
 
-        resp = admin_client.post(
+        # Через /api/users/staff/ создавать преподавателя запрещено
+        forbidden_via_staff = admin_client.post(
             "/api/users/staff/",
             {
                 "first_name": "Анна",
@@ -182,13 +184,46 @@ class TestStaffRegistrationAndRBAC:
                 "phone": "+79034567890",
                 "email": "petrova@school.ru",
                 "role": EmployeeRole.TEACHER,
-                "qualifications": [{"language_id": lang.id, "level_id": level.id}],
+            },
+            format="json",
+        )
+        assert forbidden_via_staff.status_code == 400
+
+        # Создание через /api/users/teachers/ обязательно требует email и сразу выдаёт доступ в CRM
+        mail.outbox.clear()
+        resp = admin_client.post(
+            "/api/users/teachers/",
+            {
+                "first_name": "Анна",
+                "last_name": "Петрова",
+                "birth_date": "1992-08-20",
+                "phone": "+79034567890",
+                "email": "petrova@school.ru",
+                "qualifications": [{"language": lang.id, "level": level.id}],
             },
             format="json",
         )
         assert resp.status_code == 201
-        emp_id = resp.json()["employee"]["id"]
-        assert TeacherQualification.objects.filter(employee_id=emp_id).count() == 1
+        payload = resp.json()
+        assert TeacherQualification.objects.filter(employee_id=payload["id"]).count() == 1
+        assert "invite_token" in payload
+        assert payload["invite_path"] == f"/crm/activate?token={payload['invite_token']}"
+        assert len(mail.outbox) == 1
+        assert mail.outbox[0].to == ["petrova@school.ru"]
+
+        # Преподаватель может сразу активировать аккаунт по ссылке из письма
+        anon = APIClient()
+        accept_resp = anon.post(
+            "/api/auth/invite/accept",
+            {
+                "token": payload["invite_token"],
+                "password": "TeacherPassword99!",
+                "password_confirm": "TeacherPassword99!",
+            },
+            format="json",
+        )
+        assert accept_resp.status_code == 200
+        assert accept_resp.json()["portal"] == "crm"
 
     def test_resend_invite_and_expired_token(
         self,

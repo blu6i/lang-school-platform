@@ -215,12 +215,7 @@ class TeacherCreateSerializer(serializers.Serializer):
         allow_blank=False,
         validators=[validate_russian_phone],
     )
-    email = serializers.EmailField(
-        required=False,
-        allow_blank=True,
-        allow_null=True,
-        default=None,
-    )
+    email = serializers.EmailField()
     qualifications = TeacherQualificationInputSerializer(
         many=True,
         required=False,

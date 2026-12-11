@@ -10,11 +10,13 @@ import {
   Input,
   normalizePhone,
   parseRuDateToIso,
+  type TeacherDetail,
   type TeacherQualificationInput,
   useDictionaries,
   useToast,
 } from "@lang-school/shared";
 
+import { InviteCreatedModal } from "../../components/StaffModals";
 import { TeacherQualificationModal } from "../../components/TeacherModals";
 
 /** Страница создания карточки преподавателя с личными данными и квалификациями. */
@@ -36,14 +38,20 @@ export function TeacherCreatePage() {
     TeacherQualificationInput[]
   >([]);
   const [qualModalOpen, setQualModalOpen] = React.useState(false);
+  const [createdTeacher, setCreatedTeacher] = React.useState<TeacherDetail | null>(null);
   const [formError, setFormError] = React.useState<string | null>(null);
 
   const createMutation = useMutation({
     mutationFn: createTeacher,
     onSuccess: (created) => {
-      toast.success("Преподаватель успешно добавлен.");
+      toast.success("Преподаватель создан, приглашение в CRM отправлено на email.");
       void queryClient.invalidateQueries({ queryKey: ["teachers"] });
-      navigate(`/teachers/${created.id}`);
+      void queryClient.invalidateQueries({ queryKey: ["staff"] });
+      if (created.invite_path) {
+        setCreatedTeacher(created);
+      } else {
+        navigate(`/teachers/${created.id}`);
+      }
     },
     onError: (err) => {
       const msg = extractApiError(err, "Не удалось создать карточку преподавателя.");
@@ -70,6 +78,10 @@ export function TeacherCreatePage() {
       setFormError("Введите корректный российский номер телефона (+7XXXXXXXXXX).");
       return;
     }
+    if (!email.trim()) {
+      setFormError("Укажите email преподавателя для доступа в CRM.");
+      return;
+    }
 
     createMutation.mutate({
       last_name: lastName.trim(),
@@ -77,7 +89,7 @@ export function TeacherCreatePage() {
       middle_name: middleName.trim(),
       birth_date: isoBirthDate,
       phone: normalizedPhone,
-      email: email.trim() || null,
+      email: email.trim().toLowerCase(),
       qualifications,
     });
   };
@@ -148,10 +160,12 @@ export function TeacherCreatePage() {
             />
             <Input
               label="Email"
+              required
               fieldType="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="teacher@school.ru"
+              supportingText="Используется для входа в CRM и отправки приглашения"
             />
           </div>
         </section>
@@ -250,6 +264,31 @@ export function TeacherCreatePage() {
           setQualModalOpen(false);
         }}
       />
+
+      {createdTeacher && createdTeacher.invite_path && (
+        <InviteCreatedModal
+          open
+          onOpenChange={(open) => {
+            if (!open) navigate(`/teachers/${createdTeacher.id}`);
+          }}
+          title="Преподаватель создан"
+          fullName={
+            [
+              createdTeacher.last_name,
+              createdTeacher.first_name,
+              createdTeacher.middle_name,
+            ]
+              .filter(Boolean)
+              .join(" ")
+          }
+          email={createdTeacher.email}
+          role="teacher"
+          invitePath={createdTeacher.invite_path}
+          expiresInHours={createdTeacher.expires_in_hours ?? 48}
+          finishLabel="Перейти к профилю"
+          onFinish={() => navigate(`/teachers/${createdTeacher.id}`)}
+        />
+      )}
     </section>
   );
 }

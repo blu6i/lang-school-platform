@@ -123,7 +123,7 @@ def create_teacher(
     middle_name: str = "",
     birth_date: date,
     phone: str,
-    email: str | None = None,
+    email: str,
     qualifications: list[QualificationInput] | None = None,
 ) -> EmployeeProfile:
     """Создаёт учётную запись пользователя без пароля и профиль преподавателя.
@@ -146,7 +146,9 @@ def create_teacher(
     """
     validate_teacher_birth_date(birth_date)
     normalized_phone = normalize_phone(phone)
-    normalized_email = email.strip().lower() if email and email.strip() else None
+    normalized_email = email.strip().lower() if email and email.strip() else ""
+    if not normalized_email:
+        raise ValidationError({"email": "Укажите email преподавателя для доступа в CRM."})
 
     _ensure_unique_contacts(phone=normalized_phone, email=normalized_email)
 

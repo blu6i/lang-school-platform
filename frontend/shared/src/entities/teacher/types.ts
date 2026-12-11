@@ -46,6 +46,9 @@ export interface TeacherListItem {
 
 export interface TeacherDetail extends TeacherListItem {
   groups_count: number;
+  invite_token?: string;
+  invite_path?: string;
+  expires_in_hours?: number;
 }
 
 export interface TeacherStatusCounts {
@@ -80,7 +83,7 @@ export interface CreateTeacherPayload {
   middle_name?: string | null;
   birth_date: string;
   phone: string;
-  email?: string | null;
+  email: string;
   qualifications?: TeacherQualificationInput[];
 }
 

@@ -110,6 +110,24 @@ class StaffCreateSerializer(serializers.Serializer):
         default=list,
     )
 
+    def validate_role(self, value: str) -> str:
+        """Запрещает создание преподавателей в обход карточки преподавателя.
+
+        Args:
+            value (str): Выбранная роль сотрудника.
+
+        Returns:
+            str: Валидная административная или методическая роль.
+
+        Raises:
+            serializers.ValidationError: Если передана роль `teacher`.
+        """
+        if value == EmployeeRole.TEACHER:
+            raise serializers.ValidationError(
+                "Преподавателя необходимо создавать в разделе «Преподаватели»."
+            )
+        return value
+
     def to_qualification_inputs(self) -> list[QualificationInput]:
         """Преобразует валидированные компетенции в список dataclass `QualificationInput`.
 

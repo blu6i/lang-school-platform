@@ -3,8 +3,10 @@ import hashlib
 import secrets
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -69,6 +71,35 @@ def resolve_employee_account_status(employee: EmployeeProfile) -> str:
     return "active"
 
 
+def send_staff_invite_email(employee: EmployeeProfile, raw_token: str) -> None:
+    """Отправляет на email сотрудника ссылку-приглашение для активации учётной записи CRM.
+
+    Args:
+        employee (EmployeeProfile): Профиль приглашённого сотрудника.
+        raw_token (str): Одноразовый токен активации.
+    """
+    recipient = (employee.user.email or "").strip()
+    if not recipient:
+        return
+
+    crm_domain = getattr(settings, "CRM_DOMAIN", "").strip()
+    base_url = f"https://{crm_domain}" if crm_domain else ""
+    invite_link = f"{base_url}/crm/activate?token={raw_token}"
+    role_label = employee.get_role_display()
+    send_mail(
+        subject="Приглашение в CRM языковой школы",
+        message=(
+            f"Здравствуйте, {employee.user.first_name or 'коллега'}!\n\n"
+            f"Для вас создана учётная запись в CRM (роль: {role_label}).\n"
+            f"Для установки пароля и входа перейдите по одноразовой ссылке "
+            f"(действительна {INVITE_TTL_HOURS} часов):\n{invite_link}\n"
+        ),
+        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@lang-school.local"),
+        recipient_list=[recipient],
+        fail_silently=True,
+    )
+
+
 @transaction.atomic
 def issue_employee_invite(
     employee: EmployeeProfile,
@@ -105,6 +136,7 @@ def issue_employee_invite(
         expires_at=timezone.now() + timedelta(hours=INVITE_TTL_HOURS),
         created_by=created_by,
     )
+    send_staff_invite_email(employee, raw_token)
     return invite, raw_token
 
 
@@ -145,6 +177,10 @@ def create_employee(
     """
     if role not in EmployeeRole.values:
         raise ValidationError({"role": "Указана недопустимая роль сотрудника."})
+    if role == EmployeeRole.TEACHER:
+        raise ValidationError(
+            {"role": "Преподавателя необходимо создавать в разделе «Преподаватели»."}
+        )
 
     if role == EmployeeRole.TEACHER:
         validate_teacher_birth_date(birth_date)
@@ -246,6 +282,10 @@ def update_employee(
     """
     if role not in EmployeeRole.values:
         raise ValidationError({"role": "Указана недопустимая роль сотрудника."})
+    if role == EmployeeRole.TEACHER:
+        raise ValidationError(
+            {"role": "Преподавателя необходимо создавать в разделе «Преподаватели»."}
+        )
 
     if employee.user_id == actor.id and role != employee.role:
         raise ValidationError({"role": "Нельзя изменить собственную роль."})
