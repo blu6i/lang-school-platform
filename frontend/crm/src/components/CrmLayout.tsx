@@ -142,20 +142,14 @@ export function CrmLayout({ children }: CrmLayoutProps) {
       <aside
         className={
           collapsed
-            ? "flex w-[68px] shrink-0 flex-col gap-[12px] bg-[#1a202c] px-[10px] py-[16px] transition-all"
-            : "flex w-[256px] shrink-0 flex-col gap-[12px] bg-[#1a202c] px-[12px] py-[16px] transition-all"
+            ? "flex w-[68px] shrink-0 flex-col gap-[12px] overflow-hidden bg-[#1a202c] px-[12px] py-[16px] transition-[width] duration-200"
+            : "flex w-[256px] shrink-0 flex-col gap-[12px] overflow-hidden bg-[#1a202c] px-[12px] py-[16px] transition-[width] duration-200"
         }
       >
         {/* Sidebar Header */}
-        <div
-          className={
-            collapsed
-              ? "flex items-center justify-center"
-              : "flex items-center justify-between pl-[8px] pr-[2px]"
-          }
-        >
+        <div className="flex h-[32px] items-center justify-between pl-[13px] pr-[2px]">
           {!collapsed && (
-            <span className="text-[14px] font-semibold leading-[20px] text-[#f7fafc] whitespace-nowrap">
+            <span className="truncate text-[14px] font-semibold leading-[20px] text-[#f7fafc] whitespace-nowrap">
               Языковая школа
             </span>
           )}
@@ -165,19 +159,23 @@ export function CrmLayout({ children }: CrmLayoutProps) {
             onClick={() => setCollapsed((prev) => !prev)}
             title={collapsed ? "Развернуть меню" : "Свернуть меню"}
             aria-label={collapsed ? "Развернуть меню" : "Свернуть меню"}
-            className="bg-white/[0.06] text-white hover:bg-white/[0.12]"
+            className={
+              collapsed
+                ? "mx-auto shrink-0 bg-white/[0.06] text-white hover:bg-white/[0.12]"
+                : "shrink-0 bg-white/[0.06] text-white hover:bg-white/[0.12]"
+            }
             icon={
               <img
                 src={figmaIcons.collapse}
                 alt=""
-                className={collapsed ? "size-[18px] rotate-180 transition-transform" : "size-[18px]"}
+                className={collapsed ? "size-[18px] rotate-180 transition-transform" : "size-[18px] transition-transform"}
               />
             }
           />
         </div>
 
         {/* Navigation */}
-        <nav className="flex flex-1 flex-col overflow-y-auto">
+        <nav className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
           {NAV_GROUPS.map((group, groupIndex) => {
             const baseItems = group.items.filter(
               (item) => !item.roles || hasRole(item.roles),
@@ -195,40 +193,32 @@ export function CrmLayout({ children }: CrmLayoutProps) {
                 : baseItems;
             if (items.length === 0) return null;
             return (
-            <div key={group.title}>
-              {groupIndex > 0 && (
-                <div className={collapsed ? "py-[6px] px-[10px]" : "px-[8px] py-[10px]"}>
-                  <div className="h-px w-full bg-white/[0.08]" />
-                </div>
-              )}
-
-              <div className="flex flex-col gap-[2px]">
-                {!collapsed && (
-                  <div className="pb-[6px] pl-[10px] pt-[2px]">
-                    <span className="text-[11px] font-semibold leading-[14px] tracking-[0.44px] text-[#8a94a6]">
-                      {group.title}
-                    </span>
+              <div key={group.title}>
+                {groupIndex > 0 && (
+                  <div className="px-[6px] py-[8px]">
+                    <div className="h-px w-full bg-white/[0.08]" />
                   </div>
                 )}
 
-                {items.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.to === "/"}
-                    title={collapsed ? item.label : undefined}
-                    className={
-                      collapsed
-                        ? "relative mx-auto flex h-[40px] w-[44px] items-center justify-center rounded-[8px] text-[#cbd5e1] transition-colors hover:bg-white/[0.06]"
-                        : "flex h-[38px] items-center gap-[10px] rounded-[8px] px-[10px] text-[13px] font-normal leading-[18px] text-[#cbd5e1] transition-colors hover:bg-white/[0.06]"
-                    }
-                  >
-                    <img src={item.icon} alt="" className="size-[18px] shrink-0" />
-                    {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                  </NavLink>
-                ))}
+                <div className="flex flex-col gap-[2px]">
+                  {items.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.to === "/"}
+                      title={collapsed ? item.label : undefined}
+                      className="flex h-[38px] items-center gap-[10px] rounded-[8px] px-[13px] text-[13px] font-normal leading-[18px] text-[#cbd5e1] transition-colors hover:bg-white/[0.06]"
+                    >
+                      <img src={item.icon} alt="" className="size-[18px] shrink-0" />
+                      {!collapsed && (
+                        <span className="flex-1 truncate whitespace-nowrap">
+                          {item.label}
+                        </span>
+                      )}
+                    </NavLink>
+                  ))}
+                </div>
               </div>
-            </div>
             );
           })}
         </nav>
