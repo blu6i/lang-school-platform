@@ -23,12 +23,14 @@ import {
   formatIsoDateTimeRu,
   formatPhoneDisplay,
   getStaffList,
+  MultiSelectFilterField,
   resendStaffInvite,
   resetStaffSessions,
   restoreStaffMember,
   RoleBadge,
   RowActionsMenu,
   RowActionsTrigger,
+  TableFilterMenu,
   updateStaffMember,
   useAuth,
   useDebouncedValue,
@@ -60,8 +62,7 @@ export function StaffManagementPage() {
   const [statusTab, setStatusTab] = React.useState<StatusTab>("all");
   const [searchInput, setSearchInput] = React.useState("");
   const debouncedSearch = useDebouncedValue(searchInput, 300);
-  const [roleFilter, setRoleFilter] = React.useState<EmployeeRole | "">("");
-  const [pendingRoleFilter, setPendingRoleFilter] = React.useState<EmployeeRole | "">("");
+  const [roleFilters, setRoleFilters] = React.useState<EmployeeRole[]>([]);
   const [page, setPage] = React.useState(1);
 
   const [filterPopoverAnchor, setFilterPopoverAnchor] =
@@ -83,15 +84,17 @@ export function StaffManagementPage() {
 
   React.useEffect(() => {
     setPage(1);
-  }, [statusTab, debouncedSearch, roleFilter]);
+  }, [statusTab, debouncedSearch, roleFilters]);
+
+  const roleParam = roleFilters.length > 0 ? roleFilters.join(",") : undefined;
 
   const staffQuery = useQuery({
-    queryKey: ["staff", statusTab, debouncedSearch, roleFilter, page],
+    queryKey: ["staff", statusTab, debouncedSearch, roleParam, page],
     queryFn: () =>
       getStaffList({
         status: statusTab,
         search: debouncedSearch || undefined,
-        role: roleFilter || undefined,
+        role: roleParam,
         page,
         page_size: PAGE_SIZE,
       }),
@@ -209,13 +212,12 @@ export function StaffManagementPage() {
   const endRow = Math.min(page * PAGE_SIZE, totalCount);
 
   const hasActiveFilters =
-    statusTab !== "all" || Boolean(debouncedSearch) || Boolean(roleFilter);
+    statusTab !== "all" || Boolean(debouncedSearch) || roleFilters.length > 0;
 
   const resetFilters = () => {
     setStatusTab("all");
     setSearchInput("");
-    setRoleFilter("");
-    setPendingRoleFilter("");
+    setRoleFilters([]);
   };
 
   return (
@@ -304,7 +306,6 @@ export function StaffManagementPage() {
                 size="md"
                 leadingIcon={<Filter className="size-4" />}
                 onClick={(e) => {
-                  setPendingRoleFilter(roleFilter);
                   setFilterPopoverAnchor((prev) =>
                     prev ? null : e.currentTarget,
                   );
@@ -315,13 +316,18 @@ export function StaffManagementPage() {
             </div>
           </div>
 
-          {roleFilter && (
+          {roleFilters.length > 0 && (
             <div className="flex flex-wrap items-center gap-[8px]">
-              <FilterChip
-                label="Роль"
-                value={USER_ROLE_LABELS[roleFilter]}
-                onRemove={() => setRoleFilter("")}
-              />
+              {roleFilters.map((r) => (
+                <FilterChip
+                  key={r}
+                  label="Роль"
+                  value={USER_ROLE_LABELS[r]}
+                  onRemove={() =>
+                    setRoleFilters((prev) => prev.filter((item) => item !== r))
+                  }
+                />
+              ))}
             </div>
           )}
         </div>
@@ -453,71 +459,32 @@ export function StaffManagementPage() {
         )}
       </div>
 
-      {/* Поповер фильтров (659:2231) */}
+      {/* Унифицированное меню фильтров (TableFilterMenu) */}
       <AnchoredDropdown
         open={Boolean(filterPopoverAnchor)}
         anchorEl={filterPopoverAnchor}
         onClose={() => setFilterPopoverAnchor(null)}
         align="right"
       >
-        <div className="w-[290px] rounded-[12px] border border-[#e8e3db] bg-white p-[18px] shadow-[0px_10px_28px_0px_#141a1f1a]">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[15px] font-semibold text-[#1c242e]">
-              Фильтры сотрудников
-            </h3>
-            <button
-              type="button"
-              onClick={() => setFilterPopoverAnchor(null)}
-              className="text-[#737a87] hover:text-[#1c242e]"
-              aria-label="Закрыть фильтры"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-          <div className="mt-[14px] flex flex-col gap-[6px]">
-            <label className="text-[13px] font-medium text-[#4a5568]">
-              Роль сотрудника
-            </label>
-            <select
-              value={pendingRoleFilter}
-              onChange={(e) =>
-                setPendingRoleFilter(e.target.value as EmployeeRole | "")
-              }
-              className="h-[40px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] text-[14px] text-[#1a202c] outline-none"
-            >
-              <option value="">Все роли</option>
-              <option value="admin">{USER_ROLE_LABELS.admin}</option>
-              <option value="manager">{USER_ROLE_LABELS.manager}</option>
-              <option value="methodist">{USER_ROLE_LABELS.methodist}</option>
-              <option value="teacher">{USER_ROLE_LABELS.teacher}</option>
-            </select>
-          </div>
-          <div className="mt-[16px] flex items-center justify-end gap-[8px]">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={() => {
-                setPendingRoleFilter("");
-                setRoleFilter("");
-                setFilterPopoverAnchor(null);
-              }}
-            >
-              Сбросить
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={() => {
-                setRoleFilter(pendingRoleFilter);
-                setFilterPopoverAnchor(null);
-              }}
-            >
-              Применить
-            </Button>
-          </div>
-        </div>
+        <TableFilterMenu
+          onClose={() => setFilterPopoverAnchor(null)}
+          onReset={() => setRoleFilters([])}
+          onApply={() => setFilterPopoverAnchor(null)}
+        >
+          <MultiSelectFilterField
+            label="Роль"
+            placeholder="Все роли"
+            selectAllLabel="Выбрать все роли"
+            selectedValues={roleFilters}
+            onChange={(vals) => setRoleFilters(vals as EmployeeRole[])}
+            options={[
+              { value: "admin", label: USER_ROLE_LABELS.admin },
+              { value: "manager", label: USER_ROLE_LABELS.manager },
+              { value: "methodist", label: USER_ROLE_LABELS.methodist },
+              { value: "teacher", label: USER_ROLE_LABELS.teacher },
+            ]}
+          />
+        </TableFilterMenu>
       </AnchoredDropdown>
 
       {/* Выпадающее меню действий строки */}

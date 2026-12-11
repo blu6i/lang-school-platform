@@ -34,7 +34,7 @@ export interface StaffListResponse extends PaginatedResponse<StaffMember> {
 
 export interface StaffListParams {
   search?: string;
-  role?: EmployeeRole | "";
+  role?: string;
   status?: "all" | StaffAccountStatus;
   page?: number;
   page_size?: number;

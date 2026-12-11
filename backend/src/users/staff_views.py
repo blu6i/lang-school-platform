@@ -70,7 +70,9 @@ class StaffListCreateView(APIView):
 
         params = request.query_params
         if role := params.get("role"):
-            base_qs = base_qs.filter(role=role)
+            roles = [item.strip() for item in role.split(",") if item.strip()]
+            if roles:
+                base_qs = base_qs.filter(role__in=roles)
 
         if search := params.get("search"):
             s = search.strip()
