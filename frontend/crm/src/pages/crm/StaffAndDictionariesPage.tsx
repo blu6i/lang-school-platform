@@ -245,7 +245,7 @@ function DictionaryTableCard<TRow extends { id: number }>({
                 {resolvedColumns.map((col) => (
                   <span
                     key={col.key}
-                    className={`truncate text-[13px] text-[var(--text-primary,#1a202c)] ${
+                    className={`truncate text-[14px] text-[var(--text-primary,#1a202c)] ${
                       col.widthClass ?? "min-w-0 flex-1"
                     }`}
                   >
@@ -316,6 +316,8 @@ function DictionaryTableCard<TRow extends { id: number }>({
 export function StaffAndDictionariesPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const [activeTab, setActiveTab] =
+    React.useState<AnyDictionaryKind>("languages");
   const {
     languages,
     levels,
@@ -541,6 +543,53 @@ export function StaffAndDictionariesPage() {
 
   const activeConfig = formModal ? DICTIONARY_CONFIGS[formModal.kind] : null;
 
+  const dictionaryTabs: {
+    id: AnyDictionaryKind;
+    label: string;
+    count: number;
+  }[] = [
+    {
+      id: "languages",
+      label: DICTIONARY_CONFIGS.languages.title,
+      count: (languages.data ?? []).length,
+    },
+    {
+      id: "levels",
+      label: DICTIONARY_CONFIGS.levels.title,
+      count: (levels.data ?? []).length,
+    },
+    {
+      id: "ageCategories",
+      label: "Возрастные категории",
+      count: (ageCategories.data ?? []).length,
+    },
+    {
+      id: "classroomEquipment",
+      label: DICTIONARY_CONFIGS.classroomEquipment.title,
+      count: (classroomEquipment.data ?? []).length,
+    },
+    {
+      id: "checkpointTypes",
+      label: DICTIONARY_CONFIGS.checkpointTypes.title,
+      count: (checkpointTypes.data ?? []).length,
+    },
+    {
+      id: "staffPositions",
+      label: DICTIONARY_CONFIGS.staffPositions.title,
+      count: (staffPositions.data ?? []).length,
+    },
+    {
+      id: "bellSchedules",
+      label: "Расписание звонков",
+      count: (bellSchedules.data ?? []).length,
+    },
+    {
+      id: "contactTypes",
+      label: "Типы контактов",
+      count: (contactTypes.data ?? []).length,
+    },
+  ];
+
   return (
     <section className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
@@ -551,186 +600,237 @@ export function StaffAndDictionariesPage() {
 
       <SchoolInfoCard />
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-        <DictionaryTableCard
-          title={DICTIONARY_CONFIGS.languages.title}
-          items={languages.data ?? []}
-          isLoading={languages.isLoading}
-          onAddClick={() =>
-            setFormModal({ kind: "languages", mode: "create" })
-          }
-          onEditClick={(item) =>
-            setFormModal({ kind: "languages", mode: "edit", item })
-          }
-          onDeleteClick={(item) =>
-            setDeleteModal({
-              kind: "languages",
-              id: item.id,
-              label: `${item.code} · ${item.name}`,
-            })
-          }
-        />
+      <div className="flex flex-col gap-4">
+        <div
+          role="tablist"
+          aria-label="Разделы справочников"
+          className="flex w-full items-center gap-1 overflow-x-auto rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-1.5"
+        >
+          {dictionaryTabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex h-[34px] shrink-0 cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[13px] font-medium whitespace-nowrap transition-colors ${
+                  isActive
+                    ? "bg-[var(--brand-primary,#2d5a4c)] text-[var(--text-on-dark,#f7fafc)]"
+                    : "text-[var(--text-secondary,#4a5568)] hover:bg-[var(--surface-hover,#f1efea)]"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`inline-flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold ${
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : "bg-[var(--surface-hover,#f1efea)] text-[var(--text-secondary,#4a5568)]"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-        <DictionaryTableCard
-          title={DICTIONARY_CONFIGS.levels.title}
-          items={levels.data ?? []}
-          isLoading={levels.isLoading}
-          onAddClick={() => setFormModal({ kind: "levels", mode: "create" })}
-          onEditClick={(item) =>
-            setFormModal({ kind: "levels", mode: "edit", item })
-          }
-          onDeleteClick={(item) =>
-            setDeleteModal({
-              kind: "levels",
-              id: item.id,
-              label: `${item.code} · ${item.name}`,
-            })
-          }
-        />
+        {activeTab === "languages" && (
+          <DictionaryTableCard
+            title={DICTIONARY_CONFIGS.languages.title}
+            items={languages.data ?? []}
+            isLoading={languages.isLoading}
+            onAddClick={() =>
+              setFormModal({ kind: "languages", mode: "create" })
+            }
+            onEditClick={(item) =>
+              setFormModal({ kind: "languages", mode: "edit", item })
+            }
+            onDeleteClick={(item) =>
+              setDeleteModal({
+                kind: "languages",
+                id: item.id,
+                label: `${item.code} · ${item.name}`,
+              })
+            }
+          />
+        )}
 
-        <DictionaryTableCard
-          title="Возрастные категории"
-          items={ageCategories.data ?? []}
-          isLoading={ageCategories.isLoading}
-          onAddClick={() => setAgeModal({ mode: "create" })}
-          onEditClick={(item) => setAgeModal({ mode: "edit", item })}
-          onDeleteClick={(item) =>
-            setDeleteModal({
-              kind: "ageCategories",
-              id: item.id,
-              label: `${item.code} · ${item.name}`,
-            })
-          }
-        />
+        {activeTab === "levels" && (
+          <DictionaryTableCard
+            title={DICTIONARY_CONFIGS.levels.title}
+            items={levels.data ?? []}
+            isLoading={levels.isLoading}
+            onAddClick={() => setFormModal({ kind: "levels", mode: "create" })}
+            onEditClick={(item) =>
+              setFormModal({ kind: "levels", mode: "edit", item })
+            }
+            onDeleteClick={(item) =>
+              setDeleteModal({
+                kind: "levels",
+                id: item.id,
+                label: `${item.code} · ${item.name}`,
+              })
+            }
+          />
+        )}
 
-        <DictionaryTableCard
-          title={DICTIONARY_CONFIGS.classroomEquipment.title}
-          items={classroomEquipment.data ?? []}
-          isLoading={classroomEquipment.isLoading}
-          onAddClick={() =>
-            setFormModal({ kind: "classroomEquipment", mode: "create" })
-          }
-          onEditClick={(item) =>
-            setFormModal({ kind: "classroomEquipment", mode: "edit", item })
-          }
-          onDeleteClick={(item) =>
-            setDeleteModal({
-              kind: "classroomEquipment",
-              id: item.id,
-              label: `${item.code} · ${item.name}`,
-            })
-          }
-        />
+        {activeTab === "ageCategories" && (
+          <DictionaryTableCard
+            title="Возрастные категории"
+            items={ageCategories.data ?? []}
+            isLoading={ageCategories.isLoading}
+            onAddClick={() => setAgeModal({ mode: "create" })}
+            onEditClick={(item) => setAgeModal({ mode: "edit", item })}
+            onDeleteClick={(item) =>
+              setDeleteModal({
+                kind: "ageCategories",
+                id: item.id,
+                label: `${item.code} · ${item.name}`,
+              })
+            }
+          />
+        )}
 
-        <DictionaryTableCard
-          title={DICTIONARY_CONFIGS.checkpointTypes.title}
-          items={checkpointTypes.data ?? []}
-          isLoading={checkpointTypes.isLoading}
-          onAddClick={() =>
-            setFormModal({ kind: "checkpointTypes", mode: "create" })
-          }
-          onEditClick={(item) =>
-            setFormModal({ kind: "checkpointTypes", mode: "edit", item })
-          }
-          onDeleteClick={(item) =>
-            setDeleteModal({
-              kind: "checkpointTypes",
-              id: item.id,
-              label: `${item.code} · ${item.name}`,
-            })
-          }
-        />
+        {activeTab === "classroomEquipment" && (
+          <DictionaryTableCard
+            title={DICTIONARY_CONFIGS.classroomEquipment.title}
+            items={classroomEquipment.data ?? []}
+            isLoading={classroomEquipment.isLoading}
+            onAddClick={() =>
+              setFormModal({ kind: "classroomEquipment", mode: "create" })
+            }
+            onEditClick={(item) =>
+              setFormModal({ kind: "classroomEquipment", mode: "edit", item })
+            }
+            onDeleteClick={(item) =>
+              setDeleteModal({
+                kind: "classroomEquipment",
+                id: item.id,
+                label: `${item.code} · ${item.name}`,
+              })
+            }
+          />
+        )}
 
-        <DictionaryTableCard
-          title={DICTIONARY_CONFIGS.staffPositions.title}
-          items={staffPositions.data ?? []}
-          isLoading={staffPositions.isLoading}
-          onAddClick={() =>
-            setFormModal({ kind: "staffPositions", mode: "create" })
-          }
-          onEditClick={(item) =>
-            setFormModal({ kind: "staffPositions", mode: "edit", item })
-          }
-          onDeleteClick={(item) =>
-            setDeleteModal({
-              kind: "staffPositions",
-              id: item.id,
-              label: `${item.code} · ${item.name}`,
-            })
-          }
-        />
+        {activeTab === "checkpointTypes" && (
+          <DictionaryTableCard
+            title={DICTIONARY_CONFIGS.checkpointTypes.title}
+            items={checkpointTypes.data ?? []}
+            isLoading={checkpointTypes.isLoading}
+            onAddClick={() =>
+              setFormModal({ kind: "checkpointTypes", mode: "create" })
+            }
+            onEditClick={(item) =>
+              setFormModal({ kind: "checkpointTypes", mode: "edit", item })
+            }
+            onDeleteClick={(item) =>
+              setDeleteModal({
+                kind: "checkpointTypes",
+                id: item.id,
+                label: `${item.code} · ${item.name}`,
+              })
+            }
+          />
+        )}
 
-        <DictionaryTableCard
-          title="Расписание звонков"
-          items={bellSchedules.data ?? []}
-          isLoading={bellSchedules.isLoading}
-          columns={[
-            {
-              key: "lesson_number",
-              header: "Урок",
-              widthClass: "w-[56px] shrink-0 font-medium",
-              render: (row) => row.lesson_number,
-            },
-            {
-              key: "start_time",
-              header: "Начало",
-              widthClass: "min-w-0 flex-1",
-              render: (row) => row.start_time,
-            },
-            {
-              key: "end_time",
-              header: "Конец",
-              widthClass: "min-w-0 flex-1",
-              render: (row) => row.end_time,
-            },
-          ]}
-          onAddClick={() => setBellModal({ mode: "create" })}
-          onEditClick={(item) => setBellModal({ mode: "edit", item })}
-          onDeleteClick={(item) =>
-            setDeleteModal({
-              kind: "bellSchedules",
-              id: item.id,
-              label: `Урок ${item.lesson_number} (${item.start_time}–${item.end_time})`,
-            })
-          }
-        />
+        {activeTab === "staffPositions" && (
+          <DictionaryTableCard
+            title={DICTIONARY_CONFIGS.staffPositions.title}
+            items={staffPositions.data ?? []}
+            isLoading={staffPositions.isLoading}
+            onAddClick={() =>
+              setFormModal({ kind: "staffPositions", mode: "create" })
+            }
+            onEditClick={(item) =>
+              setFormModal({ kind: "staffPositions", mode: "edit", item })
+            }
+            onDeleteClick={(item) =>
+              setDeleteModal({
+                kind: "staffPositions",
+                id: item.id,
+                label: `${item.code} · ${item.name}`,
+              })
+            }
+          />
+        )}
 
-        <DictionaryTableCard
-          title="Типы контактов"
-          items={contactTypes.data ?? []}
-          isLoading={contactTypes.isLoading}
-          columns={[
-            {
-              key: "code",
-              header: "Код",
-              widthClass: "w-[96px] shrink-0 font-semibold",
-              render: (row) => row.code,
-            },
-            {
-              key: "name",
-              header: "Название",
-              widthClass: "w-[150px] shrink-0",
-              render: (row) => row.name,
-            },
-            {
-              key: "validation_type",
-              header: "Тип валидации",
-              widthClass: "min-w-0 flex-1 text-[var(--text-secondary,#4a5568)]",
-              render: (row) =>
-                CONTACT_VALIDATION_TYPE_LABELS[row.validation_type] ??
-                row.validation_type,
-            },
-          ]}
-          onAddClick={() => setContactTypeModal({ mode: "create" })}
-          onEditClick={(item) => setContactTypeModal({ mode: "edit", item })}
-          onDeleteClick={(item) =>
-            setDeleteModal({
-              kind: "contactTypes",
-              id: item.id,
-              label: `${item.code} · ${item.name}`,
-            })
-          }
-        />
+        {activeTab === "bellSchedules" && (
+          <DictionaryTableCard
+            title="Расписание звонков"
+            items={bellSchedules.data ?? []}
+            isLoading={bellSchedules.isLoading}
+            columns={[
+              {
+                key: "lesson_number",
+                header: "Урок",
+                widthClass: "w-[56px] shrink-0",
+                render: (row) => row.lesson_number,
+              },
+              {
+                key: "start_time",
+                header: "Начало",
+                widthClass: "min-w-0 flex-1",
+                render: (row) => row.start_time,
+              },
+              {
+                key: "end_time",
+                header: "Конец",
+                widthClass: "min-w-0 flex-1",
+                render: (row) => row.end_time,
+              },
+            ]}
+            onAddClick={() => setBellModal({ mode: "create" })}
+            onEditClick={(item) => setBellModal({ mode: "edit", item })}
+            onDeleteClick={(item) =>
+              setDeleteModal({
+                kind: "bellSchedules",
+                id: item.id,
+                label: `Урок ${item.lesson_number} (${item.start_time}–${item.end_time})`,
+              })
+            }
+          />
+        )}
+
+        {activeTab === "contactTypes" && (
+          <DictionaryTableCard
+            title="Типы контактов"
+            items={contactTypes.data ?? []}
+            isLoading={contactTypes.isLoading}
+            columns={[
+              {
+                key: "code",
+                header: "Код",
+                widthClass: "w-[96px] shrink-0",
+                render: (row) => row.code,
+              },
+              {
+                key: "name",
+                header: "Название",
+                widthClass: "w-[150px] shrink-0",
+                render: (row) => row.name,
+              },
+              {
+                key: "validation_type",
+                header: "Тип валидации",
+                widthClass: "min-w-0 flex-1 text-[var(--text-secondary,#4a5568)]",
+                render: (row) =>
+                  CONTACT_VALIDATION_TYPE_LABELS[row.validation_type] ??
+                  row.validation_type,
+              },
+            ]}
+            onAddClick={() => setContactTypeModal({ mode: "create" })}
+            onEditClick={(item) => setContactTypeModal({ mode: "edit", item })}
+            onDeleteClick={(item) =>
+              setDeleteModal({
+                kind: "contactTypes",
+                id: item.id,
+                label: `${item.code} · ${item.name}`,
+              })
+            }
+          />
+        )}
       </div>
 
       {activeConfig && formModal && (
