@@ -430,16 +430,11 @@ export function TeacherQualificationsListModal({
                 key={item.id}
                 className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-3.5 py-3"
               >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
-                    {item.language_name}
-                  </span>
-                  <span className="text-[12px] text-[var(--text-muted,#718096)]">
-                    Уровень: {item.level_name} ({item.level_code})
-                  </span>
-                </div>
-                <span className="inline-flex h-[26px] shrink-0 items-center rounded-full border border-[#ebe8df] bg-white px-2.5 text-[12px] font-semibold text-[#2d5a4c]">
-                  {item.level_code}
+                <span className="truncate text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                  {item.language_name}
+                </span>
+                <span className="shrink-0 text-[13px] text-[var(--text-muted,#718096)]">
+                  Уровень: {item.level_name} ({item.level_code})
                 </span>
               </div>
             ))}
