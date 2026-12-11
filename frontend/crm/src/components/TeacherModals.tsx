@@ -434,7 +434,7 @@ export function TeacherQualificationsListModal({
                   {item.language_name}
                 </span>
                 <span className="shrink-0 text-[13px] text-[var(--text-muted,#718096)]">
-                  Уровень: {item.level_name} ({item.level_code})
+                  Уровень: {item.level_name}
                 </span>
               </div>
             ))}
