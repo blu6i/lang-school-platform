@@ -212,7 +212,7 @@ export function StaffManagementPage() {
       header: "ФИО",
       widthMode: "fill",
       render: (member) => (
-        <span className="text-[14px] font-semibold text-[#1e4d3b]">
+        <span className="text-[14px] text-[#1e4d3b]">
           {member.full_name}
         </span>
       ),

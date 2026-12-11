@@ -243,7 +243,7 @@ export function ScheduleOverviewPage() {
           <div className="flex items-center gap-1.5">
             <Link
               to={`/groups/${row.group_id}`}
-              className="text-[14px] font-semibold text-[#2d5a4c] hover:underline"
+              className="text-[14px] text-[#2d5a4c] hover:underline"
             >
               {row.group_code || row.group_name}
             </Link>

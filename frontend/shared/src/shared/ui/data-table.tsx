@@ -179,7 +179,7 @@ export function DataTable<T>({
                   key={col.key}
                   style={col.width ? { width: col.width } : undefined}
                   className={cn(
-                    "h-[40px] px-4 text-[12px] font-medium text-[var(--text-muted,#718096)] whitespace-nowrap",
+                    "h-[40px] px-4 text-[12px] font-semibold text-[var(--text-muted,#718096)] whitespace-nowrap",
                     col.widthMode === "hug" && "w-px",
                     col.align === "center" && "text-center",
                     col.align === "right" && "text-right",

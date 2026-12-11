@@ -551,7 +551,7 @@ export function StudyPlanDetailPage() {
           <div className="overflow-x-auto rounded-[10px] border border-[#ebe8df]">
             <table className="w-full min-w-[720px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-[#ebe8df] bg-[#faf9f5] text-[12px] font-medium text-[#737875]">
+                <tr className="border-b border-[#ebe8df] bg-[#faf9f5] text-[12px] font-semibold text-[#737875]">
                   <th className="px-4 py-2.5">Название группы</th>
                   <th className="px-4 py-2.5">Преподаватель</th>
                   <th className="px-4 py-2.5">Аудитория</th>
@@ -585,7 +585,7 @@ export function StudyPlanDetailPage() {
                       key={group.id}
                       className="border-b border-[#ebe8df] text-[14px] last:border-b-0"
                     >
-                      <td className="px-4 py-3 font-semibold text-[#2d5a4c]">
+                      <td className="px-4 py-3 text-[#2d5a4c]">
                         {group.name}
                       </td>
                       <td className="px-4 py-3 text-[#1c211f]">

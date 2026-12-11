@@ -128,7 +128,7 @@ export function ApplicationsFunnelPage() {
       header: "Номер",
       widthMode: "hug",
       render: (row) => (
-        <span className="font-semibold text-[var(--text-primary,#1a202c)]">
+        <span className="text-[var(--text-primary,#1a202c)]">
           #{row.id}
         </span>
       ),
