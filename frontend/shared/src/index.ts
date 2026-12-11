@@ -201,6 +201,11 @@ export {
   TableHeader,
   TableRow,
 } from "./shared/ui/table";
+export {
+  TagListCell,
+  type TagListCellItem,
+  type TagListCellProps,
+} from "./shared/ui/tag-list-cell";
 export { Textarea, type TextareaProps } from "./shared/ui/textarea";
 export {
   Tooltip,

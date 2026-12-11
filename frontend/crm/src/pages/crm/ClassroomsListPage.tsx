@@ -29,6 +29,7 @@ import {
   RowActionsTrigger,
   StatusBadge,
   TableFilterMenu,
+  TagListCell,
   updateClassroom,
   useAuth,
   useDictionaries,
@@ -391,41 +392,16 @@ export function ClassroomsListPage() {
     {
       key: "equipment",
       header: "Ключевое оборудование",
-      render: (row) => {
-        const eqItems = row.equipment_items ?? [];
-        if (eqItems.length === 0) {
-          return (
-            <span className="text-[12px] text-[var(--text-muted,#718096)]">
-              Не указано
-            </span>
-          );
-        }
-        const visible = eqItems.slice(0, 2);
-        const restCount = eqItems.length - visible.length;
-        return (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {visible.map((eq) => (
-              <span
-                key={eq.id}
-                className="inline-flex h-[26px] items-center rounded-full border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-2.5 text-[12px] font-semibold text-[var(--text-muted,#718096)]"
-              >
-                {eq.equipment_name}
-              </span>
-            ))}
-            {restCount > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-[26px] px-2.5 text-[12px]"
-                onClick={() => setInventoryClassroom(row)}
-              >
-                +{restCount}
-              </Button>
-            )}
-          </div>
-        );
-      },
+      render: (row) => (
+        <TagListCell
+          items={(row.equipment_items ?? []).map((eq) => ({
+            key: eq.id,
+            label: eq.equipment_name,
+          }))}
+          emptyText="Не указано"
+          onMoreClick={() => setInventoryClassroom(row)}
+        />
+      ),
     },
     {
       key: "status",

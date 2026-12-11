@@ -19,6 +19,7 @@ import {
   RowActionsTrigger,
   StatusBadge,
   TableFilterMenu,
+  TagListCell,
   type TeacherListItem,
   type TeacherStatus,
   useAuth,
@@ -160,38 +161,16 @@ export function TeachersListPage() {
     {
       key: "qualifications",
       header: "Языковые компетенции",
-      render: (row) => {
-        if (row.qualifications.length === 0) {
-          return (
-            <span className="text-[var(--text-muted,#718096)]">Не указаны</span>
-          );
-        }
-        const visible = row.qualifications.slice(0, 2);
-        const restCount = row.qualifications.length - visible.length;
-        return (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {visible.map((q) => (
-              <span
-                key={q.id}
-                className="inline-flex h-[26px] items-center rounded-full border border-[#ebe8df] bg-[#faf9f5] px-2.5 text-[12px] font-medium text-[var(--text-primary,#1a202c)]"
-              >
-                {q.language_name} · {q.level_code}
-              </span>
-            ))}
-            {restCount > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-[26px] px-2.5 text-[12px]"
-                onClick={() => setQualificationsModalTeacher(row)}
-              >
-                +{restCount}
-              </Button>
-            )}
-          </div>
-        );
-      },
+      render: (row) => (
+        <TagListCell
+          items={row.qualifications.map((q) => ({
+            key: q.id,
+            label: `${q.language_name} · ${q.level_code}`,
+          }))}
+          emptyText="Не указаны"
+          onMoreClick={() => setQualificationsModalTeacher(row)}
+        />
+      ),
     },
     {
       key: "status",
