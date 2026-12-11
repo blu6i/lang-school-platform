@@ -26,7 +26,10 @@ import {
   useToast,
 } from "@lang-school/shared";
 
-import { TeacherStatusModal } from "../../components/TeacherModals";
+import {
+  TeacherQualificationsListModal,
+  TeacherStatusModal,
+} from "../../components/TeacherModals";
 
 type TeacherStatusTab = "all" | TeacherStatus;
 
@@ -61,6 +64,8 @@ export function TeachersListPage() {
   const [levelFilters, setLevelFilters] = React.useState<string[]>([]);
 
   const [statusModalTeacher, setStatusModalTeacher] =
+    React.useState<TeacherListItem | null>(null);
+  const [qualificationsModalTeacher, setQualificationsModalTeacher] =
     React.useState<TeacherListItem | null>(null);
   const [actionsMenu, setActionsMenu] = React.useState<{
     teacher: TeacherListItem;
@@ -179,7 +184,7 @@ export function TeachersListPage() {
                 variant="secondary"
                 size="sm"
                 className="h-[26px] px-2.5 text-[12px]"
-                onClick={() => navigate(`/teachers/${row.id}`)}
+                onClick={() => setQualificationsModalTeacher(row)}
               >
                 +{restCount}
               </Button>
@@ -387,6 +392,14 @@ export function TeachersListPage() {
             payload,
           });
         }}
+      />
+
+      <TeacherQualificationsListModal
+        open={Boolean(qualificationsModalTeacher)}
+        onOpenChange={(open) => {
+          if (!open) setQualificationsModalTeacher(null);
+        }}
+        teacher={qualificationsModalTeacher}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { X } from "lucide-react";
 import {
   Button,
   type ChangeTeacherStatusPayload,
@@ -8,9 +9,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  IconButton,
   Input,
   type Language,
   type Level,
+  type TeacherListItem,
   type TeacherQualificationInput,
   type TeacherStatus,
   Textarea,
@@ -376,6 +379,83 @@ export function TeacherQualificationModal({
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export interface TeacherQualificationsListModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  teacher: TeacherListItem | null;
+}
+
+/** Модальное окно со всеми языковыми компетенциями и уровнями владения преподавателя. */
+export function TeacherQualificationsListModal({
+  open,
+  onOpenChange,
+  teacher,
+}: TeacherQualificationsListModalProps) {
+  const items = teacher?.qualifications ?? [];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex w-[min(520px,calc(100vw-2rem))] max-w-none flex-col gap-4 rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 shadow-[0px_20px_40px_-10px_rgba(26,32,44,0.14)]">
+        <div className="flex items-center justify-between gap-3">
+          <DialogTitle className="text-[18px] font-semibold leading-6 text-[var(--text-primary,#1a202c)]">
+            Языковые компетенции — {teacher?.full_name ?? ""}
+          </DialogTitle>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Закрыть"
+            onClick={() => onOpenChange(false)}
+          >
+            <X className="size-4" />
+          </IconButton>
+        </div>
+
+        <p className="text-[13px] leading-[19px] text-[var(--text-secondary,#4a5568)]">
+          Полный перечень языков и подтверждённых уровней владения преподавателя.
+        </p>
+
+        {items.length === 0 ? (
+          <p className="rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-6 text-center text-[13px] text-[var(--text-muted,#718096)]">
+            Языковые компетенции не указаны.
+          </p>
+        ) : (
+          <div className="flex max-h-[320px] flex-col gap-3 overflow-y-auto pr-0.5">
+            {items.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-3.5 py-3"
+              >
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                    {item.language_name}
+                  </span>
+                  <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                    Уровень: {item.level_name} ({item.level_code})
+                  </span>
+                </div>
+                <span className="inline-flex h-[26px] shrink-0 items-center rounded-full border border-[#ebe8df] bg-white px-2.5 text-[12px] font-semibold text-[#2d5a4c]">
+                  {item.level_code}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex justify-end pt-1">
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            onClick={() => onOpenChange(false)}
+          >
+            Закрыть
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );
