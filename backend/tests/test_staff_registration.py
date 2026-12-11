@@ -274,3 +274,28 @@ class TestStaffRegistrationAndRBAC:
         rest_resp = admin_client.post(f"/api/users/staff/{mgr_emp.id}/restore/")
         assert rest_resp.status_code == 200
         assert rest_resp.json()["account_status"] == "active"
+
+    def test_create_staff_without_phone_and_hire_date(
+        self,
+        user_factory: Callable[..., User],
+    ) -> None:
+        """Проверяет регистрацию сотрудника CRM без телефона и даты найма."""
+        admin_client, _ = _auth_crm(
+            user_factory,
+            email="director4@school.ru",
+            role=EmployeeRole.ADMIN,
+        )
+        resp = admin_client.post(
+            "/api/users/staff/",
+            {
+                "first_name": "Ольга",
+                "last_name": "Соколова",
+                "email": "sokolova@school.ru",
+                "role": EmployeeRole.MANAGER,
+            },
+            format="json",
+        )
+        assert resp.status_code == 201
+        emp = resp.json()["employee"]
+        assert emp["phone"] is None
+        assert emp["hire_date"] is None

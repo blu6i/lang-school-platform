@@ -115,7 +115,7 @@ def create_employee(
     last_name: str,
     middle_name: str = "",
     birth_date: date | None = None,
-    phone: str,
+    phone: str | None = None,
     email: str,
     role: str,
     hire_date: date | None = None,
@@ -158,7 +158,7 @@ def create_employee(
     elif birth_date is not None and birth_date > date.today():
         raise ValidationError({"birth_date": "Дата рождения не может быть в будущем."})
 
-    normalized_phone = normalize_phone(phone)
+    normalized_phone = normalize_phone(phone) if phone and phone.strip() else None
     normalized_email = email.strip().lower()
     if not normalized_email:
         raise ValidationError({"email": "Укажите email сотрудника для входа в CRM."})
@@ -218,7 +218,7 @@ def update_employee(
     last_name: str,
     middle_name: str = "",
     birth_date: date | None = None,
-    phone: str,
+    phone: str | None = None,
     email: str,
     role: str,
     hire_date: date | None = None,
@@ -255,7 +255,7 @@ def update_employee(
     elif birth_date is not None and birth_date > date.today():
         raise ValidationError({"birth_date": "Дата рождения не может быть в будущем."})
 
-    normalized_phone = normalize_phone(phone)
+    normalized_phone = normalize_phone(phone) if phone and phone.strip() else None
     normalized_email = email.strip().lower()
     if not normalized_email:
         raise ValidationError({"email": "Укажите email сотрудника."})

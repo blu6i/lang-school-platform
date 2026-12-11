@@ -383,9 +383,11 @@ export function StaffManagementPage() {
                     </td>
                     <td className="px-[14px] py-[14px]">
                       <div className="flex flex-col gap-[3px]">
-                        <p className="text-[13px] text-[#242b36] whitespace-nowrap">
-                          {formatPhoneDisplay(member.phone)}
-                        </p>
+                        {member.phone && (
+                          <p className="text-[13px] text-[#242b36] whitespace-nowrap">
+                            {formatPhoneDisplay(member.phone)}
+                          </p>
+                        )}
                         <p className="truncate text-[12px] text-[#737a87]">
                           {member.email}
                         </p>

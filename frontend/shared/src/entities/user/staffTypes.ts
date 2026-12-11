@@ -10,7 +10,7 @@ export interface StaffMember {
   middle_name: string;
   full_name: string;
   email: string;
-  phone: string;
+  phone: string | null;
   birth_date: string | null;
   role: EmployeeRole;
   hire_date: string | null;
@@ -50,7 +50,7 @@ export interface CreateStaffPayload {
   last_name: string;
   middle_name?: string;
   birth_date?: string | null;
-  phone: string;
+  phone?: string | null;
   email: string;
   role: EmployeeRole;
   hire_date?: string | null;
@@ -69,7 +69,7 @@ export interface UpdateStaffPayload {
   last_name: string;
   middle_name?: string;
   birth_date?: string | null;
-  phone: string;
+  phone?: string | null;
   email: string;
   role: EmployeeRole;
   hire_date?: string | null;

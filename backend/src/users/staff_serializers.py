@@ -93,7 +93,14 @@ class StaffCreateSerializer(serializers.Serializer):
         default="",
     )
     birth_date = serializers.DateField(required=False, allow_null=True, default=None)
-    phone = serializers.CharField(max_length=32, validators=[validate_russian_phone])
+    phone = serializers.CharField(
+        max_length=32,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        default="",
+        validators=[validate_russian_phone],
+    )
     email = serializers.EmailField()
     role = serializers.ChoiceField(choices=EmployeeRole.choices)
     hire_date = serializers.DateField(required=False, allow_null=True, default=None)
@@ -128,7 +135,14 @@ class StaffUpdateSerializer(serializers.Serializer):
         default="",
     )
     birth_date = serializers.DateField(required=False, allow_null=True, default=None)
-    phone = serializers.CharField(max_length=32, validators=[validate_russian_phone])
+    phone = serializers.CharField(
+        max_length=32,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        default="",
+        validators=[validate_russian_phone],
+    )
     email = serializers.EmailField()
     role = serializers.ChoiceField(choices=EmployeeRole.choices)
     hire_date = serializers.DateField(required=False, allow_null=True, default=None)
