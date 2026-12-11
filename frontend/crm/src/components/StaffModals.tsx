@@ -142,7 +142,7 @@ export function StaffCreateModal({
       first_name: firstName.trim(),
       middle_name: middleName.trim(),
       birth_date: birthDate || null,
-      phone: normalizePhone(phoneDigits),
+      phone: normalizePhone(phoneDigits) ?? "",
       email: email.trim().toLowerCase(),
       role,
       hire_date: hireDate || null,
@@ -345,7 +345,9 @@ export function StaffCreateModal({
                 <input
                   type="tel"
                   value={formatPhoneMask(phoneDigits)}
-                  onChange={(e) => setPhoneDigits(extractPhoneDigits(e.target.value))}
+                  onChange={(e) =>
+                    setPhoneDigits(extractPhoneDigits(e.target.value) ?? "")
+                  }
                   placeholder="(925) 345-67-89"
                   className="w-full bg-transparent text-[14px] text-[#1a202c] outline-none placeholder:text-[#718096]"
                 />
@@ -548,7 +550,7 @@ export function StaffEditModal({
       setLastName(member.last_name);
       setFirstName(member.first_name);
       setMiddleName(member.middle_name);
-      setPhoneDigits(extractPhoneDigits(member.phone));
+      setPhoneDigits(extractPhoneDigits(member.phone) ?? "");
       setEmail(member.email ?? "");
       setRole(member.role);
       setHireDate(member.hire_date ?? "");
@@ -581,7 +583,7 @@ export function StaffEditModal({
       last_name: lastName.trim(),
       first_name: firstName.trim(),
       middle_name: middleName.trim(),
-      phone: normalizePhone(phoneDigits),
+      phone: normalizePhone(phoneDigits) ?? "",
       email: email.trim().toLowerCase(),
       role,
       hire_date: hireDate || null,
@@ -670,7 +672,9 @@ export function StaffEditModal({
                 <input
                   type="tel"
                   value={formatPhoneMask(phoneDigits)}
-                  onChange={(e) => setPhoneDigits(extractPhoneDigits(e.target.value))}
+                  onChange={(e) =>
+                    setPhoneDigits(extractPhoneDigits(e.target.value) ?? "")
+                  }
                   className="w-full bg-transparent text-[14px] text-[#1a202c] outline-none"
                 />
               </div>

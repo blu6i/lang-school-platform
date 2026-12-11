@@ -415,7 +415,6 @@ export function StaffManagementPage() {
                     </td>
                     <td className="px-[16px] py-[12px] text-right">
                       <RowActionsTrigger
-                        open={actionsMenu?.member.id === member.id}
                         onClick={(e) => {
                           const el = e.currentTarget;
                           setActionsMenu((prev) =>

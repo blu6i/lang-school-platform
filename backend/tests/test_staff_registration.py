@@ -1,7 +1,7 @@
 """Тесты регистрации внутренних сотрудников CRM, токенов приглашения и RBAC."""
 
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -9,7 +9,12 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from src.dictionaries.models import Language, Level
-from src.users.models import EmployeeInviteToken, EmployeeProfile, EmployeeRole, TeacherQualification
+from src.users.models import (
+    EmployeeInviteToken,
+    EmployeeProfile,
+    EmployeeRole,
+    TeacherQualification,
+)
 
 User = get_user_model()
 

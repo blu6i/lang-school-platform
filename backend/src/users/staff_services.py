@@ -297,7 +297,7 @@ def update_employee(
 
     # При смене роли сбрасываем текущие сессии, чтобы пользователь переподключился с новой ролью.
     if role_changed:
-        revoke_all_for_user(user, reason=RevocationReason.ADMIN_REVOKE)
+        revoke_all_for_user(user, reason=RevocationReason.ADMIN)
 
     return employee
 
@@ -339,7 +339,7 @@ def deactivate_employee(employee: EmployeeProfile, *, actor: User) -> EmployeePr
     employee.user.is_active = False
     employee.user.save(update_fields=["is_active"])
 
-    revoke_all_for_user(employee.user, reason=RevocationReason.ACCOUNT_DEACTIVATED)
+    revoke_all_for_user(employee.user, reason=RevocationReason.DEACTIVATE)
     return employee
 
 
@@ -368,7 +368,7 @@ def reset_employee_sessions(employee: EmployeeProfile) -> None:
     Args:
         employee (EmployeeProfile): Профиль сотрудника.
     """
-    revoke_all_for_user(employee.user, reason=RevocationReason.ADMIN_REVOKE)
+    revoke_all_for_user(employee.user, reason=RevocationReason.ADMIN)
 
 
 def validate_invite_token(raw_token: str) -> EmployeeInviteToken:
