@@ -165,7 +165,7 @@ export function TeachersListPage() {
         <TagListCell
           items={row.qualifications.map((q) => ({
             key: q.id,
-            label: `${q.language_name} · ${q.level_code}`,
+            label: q.language_name,
           }))}
           emptyText="Не указаны"
           onMoreClick={() => setQualificationsModalTeacher(row)}
