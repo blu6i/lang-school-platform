@@ -261,7 +261,7 @@ export function StaffCreateModal({
         <div className="flex items-start justify-between border-b border-[#ebe8de] pb-[12px]">
           <div>
             <h2 className="text-[18px] font-semibold text-[#1c242e]">
-              Добавить сотрудника
+              Создать сотрудника
             </h2>
             <p className="mt-[2px] text-[13px] text-[#737a87]">
               Заполните данные и назначьте роль доступа в CRM

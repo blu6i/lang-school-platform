@@ -239,7 +239,7 @@ export function StaffManagementPage() {
             setCreateOpen(true);
           }}
         >
-          Добавить сотрудника
+          Создать сотрудника
         </Button>
       </div>
 

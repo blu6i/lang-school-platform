@@ -283,7 +283,7 @@ export function ClientsListPage() {
           onClick={() => navigate("/clients/new")}
           leadingIcon={<Plus className="size-4" />}
         >
-          Добавить клиента
+          Создать клиента
         </Button>
       </div>
 

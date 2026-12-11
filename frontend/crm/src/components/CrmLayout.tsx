@@ -246,7 +246,7 @@ export function CrmLayout({ children }: CrmLayoutProps) {
               hidden={!hasRole(CLIENT_MANAGER_ROLES)}
               leadingIcon={<img src={figmaIcons.plus} alt="" className="size-5 shrink-0" />}
             >
-              Добавить клиента
+              Создать клиента
             </Button>
           </div>
 

@@ -248,7 +248,7 @@ export function TeachersListPage() {
         {isAdmin && (
           <Button onClick={() => navigate("/teachers/new")}>
             <Plus className="h-4 w-4" />
-            Добавить преподавателя
+            Создать преподавателя
           </Button>
         )}
       </div>
