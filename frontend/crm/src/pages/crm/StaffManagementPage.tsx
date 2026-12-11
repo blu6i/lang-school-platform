@@ -20,7 +20,6 @@ import {
   deactivateStaffMember,
   extractApiError,
   FilterChip,
-  formatIsoDateRu,
   formatIsoDateTimeRu,
   formatPhoneDisplay,
   getStaffList,
@@ -48,12 +47,6 @@ import { StaffCreateModal, StaffEditModal } from "../../components/StaffModals";
 type StatusTab = "all" | StaffAccountStatus;
 
 const PAGE_SIZE = 20;
-
-function getInitials(member: StaffMember): string {
-  const l = member.last_name.trim().charAt(0);
-  const f = member.first_name.trim().charAt(0);
-  return `${l}${f}`.toUpperCase() || "С";
-}
 
 /**
  * Страница управления внутренними сотрудниками CRM: список, фильтрация,
@@ -247,7 +240,7 @@ export function StaffManagementPage() {
       </div>
 
       {/* Карточка таблицы */}
-      <div className="overflow-hidden rounded-[12px] border border-[#e8e3db] bg-white">
+      <div className="overflow-hidden rounded-[14px] border border-[#e8e3db] bg-white">
         {/* Панель фильтров */}
         <div className="flex flex-col gap-[12px] p-[16px]">
           <div className="flex flex-wrap items-center justify-between gap-[12px]">
@@ -290,7 +283,7 @@ export function StaffManagementPage() {
                   type="text"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Поиск по ФИО, email, телефону..."
+                  placeholder="Поиск по ФИО, контактам..."
                   className="w-full bg-transparent text-[14px] text-[#1a202c] outline-none placeholder:text-[#718096]"
                 />
                 {searchInput && (
@@ -363,57 +356,50 @@ export function StaffManagementPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] border-collapse text-left">
+            <table className="w-full min-w-[880px] border-collapse text-left">
               <thead>
-                <tr className="border-y border-[#ebe8de] bg-[#faf9f5] text-[12px] font-medium text-[#737a87]">
-                  <th className="px-[16px] py-[10px]">ФИО и email</th>
-                  <th className="px-[12px] py-[10px]">Роль</th>
-                  <th className="px-[12px] py-[10px]">Телефон</th>
-                  <th className="px-[12px] py-[10px]">Статус</th>
-                  <th className="px-[12px] py-[10px]">Дата найма</th>
-                  <th className="px-[12px] py-[10px]">Последний вход</th>
-                  <th className="w-[56px] px-[16px] py-[10px]" />
+                <tr className="border-y border-[#ebe8de] bg-[#faf9f5] text-[12px] font-semibold text-[#737a87]">
+                  <th className="px-[20px] py-[12px]">ФИО</th>
+                  <th className="w-[155px] px-[14px] py-[12px]">Роль</th>
+                  <th className="w-[220px] px-[14px] py-[12px]">Контакты</th>
+                  <th className="w-[170px] px-[14px] py-[12px]">Статус</th>
+                  <th className="w-[140px] px-[14px] py-[12px]">Последний вход</th>
+                  <th className="w-[56px] px-[20px] py-[12px]" />
                 </tr>
               </thead>
               <tbody>
                 {results.map((member) => (
                   <tr
                     key={member.id}
-                    className="border-b border-[#ebe8de] bg-white transition-colors hover:bg-[#faf9f5]"
+                    className="border-b border-[#eae7df] bg-white transition-colors hover:bg-[#faf9f5]"
                   >
-                    <td className="px-[16px] py-[12px]">
-                      <div className="flex items-center gap-[10px]">
-                        <div className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-[#e8edeb] text-[12px] font-semibold text-[#295745]">
-                          {getInitials(member)}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-[13px] font-medium text-[#1c242e]">
-                            {member.full_name}
-                          </p>
-                          <p className="truncate text-[12px] text-[#737a87]">
-                            {member.email}
-                          </p>
-                        </div>
-                      </div>
+                    <td className="px-[20px] py-[14px]">
+                      <p className="text-[14px] font-semibold text-[#1e4d3b]">
+                        {member.full_name}
+                      </p>
                     </td>
-                    <td className="px-[12px] py-[12px]">
+                    <td className="px-[14px] py-[14px]">
                       <RoleBadge role={member.role} />
                     </td>
-                    <td className="px-[12px] py-[12px] text-[13px] text-[#333d4a] whitespace-nowrap">
-                      {formatPhoneDisplay(member.phone)}
+                    <td className="px-[14px] py-[14px]">
+                      <div className="flex flex-col gap-[3px]">
+                        <p className="text-[13px] text-[#242b36] whitespace-nowrap">
+                          {formatPhoneDisplay(member.phone)}
+                        </p>
+                        <p className="truncate text-[12px] text-[#737a87]">
+                          {member.email}
+                        </p>
+                      </div>
                     </td>
-                    <td className="px-[12px] py-[12px]">
+                    <td className="px-[14px] py-[14px]">
                       <AccountStatusBadge status={member.account_status} />
                     </td>
-                    <td className="px-[12px] py-[12px] text-[13px] text-[#333d4a] whitespace-nowrap">
-                      {member.hire_date ? formatIsoDateRu(member.hire_date) : "—"}
-                    </td>
-                    <td className="px-[12px] py-[12px] text-[13px] text-[#737a87] whitespace-nowrap">
+                    <td className="px-[14px] py-[14px] text-[13px] text-[#5c6673] whitespace-nowrap">
                       {member.last_login
                         ? formatIsoDateTimeRu(member.last_login)
                         : "—"}
                     </td>
-                    <td className="px-[16px] py-[12px] text-right">
+                    <td className="px-[20px] py-[14px] text-right">
                       <RowActionsTrigger
                         onClick={(e) => {
                           const el = e.currentTarget;
