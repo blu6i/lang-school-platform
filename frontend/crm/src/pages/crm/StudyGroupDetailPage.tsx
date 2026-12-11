@@ -8,7 +8,6 @@ import {
   addGroupMember,
   AnchoredDropdown,
   archiveStudyGroup,
-  BackBreadcrumb,
   Button,
   closeStudyGroupEnrollment,
   DataTable,
@@ -278,12 +277,6 @@ export function StudyGroupDetailPage() {
   return (
     <section className="space-y-5">
       <div className="space-y-3">
-        <BackBreadcrumb
-          backTo="/groups"
-          backLabel="Учебные группы"
-          currentLabel={groupCode}
-        />
-
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[24px] font-bold tracking-tight text-[#1a202c]">

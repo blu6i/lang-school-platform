@@ -460,20 +460,6 @@ export function ClassroomDetailPage() {
   return (
     <section className="space-y-5">
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2 text-[14px]">
-          <Link
-            to="/classrooms"
-            className="inline-flex items-center gap-1.5 font-medium text-[var(--text-muted,#718096)] transition-colors hover:text-[var(--text-primary,#1a202c)]"
-          >
-            <ArrowLeft className="size-4" />
-            Кабинеты
-          </Link>
-          <span className="text-[var(--text-muted,#718096)]">/</span>
-          <span className="text-[var(--text-secondary,#4a5568)]">
-            {classroom.name}
-          </span>
-        </div>
-
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">

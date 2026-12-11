@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, Search } from "lucide-react";
+import { AlertCircle, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -194,20 +194,9 @@ export function ClientCreatePage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          onClick={handleRequestExit}
-          className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary,#4a5568)] hover:text-[var(--text-primary,#1a202c)]"
-        >
-          <ArrowLeft className="size-4" />
-          Клиенты и представители
-        </button>
-        <span className="text-[13px] text-[var(--text-muted,#718096)]">/</span>
-        <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
-          Создание профиля клиента
-        </h1>
-      </div>
+      <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
+        Создание профиля клиента
+      </h1>
 
       {/* Client Type Tabs */}
       <div className="inline-flex w-fit items-center gap-1 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-1">

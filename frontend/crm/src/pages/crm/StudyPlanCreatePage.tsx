@@ -1,13 +1,12 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   ChevronDown,
   ChevronUp,
   Plus,
   Trash2,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Button,
   CollapseToggleButton,
@@ -450,14 +449,6 @@ export function StudyPlanCreatePage() {
   return (
     <section className="space-y-5 pb-10">
       <div className="flex flex-wrap items-center gap-2">
-        <Link
-          to="/study-plans"
-          className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#737875] transition-colors hover:text-[#1c211f]"
-        >
-          <ArrowLeft className="size-4" />
-          Учебные планы
-        </Link>
-        <span className="text-[14px] text-[#a6a8a6]">/</span>
         <h1 className="text-[24px] font-bold text-[#1c211f]">
           {isCopyMode
             ? "Создание копии учебного плана"

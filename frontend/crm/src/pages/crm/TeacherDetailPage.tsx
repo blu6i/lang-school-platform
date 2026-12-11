@@ -13,7 +13,6 @@ import { Link, useParams } from "react-router-dom";
 import {
   addTeacherQualification,
   AvailabilityMatrix,
-  BackBreadcrumb,
   Button,
   changeTeacherStatus,
   type ChangeTeacherStatusPayload,
@@ -353,14 +352,6 @@ export function TeacherDetailPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
-        {canManage && (
-          <BackBreadcrumb
-            backTo="/teachers"
-            backLabel="Преподаватели"
-            currentLabel={teacherName}
-          />
-        )}
-
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[24px] font-bold tracking-tight text-[#1a202c]">

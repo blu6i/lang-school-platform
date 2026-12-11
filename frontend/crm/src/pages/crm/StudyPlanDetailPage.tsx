@@ -167,18 +167,6 @@ export function StudyPlanDetailPage() {
     <section className="space-y-5 pb-10">
       {/* Header */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
-          <Link
-            to="/study-plans"
-            className="inline-flex items-center gap-1.5 font-medium text-[#2d5a4c] transition-colors hover:underline"
-          >
-            <ArrowLeft className="size-3.5" />
-            Учебные планы
-          </Link>
-          <span className="text-[#999c99]">/</span>
-          <span className="text-[#737875]">{plan.name}</span>
-        </div>
-
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[24px] font-bold leading-tight text-[#1c211f]">

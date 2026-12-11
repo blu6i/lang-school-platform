@@ -477,14 +477,6 @@ export function ApplicationDetailPage() {
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <Link
-            to="/applications"
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary,#4a5568)] hover:text-[var(--text-primary,#1a202c)]"
-          >
-            <ArrowLeft className="size-4" />
-            Заявки
-          </Link>
-          <span className="text-[var(--text-muted,#718096)]">/</span>
           <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
             Заявка № {app.id}
           </h1>

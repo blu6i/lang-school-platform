@@ -8,7 +8,6 @@ import {
 import { AlertCircle, Calendar, CheckCircle2, Info } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
-  BackBreadcrumb,
   Button,
   checkStudyGroupCollisions,
   createStudyGroup,
@@ -452,16 +451,9 @@ export function StudyGroupCreatePage() {
 
   return (
     <section className="space-y-5">
-      <div className="space-y-2">
-        <BackBreadcrumb
-          backTo="/groups"
-          backLabel="Учебные группы"
-          currentLabel="Создание новой учебной группы"
-        />
-        <h1 className="text-[24px] font-bold tracking-tight text-[#1a202c]">
-          Создание новой учебной группы
-        </h1>
-      </div>
+      <h1 className="text-[24px] font-bold tracking-tight text-[#1a202c]">
+        Создание новой учебной группы
+      </h1>
 
       {/* Block 1: Identification and Study Plan */}
       <div className="space-y-4 rounded-[12px] border border-[#ebe8df] bg-white p-6">

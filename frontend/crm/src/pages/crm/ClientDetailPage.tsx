@@ -302,13 +302,20 @@ export function ClientDetailPage() {
       {/* Header (209:3629) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <Link
-            to="/clients"
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary,#4a5568)] hover:text-[var(--text-primary,#1a202c)]"
-          >
-            <ArrowLeft className="size-4" />
-            Клиенты и представители / Личное дело
-          </Link>
+          <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
+            {fullName}
+          </h1>
+          <StatusBadge
+            status={client.lifecycle_status === "active" ? "active" : "archived"}
+            label={client.lifecycle_status === "active" ? "Активный" : "В архиве"}
+          />
+          <StatusBadge
+            status={client.category === "child" ? "open_set" : "draft"}
+            showLeadingIcon={false}
+            label={
+              client.category === "child" ? "Несовершеннолетний" : "Взрослый"
+            }
+          />
         </div>
 
         <div className="flex items-center gap-2">
@@ -318,23 +325,6 @@ export function ClientDetailPage() {
             onClick={() => archiveMutation.mutate()}
           />
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
-          {fullName}
-        </h1>
-        <StatusBadge
-          status={client.lifecycle_status === "active" ? "active" : "archived"}
-          label={client.lifecycle_status === "active" ? "Активный" : "В архиве"}
-        />
-        <StatusBadge
-          status={client.category === "child" ? "open_set" : "draft"}
-          showLeadingIcon={false}
-          label={
-            client.category === "child" ? "Несовершеннолетний" : "Взрослый"
-          }
-        />
       </div>
 
       {/* Tabs */}

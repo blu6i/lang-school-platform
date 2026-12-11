@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Plus, Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import {
   addClassroomEquipmentLink,
   Button,
@@ -117,19 +117,9 @@ export function ClassroomCreatePage() {
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Link
-          to="/classrooms"
-          className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--text-muted,#718096)] transition-colors hover:text-[var(--text-primary,#1a202c)]"
-        >
-          <ArrowLeft className="size-4" />
-          Кабинеты
-        </Link>
-        <span className="text-[14px] text-[var(--text-muted,#718096)]">/</span>
-        <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
-          Создание кабинета
-        </h1>
-      </div>
+      <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
+        Создание кабинета
+      </h1>
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="rounded-[16px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-5 space-y-4">
