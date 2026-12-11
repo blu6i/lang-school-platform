@@ -392,6 +392,7 @@ def create_study_group(
         start_date (date): Дата старта занятий.
         slots (list[ScheduleSlotInput]): Непустой список регулярных слотов расписания.
         lifecycle_status (str): Начальный статус (`open_set` или `active`).
+        is_enrollment_open (bool): Признак открытости набора в группу.
 
     Returns:
         StudyGroup: Созданная учебная группа.
@@ -760,6 +761,7 @@ def notify_study_group_schedule_changed() -> None:
         return
 
     def _send() -> None:
+        """Отправляет уведомление NOTIFY в PostgreSQL после фиксации транзакции."""
         with connection.cursor() as cursor:
             cursor.execute(f"NOTIFY {SCHEDULE_NOTIFY_CHANNEL}")
 
