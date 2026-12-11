@@ -21,24 +21,32 @@ const ROLE_OPTIONS: { value: EmployeeRole; label: string; hint: string }[] = [
   {
     value: "admin",
     label: USER_ROLE_LABELS.admin,
-    hint: "Полный доступ ко всем разделам CRM, управлению персоналом и настройкам.",
+    hint: "Полный доступ ко всем разделам CRM: создание и архивация учебных групп, управление преподавателями, кабинетами, сотрудниками, справочниками и подписание сертификатов.",
   },
   {
     value: "manager",
     label: USER_ROLE_LABELS.manager,
-    hint: "Работа с заявками, клиентами, расписанием и составом учебных групп.",
+    hint: "Обработка заявок, ведение клиентов и представителей, зачисление в учебные группы, перенос и отмена занятий в расписании, просмотр преподавателей и кабинетов.",
   },
   {
     value: "methodist",
     label: USER_ROLE_LABELS.methodist,
-    hint: "Управление учебными планами, просмотр групп, журналов и расписания.",
+    hint: "Создание и управление учебными планами, просмотр расписания, учебных групп, преподавателей и кабинетов, а также доступ к учебным журналам.",
   },
   {
     value: "teacher",
     label: USER_ROLE_LABELS.teacher,
-    hint: "Просмотр собственного расписания, своих учебных групп и ведение журнала.",
+    hint: "Просмотр собственного расписания, своих учебных групп, собственного профиля преподавателя и ведение журнала оценок и посещаемости.",
   },
 ];
+
+function RequiredMark() {
+  return (
+    <span className="text-[var(--status-canceled-fg,#c0392b)]" aria-hidden="true">
+      {" "}*
+    </span>
+  );
+}
 
 const CREATE_ROLE_OPTIONS = ROLE_OPTIONS.filter(
   (opt) => opt.value !== "teacher",
@@ -287,7 +295,8 @@ export function StaffCreateModal({
           <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
             <div className="flex flex-col gap-[6px]">
               <label className="text-[13px] font-medium text-[#4a5568]">
-                Фамилия *
+                Фамилия
+                <RequiredMark />
               </label>
               <input
                 type="text"
@@ -299,7 +308,8 @@ export function StaffCreateModal({
             </div>
             <div className="flex flex-col gap-[6px]">
               <label className="text-[13px] font-medium text-[#4a5568]">
-                Имя *
+                Имя
+                <RequiredMark />
               </label>
               <input
                 type="text"
@@ -346,7 +356,8 @@ export function StaffCreateModal({
             </div>
             <div className="flex flex-col gap-[6px]">
               <label className="text-[13px] font-medium text-[#4a5568]">
-                Email *
+                Email
+                <RequiredMark />
               </label>
               <div className="flex h-[40px] items-center gap-[8px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] focus-within:border-[#2d5a4c]">
                 <img src={figmaIcons.email} alt="" className="size-5 shrink-0" />
@@ -364,9 +375,10 @@ export function StaffCreateModal({
             </div>
           </div>
 
-          <div className="flex flex-col gap-[6px]">
+          <div className="flex flex-col gap-[8px]">
             <label className="text-[13px] font-medium text-[#4a5568]">
-              Роль *
+              Роль
+              <RequiredMark />
             </label>
             <select
               value={role}
@@ -380,9 +392,14 @@ export function StaffCreateModal({
               ))}
             </select>
             {selectedRoleInfo && (
-              <p className="text-[11px] leading-[15px] text-[#737a87]">
-                {selectedRoleInfo.hint} Для добавления преподавателя используйте раздел «Преподаватели».
-              </p>
+              <div className="rounded-[10px] border border-[#e8e3db] bg-[#faf9f5] px-[12px] py-[10px]">
+                <p className="text-[12px] font-semibold text-[#1c242e]">
+                  Права роли «{selectedRoleInfo.label}»
+                </p>
+                <p className="mt-[2px] text-[13px] leading-[18px] text-[#4a5568]">
+                  {selectedRoleInfo.hint}
+                </p>
+              </div>
             )}
           </div>
         </div>
@@ -517,7 +534,8 @@ export function StaffEditModal({
           <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
             <div className="flex flex-col gap-[6px]">
               <label className="text-[13px] font-medium text-[#4a5568]">
-                Фамилия *
+                Фамилия
+                <RequiredMark />
               </label>
               <input
                 type="text"
@@ -528,7 +546,8 @@ export function StaffEditModal({
             </div>
             <div className="flex flex-col gap-[6px]">
               <label className="text-[13px] font-medium text-[#4a5568]">
-                Имя *
+                Имя
+                <RequiredMark />
               </label>
               <input
                 type="text"
@@ -574,7 +593,8 @@ export function StaffEditModal({
           <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
             <div className="flex flex-col gap-[6px]">
               <label className="text-[13px] font-medium text-[#4a5568]">
-                Email *
+                Email
+                <RequiredMark />
               </label>
               <div className="flex h-[40px] items-center gap-[8px] rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] focus-within:border-[#2d5a4c]">
                 <img src={figmaIcons.email} alt="" className="size-5 shrink-0" />
@@ -588,7 +608,8 @@ export function StaffEditModal({
             </div>
             <div className="flex flex-col gap-[6px]">
               <label className="text-[13px] font-medium text-[#4a5568]">
-                Роль *
+                Роль
+                <RequiredMark />
               </label>
               <select
                 value={role}
