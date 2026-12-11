@@ -31,6 +31,7 @@ import { ClientsListPage } from "./pages/crm/ClientsListPage";
 import { GroupsManagementPage } from "./pages/crm/GroupsManagementPage";
 import { ScheduleOverviewPage } from "./pages/crm/ScheduleOverviewPage";
 import { StaffAndDictionariesPage } from "./pages/crm/StaffAndDictionariesPage";
+import { StaffManagementPage } from "./pages/crm/StaffManagementPage";
 import { StudyGroupCreatePage } from "./pages/crm/StudyGroupCreatePage";
 import { StudyGroupDetailPage } from "./pages/crm/StudyGroupDetailPage";
 import { StudyPlanCreatePage } from "./pages/crm/StudyPlanCreatePage";
@@ -145,7 +146,11 @@ function CrmAppShell() {
           path="/classrooms/:id"
           element={staffReadRoute(<ClassroomDetailPage />)}
         />
-        <Route path="/staff" element={directorRoute(<StaffAndDictionariesPage />)} />
+        <Route path="/staff" element={directorRoute(<StaffManagementPage />)} />
+        <Route
+          path="/dictionaries"
+          element={directorRoute(<StaffAndDictionariesPage />)}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </CrmLayout>

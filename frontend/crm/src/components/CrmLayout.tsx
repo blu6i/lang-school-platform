@@ -91,11 +91,17 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "Администрирование",
+    title: "Персонал и справочники",
     items: [
       {
-        label: "Справочники и настройки",
+        label: "Сотрудники CRM",
         to: "/staff",
+        icon: figmaIcons.users,
+        roles: DIRECTOR_ROLES,
+      },
+      {
+        label: "Справочники и настройки",
+        to: "/dictionaries",
         icon: figmaIcons.settings,
         roles: DIRECTOR_ROLES,
       },
