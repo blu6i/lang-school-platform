@@ -457,7 +457,7 @@ export function ClientCertificatesTab({
               className="flex cursor-pointer items-center gap-2 px-3 py-2 text-left text-[13px] text-[var(--text-primary,#1a202c)] hover:bg-[var(--surface-hover,#f7f5ef)]"
             >
               <RefreshCw className="size-3.5 text-[var(--brand-primary,#2d5a4c)]" />
-              <span>Перевыпустить с актуальными данными</span>
+              <span>Перевыпустить сертификат</span>
             </button>
             <button
               type="button"
@@ -482,7 +482,7 @@ export function ClientCertificatesTab({
           if (!open) setActionModal(null);
         }}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-[700px]">
           <DialogHeader>
             <DialogTitle>
               {actionModal?.mode === "reissue"
@@ -490,10 +490,10 @@ export function ClientCertificatesTab({
                 : `Аннулировать ${actionModal?.cert.certificate_number ?? ""}?`}
             </DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-2">
+          <div className="mt-3 flex flex-col gap-3">
             {actionModal?.mode === "reissue" && (
               <p className="text-[13px] text-[var(--text-secondary,#4a5568)]">
-                Текущий сертификат будет аннулирован, а новый выпустится с актуальными ФИО ученика, данными программы и реквизитами школы.
+                Текущий сертификат будет аннулирован, а новый выпустится с актуальными данными клиента и реквизитами школы.
               </p>
             )}
             <label className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
