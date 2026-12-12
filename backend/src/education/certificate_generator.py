@@ -253,16 +253,6 @@ def render_certificate_image(certificate: Certificate) -> Image.Image:
 
     draw.rectangle((620, next_y + 10, _CANVAS_WIDTH - 620, next_y + 14), fill="#2d5a4c")
 
-    course_desc = certificate.study_plan_name
-    if certificate.language_name or certificate.level_name:
-        level_parts = " · ".join(
-            part for part in [certificate.level_code, certificate.level_name] if part
-        )
-        lang_level = ", ".join(
-            part for part in [certificate.language_name, level_parts] if part
-        )
-        course_desc = f"{certificate.study_plan_name} ({lang_level})"
-
     after_course_y = _draw_centered_wrapped_text(
         draw,
         "успешно завершил(а) обучение по программе",
@@ -274,7 +264,7 @@ def render_certificate_image(certificate: Certificate) -> Image.Image:
     )
     after_course_y = _draw_centered_wrapped_text(
         draw,
-        course_desc,
+        certificate.study_plan_name,
         center_x,
         after_course_y + 12,
         font_course,
@@ -282,12 +272,28 @@ def render_certificate_image(certificate: Certificate) -> Image.Image:
         max_chars_per_line=48,
     )
 
+    detail_parts = [
+        f"Язык: {certificate.language_name}" if certificate.language_name else "",
+        f"Уровень: {certificate.level_name}" if certificate.level_name else "",
+    ]
+    detail_line = " · ".join(part for part in detail_parts if part)
+    if detail_line:
+        after_course_y = _draw_centered_wrapped_text(
+            draw,
+            detail_line,
+            center_x,
+            after_course_y + 10,
+            font_meta,
+            "#4a5568",
+            max_chars_per_line=56,
+        )
+
     if certificate.final_grade is not None:
         _draw_centered_wrapped_text(
             draw,
             f"Итоговый результат: {certificate.final_grade}",
             center_x,
-            after_course_y + 20,
+            after_course_y + 12,
             font_meta,
             "#4a5568",
             max_chars_per_line=48,

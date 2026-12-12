@@ -188,8 +188,7 @@ export function ClientCertificatesTab({
         <div className="flex flex-col gap-4">
           {certificates.map((cert) => {
             const isRevoked = cert.status === "revoked";
-            const levelText =
-              [cert.level_code, cert.level_name].filter(Boolean).join(" · ") || "—";
+            const levelText = cert.level_name || "—";
             const groupLabel = cert.group_code || cert.group_name;
 
             return (

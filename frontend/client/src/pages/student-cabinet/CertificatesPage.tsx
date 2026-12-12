@@ -115,8 +115,7 @@ export function CertificatesPage() {
         <div className="flex flex-col gap-4">
           {certificates.map((cert) => {
             const isRevoked = cert.status === "revoked";
-            const levelText =
-              [cert.level_code, cert.level_name].filter(Boolean).join(" · ") || "—";
+            const levelText = cert.level_name || "—";
 
             return (
               <div
