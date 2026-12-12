@@ -1,18 +1,16 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, Award, Calendar, Check, Download, Eye } from "lucide-react";
+import { AlertCircle, Award, Calendar, Check, Download, Eye, X } from "lucide-react";
 import {
   Button,
   type Certificate,
   Dialog,
   DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   downloadCertificatePdf,
   extractApiError,
   formatIsoDateRu,
   getCertificates,
+  IconButton,
   previewCertificatePng,
   useToast,
 } from "@lang-school/shared";
@@ -220,41 +218,28 @@ export function CertificatesPage() {
           if (!open) handleClosePreview();
         }}
       >
-        <DialogContent className="max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>
-              Сертификат {previewCert?.certificate_number}
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="flex min-h-[320px] items-center justify-center rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-hover,#f7f5ef)] p-3">
+        <DialogContent className="max-w-4xl border-0 bg-transparent p-0 shadow-none">
+          <div className="relative flex min-h-[240px] items-center justify-center">
+            <IconButton
+              variant="ghost"
+              size="sm"
+              aria-label="Закрыть предпросмотр"
+              onClick={handleClosePreview}
+              className="absolute top-2 right-2 z-10 bg-black/40 text-white hover:bg-black/60 hover:text-white"
+              icon={<X className="size-4" />}
+            />
             {isPreviewLoading ? (
-              <span className="text-[14px] text-[var(--text-secondary,#4a5568)]">
+              <span className="rounded-[8px] bg-black/60 px-4 py-2 text-[14px] text-white">
                 Загрузка изображения...
               </span>
             ) : previewUrl ? (
               <img
                 src={previewUrl}
                 alt={`Сертификат ${previewCert?.certificate_number ?? ""}`}
-                className="max-h-[70vh] w-auto rounded-[6px] object-contain shadow-sm"
+                className="max-h-[85vh] w-auto rounded-[6px] object-contain"
               />
             ) : null}
           </div>
-
-          <DialogFooter>
-            {previewCert && previewCert.status === "issued" && (
-              <Button
-                onClick={() => void handleDownloadPdf(previewCert)}
-                disabled={downloadingId === previewCert.id}
-              >
-                <Download className="mr-1.5 size-4" />
-                {downloadingId === previewCert.id ? "Загрузка..." : "Скачать PDF"}
-              </Button>
-            )}
-            <Button variant="outline" onClick={handleClosePreview}>
-              Закрыть
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </section>
