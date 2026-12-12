@@ -456,7 +456,20 @@ export function ApplicationDetailPage() {
       ]
         .filter(Boolean)
         .join(" ")
-    : "—";
+    : app.matched_client
+      ? [
+          app.matched_client.user.last_name,
+          app.matched_client.user.first_name,
+          app.matched_client.user.middle_name,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : "—";
+
+  const rawInitialPhone =
+    app.guest_applicant?.phone ||
+    app.matched_client?.user.primary_phone ||
+    "";
 
   const clientFullName =
     [lastName, firstName, middleName].filter(Boolean).join(" ") || rawGuestName;
@@ -685,7 +698,7 @@ export function ApplicationDetailPage() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Input
             label="Имя в заявке (как указал клиент)"
             value={rawGuestName}
@@ -695,7 +708,17 @@ export function ApplicationDetailPage() {
           <Input
             label="Телефон"
             fieldType="phone"
-            value={app.guest_applicant?.phone ?? ""}
+            value={rawInitialPhone}
+            locked
+            readOnly
+          />
+          <Input
+            label="Выбранная группа при подаче"
+            value={
+              targetGroupQuery.data
+                ? `${targetGroupQuery.data.name}${targetGroupQuery.data.language_name ? ` · ${targetGroupQuery.data.language_name}` : ""}`
+                : app.target_group_name || "Не указана"
+            }
             locked
             readOnly
           />
