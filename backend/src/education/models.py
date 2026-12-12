@@ -1031,3 +1031,122 @@ class ClientPlannedAbsence(TimestampedModel):
     def __str__(self) -> str:
         """Возвращает строковое представление планируемого пропуска клиента."""
         return f"Absence({self.client_id}: {self.absent_from}..{self.absent_to}, {self.status})"
+
+
+class CertificateStatus(models.TextChoices):
+    """Статусы цифрового сертификата об окончании курса."""
+
+    ISSUED = "issued", "Issued"
+    REVOKED = "revoked", "Revoked"
+
+
+class Certificate(TimestampedModel):
+    """Цифровой сертификат об окончании курса (`certificates`)."""
+
+    certificate_number = models.CharField(max_length=32, unique=True)
+    client = models.ForeignKey(
+        ClientProfile,
+        on_delete=models.CASCADE,
+        related_name="certificates",
+    )
+    group = models.ForeignKey(
+        StudyGroup,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="certificates",
+    )
+    study_plan = models.ForeignKey(
+        StudyPlan,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="certificates",
+    )
+    language = models.ForeignKey(
+        Language,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="certificates",
+    )
+    level = models.ForeignKey(
+        Level,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="certificates",
+    )
+    issued_by = models.ForeignKey(
+        EmployeeProfile,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="issued_certificates",
+    )
+
+    # Снапшот текстовых данных на момент выдачи для неизменности документа.
+    student_full_name = models.CharField(max_length=200)
+    school_full_name = models.CharField(max_length=255, blank=True, default="")
+    school_short_name = models.CharField(max_length=150, blank=True, default="")
+    study_plan_name = models.CharField(max_length=255)
+    language_name = models.CharField(max_length=100, blank=True, default="")
+    level_code = models.CharField(max_length=16, blank=True, default="")
+    level_name = models.CharField(max_length=100, blank=True, default="")
+    group_code = models.CharField(max_length=64, blank=True, default="")
+    group_name = models.CharField(max_length=255, blank=True, default="")
+    director_full_name = models.CharField(max_length=200, blank=True, default="")
+
+    final_grade = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    attendance_percent = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+
+    status = models.CharField(
+        max_length=16,
+        choices=CertificateStatus.choices,
+        default=CertificateStatus.ISSUED,
+    )
+    issued_at = models.DateTimeField(default=timezone.now)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        EmployeeProfile,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="revoked_certificates",
+    )
+    revoke_reason = models.TextField(blank=True, default="")
+    superseded_by = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="supersedes",
+    )
+
+    png_path = models.CharField(max_length=512, blank=True, default="")
+    pdf_path = models.CharField(max_length=512, blank=True, default="")
+
+    class Meta:
+        db_table = "certificates"
+        ordering = ("-issued_at", "-id")
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["client", "group"],
+                condition=Q(status=CertificateStatus.ISSUED, group__isnull=False),
+                name="uq_certificate_active_client_group",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Возвращает строковое представление сертификата."""
+        return f"Certificate({self.certificate_number}: {self.client_id}, {self.status})"
