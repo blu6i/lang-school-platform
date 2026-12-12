@@ -85,8 +85,8 @@ def _draw_default_template(canvas: Image.Image, draw: ImageDraw.ImageDraw) -> No
     draw.rectangle((92, 92, w - 92, h - 92), outline="#c9a227", width=4)
     draw.rectangle((112, 112, w - 112, h - 112), outline="#d9d4c7", width=2)
 
-    # Верхняя акцентная полоса под шапкой.
-    draw.rectangle((220, 310, w - 220, 315), fill="#c9a227")
+    # Верхняя акцентная полоса под шапкой (не заходит на область QR-кода в правом верхнем углу).
+    draw.rectangle((220, 310, 1980, 315), fill="#c9a227")
 
 
 def _draw_default_stamp_and_signature(
@@ -189,25 +189,25 @@ def _draw_verification_qr(
     qr = qrcode.QRCode(
         version=None,
         error_correction=qrcode.constants.ERROR_CORRECT_M,
-        box_size=6,
+        box_size=8,
         border=2,
     )
     qr.add_data(verify_url)
     qr.make(fit=True)
     qr_img = qr.make_image(fill_color="#1a202c", back_color="white").convert("RGBA")
-    qr_size = 164
+    qr_size = 240
     qr_img = qr_img.resize((qr_size, qr_size), Image.Resampling.NEAREST)
 
-    qr_x = 970
-    qr_y = 1315
+    qr_x = 2060
+    qr_y = 145
     canvas.alpha_composite(qr_img, dest=(qr_x, qr_y))
 
-    caption_font = _load_font("arial.ttf", 20)
+    caption_font = _load_font("arial.ttf", 22)
     caption = "Проверка подлинности"
     bbox = draw.textbbox((0, 0), caption, font=caption_font)
     caption_w = bbox[2] - bbox[0]
     draw.text(
-        (qr_x + (qr_size - caption_w) / 2, qr_y + qr_size + 8),
+        (qr_x + (qr_size - caption_w) / 2, qr_y + qr_size + 10),
         caption,
         font=caption_font,
         fill="#4a5568",
