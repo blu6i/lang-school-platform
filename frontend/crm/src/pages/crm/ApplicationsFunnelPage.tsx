@@ -63,6 +63,11 @@ export function ApplicationsFunnelPage() {
     anchorEl: HTMLElement;
   } | null>(null);
 
+  const allAppsQuery = useQuery({
+    queryKey: ["admissions", "applications", "all"],
+    queryFn: () => getApplicationsList(),
+  });
+
   const appsQuery = useQuery({
     queryKey: ["admissions", "applications", activeTab],
     queryFn: () =>
@@ -70,6 +75,24 @@ export function ApplicationsFunnelPage() {
         activeTab === "all" ? undefined : { status: activeTab },
       ),
   });
+
+  const statusCounts = React.useMemo(() => {
+    const items = allAppsQuery.data ?? [];
+    const counts = {
+      all: items.length,
+      new: 0,
+      in_review: 0,
+      on_hold: 0,
+      approved: 0,
+      rejected: 0,
+    };
+    for (const item of items) {
+      if (item.current_status in counts) {
+        counts[item.current_status as keyof typeof counts] += 1;
+      }
+    }
+    return counts;
+  }, [allAppsQuery.data]);
 
   const takeInWorkMutation = useMutation({
     mutationFn: (id: number) => takeApplicationInWork(id),
@@ -236,12 +259,12 @@ export function ApplicationsFunnelPage() {
         columns={columns}
         getRowKey={(row) => String(row.id)}
         tabs={[
-          { id: "all", label: "Все" },
-          { id: "new", label: "Новые" },
-          { id: "in_review", label: "В работе" },
-          { id: "on_hold", label: "Ожидание" },
-          { id: "approved", label: "Одобренные" },
-          { id: "rejected", label: "Отказ" },
+          { id: "all", label: "Все", count: statusCounts.all },
+          { id: "new", label: "Новые", count: statusCounts.new },
+          { id: "in_review", label: "В работе", count: statusCounts.in_review },
+          { id: "on_hold", label: "Ожидание", count: statusCounts.on_hold },
+          { id: "approved", label: "Одобренные", count: statusCounts.approved },
+          { id: "rejected", label: "Отказ", count: statusCounts.rejected },
         ]}
         activeTabId={activeTab}
         onTabChange={setActiveTab}
