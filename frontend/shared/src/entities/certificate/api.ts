@@ -1,5 +1,5 @@
 import { apiClient } from "../../shared/api/axios";
-import type { Certificate } from "./types";
+import type { Certificate, CertificateVerificationInfo } from "./types";
 
 /** Возвращает список сертификатов текущего пользователя клиентского портала и его детей. */
 export async function getCertificates(): Promise<Certificate[]> {
@@ -82,6 +82,20 @@ export async function revokeCertificate(
   const { data } = await apiClient.post<Certificate>(
     `/education/certificates/${certificateId}/revoke/`,
     { reason },
+  );
+  return data;
+}
+
+/**
+ * Выполняет публичную проверку подлинности сертификата по токену из QR-кода.
+ *
+ * @param token Криптостойкий токен верификации из ссылки QR-кода.
+ */
+export async function verifyCertificate(
+  token: string,
+): Promise<CertificateVerificationInfo> {
+  const { data } = await apiClient.get<CertificateVerificationInfo>(
+    `/education/certificates/verify/${encodeURIComponent(token)}/`,
   );
   return data;
 }

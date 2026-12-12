@@ -16,6 +16,7 @@ import {
   useAuth,
 } from "@lang-school/shared";
 
+import { CertificateVerifyPage } from "./pages/CertificateVerifyPage";
 import { FeedbackPage } from "./pages/FeedbackPage";
 import { LandingPage } from "./pages/LandingPage";
 import { CertificatesPage } from "./pages/student-cabinet/CertificatesPage";
@@ -44,6 +45,11 @@ function ClientAppShell() {
 
   if (location.pathname === "/landing") {
     return <LandingPage />;
+  }
+
+  if (location.pathname.startsWith("/verify/")) {
+    const token = location.pathname.slice("/verify/".length).split("/")[0] ?? "";
+    return <CertificateVerifyPage token={decodeURIComponent(token)} />;
   }
 
   if (isLoading) {

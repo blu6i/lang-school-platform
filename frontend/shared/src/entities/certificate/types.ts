@@ -5,6 +5,7 @@ export type CertificateStatus = "issued" | "revoked";
 export interface Certificate {
   id: number;
   certificate_number: string;
+  verification_token: string;
   client_id: number;
   group_id: number | null;
   group_code: string;
@@ -23,4 +24,19 @@ export interface Certificate {
   revoked_at: string | null;
   revoke_reason: string;
   superseded_by_id: number | null;
+}
+
+/** Публичные сведения о сертификате, возвращаемые при проверке QR-кода. */
+export interface CertificateVerificationInfo {
+  certificate_number: string;
+  status: CertificateStatus;
+  student_full_name: string;
+  school_full_name: string;
+  school_short_name: string;
+  study_plan_name: string;
+  language_name: string;
+  level_name: string;
+  issued_at: string;
+  revoked_at: string | null;
+  revoke_reason: string;
 }
