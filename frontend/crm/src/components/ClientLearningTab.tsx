@@ -259,12 +259,15 @@ export function ClientLearningTab({
     attendance_percent: 0,
   };
 
-  // По умолчанию раскрываем первую активную группу
+  const didInitExpandRef = React.useRef(false);
+
+  // По умолчанию однократно раскрываем первую активную группу при первой загрузке
   React.useEffect(() => {
-    if (activeGroups.length > 0 && expandedGroupIds.length === 0) {
+    if (!didInitExpandRef.current && activeGroups.length > 0) {
+      didInitExpandRef.current = true;
       setExpandedGroupIds([activeGroups[0].id]);
     }
-  }, [activeGroups, expandedGroupIds.length]);
+  }, [activeGroups]);
 
   const toggleGroup = (gid: number) => {
     setExpandedGroupIds((prev) =>
