@@ -25,6 +25,7 @@ import {
   IconButton,
   Input,
   MultiSelectFilterField,
+  PersonShortName,
   removeClassroomEquipmentLink,
   StatusBadge,
   TableFilterMenu,
@@ -932,7 +933,12 @@ export function ClassroomDetailPage() {
               {
                 key: "teacher",
                 header: "Преподаватель",
-                render: (row) => row.teacher_name || "Не назначен",
+                render: (row) =>
+                  row.teacher_name ? (
+                    <PersonShortName name={row.teacher_name} />
+                  ) : (
+                    "Не назначен"
+                  ),
               },
               {
                 key: "schedule",
@@ -1052,7 +1058,7 @@ export function ClassroomDetailPage() {
                 key: "employee",
                 header: "Сотрудник",
                 width: "190px",
-                render: (row) => row.employee_name || "—",
+                render: (row) => <PersonShortName name={row.employee_name} />,
               },
               {
                 key: "description",

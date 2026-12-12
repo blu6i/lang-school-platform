@@ -17,6 +17,7 @@ import {
   Input,
   MultiSelectFilterField,
   openStudyGroupEnrollment,
+  PersonShortName,
   RowActionsMenu,
   RowActionsTrigger,
   StatusBadge,
@@ -219,7 +220,11 @@ export function GroupsManagementPage() {
       render: (row) => (
         <div className="flex flex-col gap-0.5">
           <span className="font-medium text-[var(--text-primary,#1a202c)]">
-            {row.teacher_name || "Не назначен"}
+            {row.teacher_name ? (
+              <PersonShortName name={row.teacher_name} />
+            ) : (
+              "Не назначен"
+            )}
           </span>
           <span className="text-[12px] text-[var(--text-muted,#718096)]">
             {row.classroom_name || "Аудитория не указана"}

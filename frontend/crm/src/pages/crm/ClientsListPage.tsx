@@ -29,6 +29,7 @@ import {
   getClients,
   IconButton,
   MultiSelectFilterField,
+  PersonShortName,
   PropertyItem,
   RowActionsMenu,
   RowActionsTrigger,
@@ -124,27 +125,21 @@ export function ClientsListPage() {
     {
       key: "name",
       header: "Клиент",
-      render: (row) => {
-        const fullName =
-          [row.user.last_name, row.user.first_name, row.user.middle_name]
-            .filter(Boolean)
-            .join(" ") || row.user.email;
-        return (
-          <button
-            type="button"
-            onClick={() => navigate(`/clients/${row.id}`)}
-            className="flex flex-col text-left cursor-pointer hover:underline"
-          >
-            <span className="font-medium text-[var(--text-primary,#1a202c)]">
-              {fullName}
-            </span>
-            <span className="text-[12px] text-[var(--text-muted,#718096)]">
-              {row.category === "child" ? "Несовершеннолетний" : "Взрослый"}
-              {row.age !== null ? ` · ${row.age} лет` : ""}
-            </span>
-          </button>
-        );
-      },
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => navigate(`/clients/${row.id}`)}
+          className="flex flex-col text-left cursor-pointer hover:underline"
+        >
+          <span className="font-medium text-[var(--text-primary,#1a202c)]">
+            <PersonShortName user={row.user} fallback={row.user.email || "—"} />
+          </span>
+          <span className="text-[12px] text-[var(--text-muted,#718096)]">
+            {row.category === "child" ? "Несовершеннолетний" : "Взрослый"}
+            {row.age !== null ? ` · ${row.age} лет` : ""}
+          </span>
+        </button>
+      ),
     },
     {
       key: "contacts",

@@ -23,6 +23,7 @@ import {
   type GroupMemberItem,
   type GroupScheduleSlotItem,
   openStudyGroupEnrollment,
+  PersonShortName,
   removeGroupMember,
   RowActionsMenu,
   RowActionsTrigger,
@@ -208,7 +209,7 @@ export function StudyGroupDetailPage() {
           to={`/clients/${row.client_id}`}
           className="font-medium text-[var(--brand-primary,#2d5a4c)] hover:underline"
         >
-          {row.full_name}
+          <PersonShortName name={row.full_name} />
         </Link>
       ),
     },

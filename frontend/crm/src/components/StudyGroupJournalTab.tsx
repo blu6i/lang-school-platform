@@ -14,6 +14,7 @@ import {
   getGroupJournal,
   Input,
   type JournalStudentRow,
+  PersonShortName,
   setGroupJournalComment,
   setGroupJournalGrade,
   Textarea,
@@ -506,7 +507,7 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                 <tr key={student.client_id} className="hover:bg-[#faf9f5]/70">
                   <td className="sticky left-0 z-10 border-r border-[#ebe8df] bg-white px-4 py-2.5">
                     <div className="text-[14px] font-medium text-[#1a202c]">
-                      {student.full_name}
+                      <PersonShortName name={student.full_name} />
                     </div>
                     <div className="text-[12px] text-[#718096]">
                       {student.attended_lessons}/{student.total_past_lessons} (
@@ -614,7 +615,7 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                 <tr key={student.client_id} className="hover:bg-[#faf9f5]/70">
                   <td className="sticky left-0 z-10 border-r border-[#ebe8df] bg-white px-4 py-3">
                     <div className="text-[14px] font-medium text-[#1a202c]">
-                      {student.full_name}
+                      <PersonShortName name={student.full_name} />
                     </div>
                     <div className="text-[12px] text-[#718096]">
                       {student.attended_lessons}/{student.total_past_lessons} (

@@ -14,6 +14,7 @@ import {
   formatIsoDateTimeRu,
   getApplicationsList,
   type GroupApplication,
+  PersonShortName,
   RowActionsMenu,
   RowActionsTrigger,
   StatusBadge,
@@ -138,11 +139,6 @@ export function ApplicationsFunnelPage() {
       header: "Заявитель",
       render: (row) => {
         const g = row.guest_applicant;
-        const name = g
-          ? [g.last_name, g.first_name, g.middle_name].filter(Boolean).join(" ")
-          : row.client_applicant
-            ? `Клиент #${row.client_applicant}`
-            : "—";
 
         return (
           <button
@@ -151,7 +147,13 @@ export function ApplicationsFunnelPage() {
             className="flex flex-col text-left cursor-pointer hover:underline"
           >
             <span className="font-medium text-[var(--text-primary,#1a202c)]">
-              {name || "—"}
+              {g ? (
+                <PersonShortName user={g} />
+              ) : row.client_applicant ? (
+                `Клиент #${row.client_applicant}`
+              ) : (
+                "—"
+              )}
             </span>
             <span className="text-[12px] text-[var(--text-muted,#718096)]">
               {formatIsoDateTimeRu(row.submitted_at)}

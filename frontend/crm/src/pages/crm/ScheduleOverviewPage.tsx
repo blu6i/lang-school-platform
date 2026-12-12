@@ -24,6 +24,7 @@ import {
   getTeachers,
   MultiSelectFilterField,
   OccupancyMatrixGrid,
+  PersonShortName,
   RowActionsMenu,
   RowActionsTrigger,
   ScheduleHeatmapCalendar,
@@ -268,7 +269,11 @@ export function ScheduleOverviewPage() {
             to={`/teachers/${row.teacher_id}`}
             className="text-[14px] font-medium text-[#1a202c] hover:text-[#2d5a4c] hover:underline"
           >
-            {row.teacher_name || "—"}
+            {row.teacher_name ? (
+              <PersonShortName name={row.teacher_name} />
+            ) : (
+              "—"
+            )}
           </Link>
         ) : (
           <span className="text-[14px] text-[#718096]">—</span>

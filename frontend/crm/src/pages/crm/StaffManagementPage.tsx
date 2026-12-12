@@ -23,6 +23,7 @@ import {
   formatPhoneDisplay,
   getStaffList,
   MultiSelectFilterField,
+  PersonShortName,
   resendStaffInvite,
   resetStaffSessions,
   restoreStaffMember,
@@ -213,7 +214,7 @@ export function StaffManagementPage() {
       widthMode: "fill",
       render: (member) => (
         <span className="text-[14px] text-[#1e4d3b]">
-          {member.full_name}
+          <PersonShortName user={member} />
         </span>
       ),
     },
