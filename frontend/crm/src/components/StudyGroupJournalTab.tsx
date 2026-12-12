@@ -452,7 +452,7 @@ export function StudyGroupJournalTab({
               <tr className="border-b border-[#ebe8df] bg-[#faf9f5]">
                 <th
                   rowSpan={3}
-                  className="sticky left-0 z-10 min-w-[200px] border-r border-[#ebe8df] bg-[#faf9f5] px-4 py-2 text-[12px] font-medium text-[#718096]"
+                  className="sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-[#faf9f5] px-4 py-2 text-[12px] font-medium text-[#718096]"
                 >
                   Ученик
                 </th>
@@ -537,7 +537,7 @@ export function StudyGroupJournalTab({
             <tbody className="divide-y divide-[#ebe8df]">
               {students.map((student) => (
                 <tr key={student.client_id} className="hover:bg-[#faf9f5]/70">
-                  <td className="sticky left-0 z-10 border-r border-[#ebe8df] bg-white px-4 py-2.5">
+                  <td className="sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-white px-4 py-2.5">
                     <div className="text-[14px] font-medium text-[#1a202c]">
                       <PersonShortName name={student.full_name} />
                     </div>
@@ -626,7 +626,7 @@ export function StudyGroupJournalTab({
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[#ebe8df] bg-[#faf9f5]">
-                <th className="sticky left-0 z-10 min-w-[200px] border-r border-[#ebe8df] bg-[#faf9f5] px-4 py-2.5 text-[12px] font-medium text-[#718096]">
+                <th className="sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-[#faf9f5] px-4 py-2.5 text-[12px] font-medium text-[#718096]">
                   Ученик
                 </th>
                 {lessons.map((lesson) => {
@@ -653,7 +653,7 @@ export function StudyGroupJournalTab({
             <tbody className="divide-y divide-[#ebe8df]">
               {students.map((student) => (
                 <tr key={student.client_id} className="hover:bg-[#faf9f5]/70">
-                  <td className="sticky left-0 z-10 border-r border-[#ebe8df] bg-white px-4 py-3">
+                  <td className="sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-white px-4 py-3">
                     <div className="text-[14px] font-medium text-[#1a202c]">
                       <PersonShortName name={student.full_name} />
                     </div>
