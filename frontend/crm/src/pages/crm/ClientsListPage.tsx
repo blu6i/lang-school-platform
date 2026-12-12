@@ -26,6 +26,7 @@ import {
   DialogTitle,
   FilterChip,
   getClientGroups,
+  getClientLifecycleBadge,
   getClients,
   IconButton,
   MultiSelectFilterField,
@@ -180,12 +181,10 @@ export function ClientsListPage() {
     {
       key: "status",
       header: "Статус",
-      render: (row) => (
-        <StatusBadge
-          status={row.lifecycle_status === "active" ? "active" : "archived"}
-          label={row.lifecycle_status === "active" ? "Активный" : "В архиве"}
-        />
-      ),
+      render: (row) => {
+        const badge = getClientLifecycleBadge(row.lifecycle_status);
+        return <StatusBadge status={badge.status} label={badge.label} />;
+      },
     },
     {
       key: "actions",

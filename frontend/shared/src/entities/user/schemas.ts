@@ -8,7 +8,12 @@ export const UserRoleSchema = z.enum([
   "user",
 ]);
 
-export const ClientLifecycleStatusSchema = z.enum(["active", "archived"]);
+export const ClientLifecycleStatusSchema = z.enum([
+  "lead",
+  "active",
+  "alumni",
+  "archived",
+]);
 
 export const UserSchema = z.object({
   id: z.number(),

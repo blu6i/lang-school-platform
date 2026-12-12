@@ -32,6 +32,7 @@ import {
   formatPhoneDisplay,
   getClientById,
   getClientContracts,
+  getClientLifecycleBadge,
   IconButton,
   Input,
   normalizePhone,
@@ -321,10 +322,10 @@ export function ClientDetailPage() {
           <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
             {fullName}
           </h1>
-          <StatusBadge
-            status={client.lifecycle_status === "active" ? "active" : "archived"}
-            label={client.lifecycle_status === "active" ? "Активный" : "В архиве"}
-          />
+          {(() => {
+            const badge = getClientLifecycleBadge(client.lifecycle_status);
+            return <StatusBadge status={badge.status} label={badge.label} />;
+          })()}
           <StatusBadge
             status={client.category === "child" ? "open_set" : "draft"}
             showLeadingIcon={false}

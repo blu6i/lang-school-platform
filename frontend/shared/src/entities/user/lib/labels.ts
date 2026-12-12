@@ -40,5 +40,11 @@ export function getClientLifecycleBadge(
   if (status === "archived") {
     return { status: "archived", label: "В архиве" };
   }
+  if (status === "alumni") {
+    return { status: "completed", label: "Выпускник" };
+  }
+  if (status === "lead") {
+    return { status: "in_progress", label: "Новый" };
+  }
   return { status: "draft", label: "Черновик" };
 }

@@ -620,6 +620,13 @@ def enroll_application_client(
             application.target_group = target_group
             application.save(update_fields=["target_group"])
 
+        if target_client.lifecycle_status in (
+            ClientLifecycleStatus.LEAD,
+            ClientLifecycleStatus.ALUMNI,
+        ):
+            target_client.lifecycle_status = ClientLifecycleStatus.ACTIVE
+            target_client.save(update_fields=["lifecycle_status", "updated_at"])
+
         GroupApplicationAudit.objects.create(
             application=application,
             previous_status=application.current_status,
