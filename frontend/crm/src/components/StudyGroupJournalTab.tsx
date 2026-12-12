@@ -239,6 +239,7 @@ export function StudyGroupJournalTab({
   const [hoveredCell, setHoveredCell] = React.useState<{
     clientId: number;
     scheduleId: number;
+    subColKey?: string;
   } | null>(null);
 
   const dateFrom = dateRange.start ? toIsoDateLocal(dateRange.start) : undefined;
@@ -464,36 +465,21 @@ export function StudyGroupJournalTab({
                   const colSpan =
                     1 + lesson.homeworks.length + lesson.checkpoints.length;
                   const isFocused = focusScheduleId === lesson.schedule_id;
-                  const isHoveredCol = hoveredCell?.scheduleId === lesson.schedule_id;
                   return (
                     <th
                       key={lesson.schedule_id}
                       ref={isFocused ? focusedHeaderRef : undefined}
                       colSpan={colSpan}
                       className={
-                        isHoveredCol
-                          ? "border-r border-[#ebe8df] border-b-2 border-b-[#2d5a4c] bg-[#eaf7f0] px-2 py-1.5 text-center transition-colors last:border-r-0"
-                          : isFocused
-                            ? "border-r border-[#2d5a4c] bg-[#dff0e8] px-2 py-1.5 text-center ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
-                            : "border-r border-[#ebe8df] px-2 py-1.5 text-center transition-colors last:border-r-0"
+                        isFocused
+                          ? "border-r border-[#2d5a4c] bg-[#dff0e8] px-2 py-1.5 text-center ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
+                          : "border-r border-[#ebe8df] px-2 py-1.5 text-center last:border-r-0"
                       }
                     >
-                      <div
-                        className={
-                          isHoveredCol
-                            ? "text-[12px] font-semibold text-[#1e6b47]"
-                            : "text-[12px] font-semibold text-[#1a202c]"
-                        }
-                      >
+                      <div className="text-[12px] font-semibold text-[#1a202c]">
                         Ур. {lesson.lesson_number ?? "—"}
                       </div>
-                      <div
-                        className={
-                          isHoveredCol
-                            ? "text-[11px] font-medium text-[#1e6b47]"
-                            : "text-[11px] font-normal text-[#718096]"
-                        }
-                      >
+                      <div className="text-[11px] font-normal text-[#718096]">
                         {formatShortDayMonth(lesson.scheduled_start_at)}
                       </div>
                     </th>
@@ -526,31 +512,60 @@ export function StudyGroupJournalTab({
                 ))}
               </tr>
               <tr className="border-b border-[#ebe8df] bg-[#faf9f5]">
-                {lessons.map((lesson) => (
-                  <React.Fragment key={lesson.schedule_id}>
-                    <th className="border-r border-[#ebe8df] px-2 py-1 text-center text-[11px] text-[#1e6b4d]">
-                      1
-                    </th>
-                    {lesson.homeworks.map((hw, idx) => (
+                {lessons.map((lesson) => {
+                  const isLessonHovered =
+                    hoveredCell?.scheduleId === lesson.schedule_id &&
+                    hoveredCell?.subColKey === "lesson";
+                  return (
+                    <React.Fragment key={lesson.schedule_id}>
                       <th
-                        key={hw.id}
-                        title={hw.title}
-                        className="border-r border-[#ebe8df] px-2 py-1 text-center text-[11px] text-[#205ca3]"
+                        className={
+                          isLessonHovered
+                            ? "border-r border-[#ebe8df] bg-[#d6ede2] px-2 py-1 text-center text-[11px] font-bold text-[#1e6b4d] shadow-[inset_0_-2px_0_0_#2d5a4c] transition-colors"
+                            : "border-r border-[#ebe8df] bg-[#ebf5f0]/60 px-2 py-1 text-center text-[11px] font-medium text-[#1e6b4d] transition-colors"
+                        }
                       >
-                        {idx + 1}
+                        1
                       </th>
-                    ))}
-                    {lesson.checkpoints.map((cp, idx) => (
-                      <th
-                        key={cp.id}
-                        title={cp.title}
-                        className="border-r border-[#ebe8df] px-2 py-1 text-center text-[11px] text-[#b86b1b] last:border-r-0"
-                      >
-                        {idx + 1}
-                      </th>
-                    ))}
-                  </React.Fragment>
-                ))}
+                      {lesson.homeworks.map((hw, idx) => {
+                        const isHwHovered =
+                          hoveredCell?.scheduleId === lesson.schedule_id &&
+                          hoveredCell?.subColKey === `hw-${hw.id}`;
+                        return (
+                          <th
+                            key={hw.id}
+                            title={hw.title}
+                            className={
+                              isHwHovered
+                                ? "border-r border-[#ebe8df] bg-[#dbe9fa] px-2 py-1 text-center text-[11px] font-bold text-[#205ca3] shadow-[inset_0_-2px_0_0_#2d5a4c] transition-colors"
+                                : "border-r border-[#ebe8df] bg-[#eef4fb]/60 px-2 py-1 text-center text-[11px] font-medium text-[#205ca3] transition-colors"
+                            }
+                          >
+                            {idx + 1}
+                          </th>
+                        );
+                      })}
+                      {lesson.checkpoints.map((cp, idx) => {
+                        const isCpHovered =
+                          hoveredCell?.scheduleId === lesson.schedule_id &&
+                          hoveredCell?.subColKey === `cp-${cp.id}`;
+                        return (
+                          <th
+                            key={cp.id}
+                            title={cp.title}
+                            className={
+                              isCpHovered
+                                ? "border-r border-[#ebe8df] bg-[#fae8d2] px-2 py-1 text-center text-[11px] font-bold text-[#b86b1b] shadow-[inset_0_-2px_0_0_#2d5a4c] transition-colors last:border-r-0"
+                                : "border-r border-[#ebe8df] bg-[#fdf6ed]/60 px-2 py-1 text-center text-[11px] font-medium text-[#b86b1b] transition-colors last:border-r-0"
+                            }
+                          >
+                            {idx + 1}
+                          </th>
+                        );
+                      })}
+                    </React.Fragment>
+                  );
+                })}
               </tr>
             </thead>
             <tbody
@@ -564,14 +579,14 @@ export function StudyGroupJournalTab({
                   <td
                     className={
                       isHoveredRow
-                        ? "sticky left-0 z-10 w-px whitespace-nowrap border-r-2 border-r-[#2d5a4c] bg-[#eaf7f0] px-4 py-2.5 transition-colors"
+                        ? "sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-[#eaf7f0] px-4 py-2.5 shadow-[inset_-2px_0_0_0_#2d5a4c] transition-colors"
                         : "sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-white px-4 py-2.5 transition-colors"
                     }
                   >
                     <div
                       className={
                         isHoveredRow
-                          ? "text-[14px] font-semibold text-[#1e6b47]"
+                          ? "text-[14px] font-medium text-[#1e6b47]"
                           : "text-[14px] font-medium text-[#1a202c]"
                       }
                     >
@@ -580,7 +595,7 @@ export function StudyGroupJournalTab({
                     <div
                       className={
                         isHoveredRow
-                          ? "text-[12px] font-medium text-[#1e6b47]"
+                          ? "text-[12px] text-[#1e6b47]"
                           : "text-[12px] text-[#718096]"
                       }
                     >
@@ -590,15 +605,16 @@ export function StudyGroupJournalTab({
                   </td>
                   {lessons.map((lesson) => {
                     const cell = student.cells[String(lesson.schedule_id)];
-                    const handleHover = () =>
+                    const handleHover = (subColKey: string) =>
                       setHoveredCell({
                         clientId: student.client_id,
                         scheduleId: lesson.schedule_id,
+                        subColKey,
                       });
                     return (
                       <React.Fragment key={lesson.schedule_id}>
                         <td
-                          onMouseEnter={handleHover}
+                          onMouseEnter={() => handleHover("lesson")}
                           className="border-r border-[#ebe8df] p-1 text-center"
                         >
                           {renderGradeCell(
@@ -622,7 +638,7 @@ export function StudyGroupJournalTab({
                           return (
                             <td
                               key={hw.id}
-                              onMouseEnter={handleHover}
+                              onMouseEnter={() => handleHover(`hw-${hw.id}`)}
                               className="border-r border-[#ebe8df] p-1 text-center"
                             >
                               {renderGradeCell(hwVal, "homework", () =>
@@ -646,7 +662,7 @@ export function StudyGroupJournalTab({
                           return (
                             <td
                               key={cp.id}
-                              onMouseEnter={handleHover}
+                              onMouseEnter={() => handleHover(`cp-${cp.id}`)}
                               className="border-r border-[#ebe8df] p-1 text-center last:border-r-0"
                             >
                               {renderGradeCell(cpVal, "checkpoint", () =>
@@ -691,7 +707,7 @@ export function StudyGroupJournalTab({
                       ref={isFocused ? focusedHeaderRef : undefined}
                       className={
                         isHoveredCol
-                          ? "min-w-[210px] border-r border-[#ebe8df] border-b-2 border-b-[#2d5a4c] bg-[#eaf7f0] px-3 py-2 text-[12px] font-semibold text-[#1e6b47] transition-colors last:border-r-0"
+                          ? "min-w-[210px] border-r border-[#ebe8df] bg-[#eaf7f0] px-3 py-2 text-[12px] font-semibold text-[#1e6b47] shadow-[inset_0_-2px_0_0_#2d5a4c] transition-colors last:border-r-0"
                           : isFocused
                             ? "min-w-[210px] border-r border-[#2d5a4c] bg-[#dff0e8] px-3 py-2 text-[12px] font-semibold text-[#1a202c] ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
                             : "min-w-[210px] border-r border-[#ebe8df] px-3 py-2 text-[12px] font-semibold text-[#1a202c] transition-colors last:border-r-0"
@@ -723,14 +739,14 @@ export function StudyGroupJournalTab({
                   <td
                     className={
                       isHoveredRow
-                        ? "sticky left-0 z-10 w-px whitespace-nowrap border-r-2 border-r-[#2d5a4c] bg-[#eaf7f0] px-4 py-3 transition-colors"
+                        ? "sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-[#eaf7f0] px-4 py-3 shadow-[inset_-2px_0_0_0_#2d5a4c] transition-colors"
                         : "sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-white px-4 py-3 transition-colors"
                     }
                   >
                     <div
                       className={
                         isHoveredRow
-                          ? "text-[14px] font-semibold text-[#1e6b47]"
+                          ? "text-[14px] font-medium text-[#1e6b47]"
                           : "text-[14px] font-medium text-[#1a202c]"
                       }
                     >
@@ -739,7 +755,7 @@ export function StudyGroupJournalTab({
                     <div
                       className={
                         isHoveredRow
-                          ? "text-[12px] font-medium text-[#1e6b47]"
+                          ? "text-[12px] text-[#1e6b47]"
                           : "text-[12px] text-[#718096]"
                       }
                     >
