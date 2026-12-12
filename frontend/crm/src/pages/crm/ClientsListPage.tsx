@@ -178,16 +178,6 @@ export function ClientsListPage() {
       ),
     },
     {
-      key: "pdn",
-      header: "Согласие ПДн",
-      render: (row) => (
-        <StatusBadge
-          status={row.pdn_confirmed ? "active" : "in_progress"}
-          label={row.pdn_confirmed ? "Подписано" : "Ожидает"}
-        />
-      ),
-    },
-    {
       key: "status",
       header: "Статус",
       render: (row) => (
