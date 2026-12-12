@@ -649,7 +649,7 @@ export interface StudyGroupSchedulesTabProps {
   groupId: number;
   isArchived: boolean;
   canManage: boolean;
-  onOpenInJournal: () => void;
+  onOpenInJournal: (scheduleId?: number) => void;
   focusScheduleId?: number | null;
   onFocusScheduleHandled?: () => void;
 }
@@ -1039,7 +1039,10 @@ export function StudyGroupSchedulesTab({
                     </>
                   )}
                 {selectedLesson.status !== "canceled" && (
-                  <Button type="button" onClick={onOpenInJournal}>
+                  <Button
+                    type="button"
+                    onClick={() => onOpenInJournal(selectedLesson.id)}
+                  >
                     Открыть в журнале
                   </Button>
                 )}

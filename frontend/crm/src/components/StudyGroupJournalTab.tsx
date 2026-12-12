@@ -205,17 +205,26 @@ interface CommentTarget {
 
 export interface StudyGroupJournalTabProps {
   groupId: number;
+  initialSearch?: string;
+  onInitialSearchApplied?: () => void;
+  focusScheduleId?: number | null;
 }
 
 /**
  * Вкладка электронного журнала учебной группы с оценками и комментариями по занятиям.
  */
-export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
+export function StudyGroupJournalTab({
+  groupId,
+  initialSearch,
+  onInitialSearchApplied,
+  focusScheduleId = null,
+}: StudyGroupJournalTabProps) {
   const toast = useToast();
   const queryClient = useQueryClient();
 
   const [subTab, setSubTab] = React.useState<JournalSubTab>("grades");
-  const [search, setSearch] = React.useState("");
+  const [search, setSearch] = React.useState(initialSearch ?? "");
+  const focusedHeaderRef = React.useRef<HTMLTableCellElement | null>(null);
   const [dateRange, setDateRange] = React.useState<DateRangeValue>({
     start: null,
     end: null,
@@ -290,6 +299,23 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
   const lessons = journalQuery.data?.lessons ?? [];
   const students: JournalStudentRow[] = journalQuery.data?.students ?? [];
   const isArchived = Boolean(journalQuery.data?.is_archived);
+
+  React.useEffect(() => {
+    if (initialSearch !== undefined) {
+      setSearch(initialSearch);
+      onInitialSearchApplied?.();
+    }
+  }, [initialSearch, onInitialSearchApplied]);
+
+  React.useEffect(() => {
+    if (focusScheduleId && focusedHeaderRef.current) {
+      focusedHeaderRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "center",
+      });
+    }
+  }, [focusScheduleId, lessons.length, subTab]);
 
   const renderGradeCell = (
     val: string | null | undefined,
@@ -433,11 +459,17 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                 {lessons.map((lesson) => {
                   const colSpan =
                     1 + lesson.homeworks.length + lesson.checkpoints.length;
+                  const isFocused = focusScheduleId === lesson.schedule_id;
                   return (
                     <th
                       key={lesson.schedule_id}
+                      ref={isFocused ? focusedHeaderRef : undefined}
                       colSpan={colSpan}
-                      className="border-r border-[#ebe8df] px-2 py-1.5 text-center last:border-r-0"
+                      className={
+                        isFocused
+                          ? "border-r border-[#2d5a4c] bg-[#dff0e8] px-2 py-1.5 text-center ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
+                          : "border-r border-[#ebe8df] px-2 py-1.5 text-center last:border-r-0"
+                      }
                     >
                       <div className="text-[12px] font-semibold text-[#1a202c]">
                         Ур. {lesson.lesson_number ?? "—"}
@@ -597,17 +629,25 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                 <th className="sticky left-0 z-10 min-w-[200px] border-r border-[#ebe8df] bg-[#faf9f5] px-4 py-2.5 text-[12px] font-medium text-[#718096]">
                   Ученик
                 </th>
-                {lessons.map((lesson) => (
-                  <th
-                    key={lesson.schedule_id}
-                    className="min-w-[210px] border-r border-[#ebe8df] px-3 py-2 text-[12px] font-semibold text-[#1a202c] last:border-r-0"
-                  >
-                    <div>Ур. {lesson.lesson_number ?? "—"}</div>
-                    <div className="text-[11px] font-normal text-[#718096]">
-                      {formatShortDayMonth(lesson.scheduled_start_at)}
-                    </div>
-                  </th>
-                ))}
+                {lessons.map((lesson) => {
+                  const isFocused = focusScheduleId === lesson.schedule_id;
+                  return (
+                    <th
+                      key={lesson.schedule_id}
+                      ref={isFocused ? focusedHeaderRef : undefined}
+                      className={
+                        isFocused
+                          ? "min-w-[210px] border-r border-[#2d5a4c] bg-[#dff0e8] px-3 py-2 text-[12px] font-semibold text-[#1a202c] ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
+                          : "min-w-[210px] border-r border-[#ebe8df] px-3 py-2 text-[12px] font-semibold text-[#1a202c] last:border-r-0"
+                      }
+                    >
+                      <div>Ур. {lesson.lesson_number ?? "—"}</div>
+                      <div className="text-[11px] font-normal text-[#718096]">
+                        {formatShortDayMonth(lesson.scheduled_start_at)}
+                      </div>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#ebe8df]">

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Archive, ArrowRight, ArrowRightLeft, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Archive, ArrowRight, ArrowRightLeft, BookOpen, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { StudyGroupJournalTab } from "../../components/StudyGroupJournalTab";
 import { StudyGroupSchedulesTab } from "../../components/StudyGroupSchedulesTab";
@@ -57,6 +57,12 @@ export function StudyGroupDetailPage() {
   const [focusScheduleId, setFocusScheduleId] = React.useState<number | null>(
     null,
   );
+  const [journalFocusScheduleId, setJournalFocusScheduleId] = React.useState<
+    number | null
+  >(null);
+  const [journalInitialSearch, setJournalInitialSearch] = React.useState<
+    string | undefined
+  >(undefined);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [enrollmentModalMode, setEnrollmentModalMode] = React.useState<
     "open" | "close" | null
@@ -252,44 +258,23 @@ export function StudyGroupDetailPage() {
         />
       ),
     },
-    ...(isCompleted
-      ? [
-          {
-            key: "certificates",
-            header: "Сертификаты",
-            render: (row: GroupMemberItem) => (
-              <Link
-                to={`/clients/${row.client_id}?tab=certificates&groupId=${groupId}`}
-                onClick={(e) => e.stopPropagation()}
-                className="text-[13px] font-medium text-[var(--brand-primary,#2d5a4c)] hover:underline"
-              >
-                Открыть →
-              </Link>
-            ),
-          },
-        ]
-      : []),
-    ...(canManage && !isArchived && !isCompleted
-      ? [
-          {
-            key: "actions",
-            header: "Действия",
-            widthMode: "hug" as const,
-            align: "right" as const,
-            render: (row: GroupMemberItem) => (
-              <RowActionsTrigger
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMemberActionsMenu({
-                    member: row,
-                    anchorEl: e.currentTarget,
-                  });
-                }}
-              />
-            ),
-          },
-        ]
-      : []),
+    {
+      key: "actions",
+      header: "Действия",
+      widthMode: "hug",
+      align: "right",
+      render: (row) => (
+        <RowActionsTrigger
+          onClick={(e) => {
+            e.stopPropagation();
+            setMemberActionsMenu({
+              member: row,
+              anchorEl: e.currentTarget,
+            });
+          }}
+        />
+      ),
+    },
   ];
 
   return (
@@ -660,13 +645,24 @@ export function StudyGroupDetailPage() {
           groupId={groupId}
           isArchived={isArchived || isCompleted}
           canManage={canManage}
-          onOpenInJournal={() => setActiveTab("journal")}
+          onOpenInJournal={(scheduleId) => {
+            setJournalInitialSearch("");
+            setJournalFocusScheduleId(scheduleId ?? null);
+            setActiveTab("journal");
+          }}
           focusScheduleId={focusScheduleId}
           onFocusScheduleHandled={() => setFocusScheduleId(null)}
         />
       )}
 
-      {activeTab === "journal" && <StudyGroupJournalTab groupId={groupId} />}
+      {activeTab === "journal" && (
+        <StudyGroupJournalTab
+          groupId={groupId}
+          initialSearch={journalInitialSearch}
+          onInitialSearchApplied={() => setJournalInitialSearch(undefined)}
+          focusScheduleId={journalFocusScheduleId}
+        />
+      )}
 
       <AnchoredDropdown
         open={Boolean(memberActionsMenu)}
@@ -680,10 +676,27 @@ export function StudyGroupDetailPage() {
             onClose={() => setMemberActionsMenu(null)}
             actions={[
               {
+                id: "journal",
+                label: "В журнал",
+                icon: <BookOpen className="h-4 w-4" />,
+                onClick: () => {
+                  const target = memberActionsMenu.member;
+                  setMemberActionsMenu(null);
+                  setJournalFocusScheduleId(null);
+                  setJournalInitialSearch(target.full_name);
+                  setActiveTab("journal");
+                },
+              },
+              {
                 id: "remove",
                 label: "Исключить из группы",
                 icon: <Trash2 className="h-4 w-4" />,
                 variant: "danger",
+                disabled:
+                  !canManage ||
+                  isArchived ||
+                  isCompleted ||
+                  !memberActionsMenu.member.is_active,
                 onClick: () => {
                   const target = memberActionsMenu.member;
                   setMemberActionsMenu(null);
