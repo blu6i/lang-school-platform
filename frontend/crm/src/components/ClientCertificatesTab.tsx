@@ -417,7 +417,7 @@ export function ClientCertificatesTab({
         align="right"
       >
         {downloadMenu && (
-          <div className="flex w-[260px] flex-col py-1">
+          <div className="flex w-[260px] flex-col rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] py-1 shadow-[0px_8px_24px_0px_rgba(26,31,43,0.12)]">
             <button
               type="button"
               onClick={() => void handleDownloadPdf(downloadMenu.cert, false)}
@@ -446,7 +446,7 @@ export function ClientCertificatesTab({
         align="right"
       >
         {actionsMenu && (
-          <div className="flex w-[270px] flex-col py-1">
+          <div className="flex w-[270px] flex-col rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] py-1 shadow-[0px_8px_24px_0px_rgba(26,31,43,0.12)]">
             <button
               type="button"
               onClick={() => {
