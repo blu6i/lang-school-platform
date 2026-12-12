@@ -3,6 +3,10 @@
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from src.education.certificate_services import (
+    is_journal_deadline_passed,
+    sync_client_certificate_for_group,
+)
 from src.education.group_services import GroupConflictError
 from src.education.models import (
     AttendanceStatus,
@@ -23,7 +27,7 @@ from src.education.models import (
     StudyGroup,
     StudyGroupLifecycleStatus,
 )
-from src.users.models import ClientProfile, EmployeeProfile
+from src.users.models import ClientProfile, EmployeeProfile, EmployeeRole
 
 VALID_NUMERIC_GRADES = {"2", "3", "4", "5"}
 VALID_LESSON_SYMBOLS = {GradeSpecialSymbol.N, GradeSpecialSymbol.U}
@@ -87,6 +91,7 @@ def _assert_group_and_entities(
     group: StudyGroup,
     schedule: Schedule,
     client: ClientProfile,
+    actor_employee: EmployeeProfile | None = None,
 ) -> None:
     """
     Проверяет допустимость изменения журнала для группы, занятия и ученика.
@@ -95,9 +100,10 @@ def _assert_group_and_entities(
         group (StudyGroup): Учебная группа.
         schedule (Schedule): Занятие в расписании группы.
         client (ClientProfile): Профиль ученика.
+        actor_employee (EmployeeProfile | None): Сотрудник, вносящий изменение.
 
     Raises:
-        GroupConflictError: Если учебная группа находится в архиве.
+        GroupConflictError: Если учебная группа в архиве или истёк дедлайн 00:00.
         ValidationError: Если занятие неактивно/чужое или ученик не состоит в группе.
     """
     if group.lifecycle_status == StudyGroupLifecycleStatus.ARCHIVED:
@@ -106,6 +112,13 @@ def _assert_group_and_entities(
         raise ValidationError({"schedule_id": "Занятие не относится к активному расписанию группы."})
     if not GroupMember.objects.filter(group=group, client=client, is_active=True).exists():
         raise ValidationError({"client_id": "Ученик не состоит в данной учебной группе."})
+    if actor_employee is not None and actor_employee.role != EmployeeRole.ADMIN:
+        user = getattr(actor_employee, "user", None)
+        if not (user and user.is_superuser) and is_journal_deadline_passed(schedule):
+            raise GroupConflictError(
+                "Срок заполнения ведомости истёк (до 00:00 следующего дня). "
+                "Изменения возможны только через руководителя."
+            )
 
 
 @transaction.atomic
@@ -136,8 +149,66 @@ def set_journal_grade(
         dict[str, object]: Итоговое состояние оценки и выполненное действие.
     """
     locked_group = StudyGroup.objects.select_for_update().get(pk=group.pk)
-    _assert_group_and_entities(group=locked_group, schedule=schedule, client=client)
+    _assert_group_and_entities(
+        group=locked_group,
+        schedule=schedule,
+        client=client,
+        actor_employee=actor_employee,
+    )
 
+    result = _apply_journal_grade(
+        group=locked_group,
+        schedule=schedule,
+        client=client,
+        target_type=target_type,
+        target_id=target_id,
+        raw_value=raw_value,
+        description=description,
+        actor_employee=actor_employee,
+    )
+    if locked_group.lifecycle_status == StudyGroupLifecycleStatus.COMPLETED:
+        last_schedule = (
+            Schedule.objects.filter(group=locked_group)
+            .exclude(status=ScheduleStatus.CANCELED)
+            .order_by("-scheduled_start_at", "-id")
+            .first()
+        )
+        if last_schedule is None or is_journal_deadline_passed(last_schedule):
+            sync_client_certificate_for_group(
+                group=locked_group,
+                client=client,
+                actor_employee=actor_employee,
+                revoke_reason="Пересчёт по журналу",
+            )
+    return result
+
+
+def _apply_journal_grade(
+    *,
+    group: StudyGroup,
+    schedule: Schedule,
+    client: ClientProfile,
+    target_type: str,
+    target_id: int | None,
+    raw_value: str | None,
+    description: str,
+    actor_employee: EmployeeProfile | None,
+) -> dict[str, object]:
+    """Применяет изменение оценки и записывает аудит в транзакции.
+
+    Args:
+        group (StudyGroup): Заблокированная учебная группа.
+        schedule (Schedule): Занятие в расписании.
+        client (ClientProfile): Профиль ученика.
+        target_type (str): Тип ячейки (`lesson`, `homework`, `checkpoint`).
+        target_id (int | None): ID ДЗ или КТ.
+        raw_value (str | None): Новое значение.
+        description (str): Причина изменения.
+        actor_employee (EmployeeProfile | None): Сотрудник.
+
+    Returns:
+        dict[str, object]: Итоговое состояние оценки и выполненное действие.
+    """
     grade_num, symbol, is_clear = _parse_grade_input(
         target_type=target_type,
         raw_value=raw_value,
@@ -352,6 +423,7 @@ def set_journal_comment(
     schedule: Schedule,
     client: ClientProfile,
     comment: str,
+    actor_employee: EmployeeProfile | None = None,
 ) -> ElectronicJournal:
     """
     Сохраняет комментарий преподавателя к уроку для конкретного ученика.
@@ -361,12 +433,18 @@ def set_journal_comment(
         schedule (Schedule): Занятие в расписании группы.
         client (ClientProfile): Профиль ученика группы.
         comment (str): Текст комментария преподавателя.
+        actor_employee (EmployeeProfile | None): Сотрудник, сохранивший комментарий.
 
     Returns:
         ElectronicJournal: Обновлённая или созданная запись электронного журнала.
     """
     locked_group = StudyGroup.objects.select_for_update().get(pk=group.pk)
-    _assert_group_and_entities(group=locked_group, schedule=schedule, client=client)
+    _assert_group_and_entities(
+        group=locked_group,
+        schedule=schedule,
+        client=client,
+        actor_employee=actor_employee,
+    )
 
     journal, _ = ElectronicJournal.objects.select_for_update().get_or_create(
         schedule=schedule,

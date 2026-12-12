@@ -322,6 +322,7 @@ class GroupJournalCommentView(APIView):
                 schedule=data["schedule"],
                 client=data["client"],
                 comment=data.get("comment", ""),
+                actor_employee=getattr(request.user, "employee_profile", None),
             )
         except GroupConflictError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)

@@ -3,6 +3,7 @@
 from django.core.management.base import BaseCommand
 from django.db import connection
 
+from src.education.certificate_services import finalize_expired_journals
 from src.education.group_services import sync_study_group_lifecycles
 
 # Уникальный ключ advisory-блокировки PostgreSQL для предотвращения наложения запусков
@@ -23,9 +24,9 @@ class Command(BaseCommand):
         """
         parser.add_argument(
             "--mode",
-            choices=("all", "start", "complete"),
+            choices=("all", "start", "complete", "finalize"),
             default="all",
-            help="Режим: start (в 06:00), complete (после последнего урока) или all.",
+            help="Режим: start (06:00), complete (после урока), finalize (ведомости 00:00) или all.",
         )
 
     def handle(self, *args, **options) -> None:
@@ -39,6 +40,24 @@ class Command(BaseCommand):
         mode: str = options["mode"]
         transition_start = mode in ("all", "start")
         transition_complete = mode in ("all", "complete")
+        run_finalize = mode in ("all", "finalize")
+
+        def _execute() -> tuple[dict[str, int], dict[str, int]]:
+            """Выполняет синхронизацию статусов групп и финализацию ведомостей.
+
+            Returns:
+                Кортеж словарей со счётчиками переходов и финализации.
+            """
+            lifecycle_res = sync_study_group_lifecycles(
+                transition_start=transition_start,
+                transition_complete=transition_complete,
+            )
+            finalize_res = (
+                finalize_expired_journals()
+                if run_finalize
+                else {"auto_filled_entries": 0, "issued_certificates": 0}
+            )
+            return lifecycle_res, finalize_res
 
         if connection.vendor == "postgresql":
             with connection.cursor() as cursor:
@@ -50,22 +69,18 @@ class Command(BaseCommand):
                 )
                 return
             try:
-                result = sync_study_group_lifecycles(
-                    transition_start=transition_start,
-                    transition_complete=transition_complete,
-                )
+                result, finalize_result = _execute()
             finally:
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT pg_advisory_unlock(%s)", [_ADVISORY_LOCK_ID])
         else:
-            result = sync_study_group_lifecycles(
-                transition_start=transition_start,
-                transition_complete=transition_complete,
-            )
+            result, finalize_result = _execute()
 
         self.stdout.write(
             self.style.SUCCESS(
                 f"Синхронизация завершена (mode={mode}): "
-                f"переведено в обучение={result['started']}, завершено={result['completed']}."
+                f"переведено в обучение={result['started']}, завершено={result['completed']}, "
+                f"автозаполнено={finalize_result['auto_filled_entries']}, "
+                f"выдано сертификатов={finalize_result['issued_certificates']}."
             )
         )

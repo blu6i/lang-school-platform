@@ -1,6 +1,6 @@
 """Сервисный слой состава учебной группы, расписания и переноса занятий."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -11,6 +11,7 @@ from src.dictionaries.models import (
     Classroom,
     ClassroomUnavailabilityAudit,
 )
+from src.education.certificate_services import sync_group_end_date_from_schedules
 from src.education.group_services import (
     WEEKDAY_SHORT_RU,
     GroupConflictError,
@@ -406,10 +407,19 @@ def reschedule_lesson(
     tz = timezone.get_current_timezone()
     new_start = timezone.make_aware(datetime.combine(target_date, bell_slot.start_time), tz)
     new_end = timezone.make_aware(datetime.combine(target_date, bell_slot.end_time), tz)
+    now = timezone.now()
     was_canceled = locked.status == ScheduleStatus.CANCELED
-    if was_canceled and new_start <= timezone.now():
+    if new_start <= now:
         raise ValidationError(
-            {"date": "Нельзя восстановить отменённое занятие на прошедшую дату и время."}
+            {"date": "Нельзя перенести занятие на прошедшую дату и время."}
+        )
+    if new_start - now < timedelta(hours=24):
+        raise ValidationError(
+            {"date": "Запрещено переносить занятие менее чем за 24 часа до нового времени."}
+        )
+    if not was_canceled and locked.scheduled_start_at - now < timedelta(hours=24):
+        raise ValidationError(
+            {"date": "Запрещено переносить занятие менее чем за 24 часа до его начала."}
         )
 
     collision_result = check_single_schedule_collisions(
@@ -464,6 +474,7 @@ def reschedule_lesson(
         description=description.strip(),
         changed_employee=actor_employee,
     )
+    sync_group_end_date_from_schedules(locked.group)
     if locked.group.lifecycle_status == StudyGroupLifecycleStatus.ACTIVE:
         notify_study_group_schedule_changed()
     return locked
