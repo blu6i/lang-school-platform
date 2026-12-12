@@ -16,7 +16,11 @@ from src.users.models import (
     PersonContact,
     User,
 )
-from src.users.services import calculate_age
+from src.users.services import (
+    calculate_age,
+    can_show_certificate_public_name,
+    has_active_consent,
+)
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -346,6 +350,8 @@ class ClientListItemSerializer(serializers.ModelSerializer):
     category = serializers.SerializerMethodField()
     contacts = PersonContactSerializer(source="user.contacts", many=True, read_only=True)
     pdn_confirmed = serializers.SerializerMethodField()
+    certificate_publication_confirmed = serializers.SerializerMethodField()
+    certificate_publication_allowed = serializers.SerializerMethodField()
     groups = serializers.SerializerMethodField()
     groups_count = serializers.SerializerMethodField()
 
@@ -356,13 +362,14 @@ class ClientListItemSerializer(serializers.ModelSerializer):
             "case_number",
             "lifecycle_status",
             "notes",
-            "allow_certificate_public_name",
             "created_at",
             "user",
             "age",
             "category",
             "contacts",
             "pdn_confirmed",
+            "certificate_publication_confirmed",
+            "certificate_publication_allowed",
             "groups",
             "groups_count",
         )
@@ -412,6 +419,28 @@ class ClientListItemSerializer(serializers.ModelSerializer):
             action_type="granted",
             revoked_at__isnull=True,
         ).exists()
+
+    def get_certificate_publication_confirmed(self, obj: ClientProfile) -> bool:
+        """Возвращает признак активного согласия на публикацию ФИО в сертификатах.
+
+        Args:
+            obj (ClientProfile): Профиль клиента.
+
+        Returns:
+            bool: True, если согласие оформлено и не отозвано.
+        """
+        return has_active_consent(obj, ContractType.CERTIFICATE_PUBLICATION)
+
+    def get_certificate_publication_allowed(self, obj: ClientProfile) -> bool:
+        """Возвращает итоговое разрешение публикации ФИО по QR-коду (ПДн + публикация).
+
+        Args:
+            obj (ClientProfile): Профиль клиента.
+
+        Returns:
+            bool: True, если ФИО разрешено отображать при проверке по QR-коду.
+        """
+        return can_show_certificate_public_name(obj)
 
     def get_groups(self, obj: ClientProfile) -> list[dict]:
         """
@@ -546,7 +575,6 @@ class ClientUpdateSerializer(serializers.Serializer):
         required=False,
     )
     notes = serializers.CharField(required=False, allow_blank=True)
-    allow_certificate_public_name = serializers.BooleanField(required=False)
 
 
 class ConfirmPdnSerializer(serializers.Serializer):
@@ -584,10 +612,19 @@ class ClientConsentActionSerializer(serializers.Serializer):
         default="",
     )
     performed_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
-    allow_certificate_public_name = serializers.BooleanField(
+    signer_client_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+
+
+class MyCertificatePublicationActionSerializer(serializers.Serializer):
+    """Сериализатор управления согласием на публикацию ФИО по QR-коду через ПЭП."""
+
+    subject_client_id = serializers.IntegerField(min_value=1)
+    enabled = serializers.BooleanField()
+    pep_code = serializers.CharField(
+        max_length=16,
         required=False,
-        allow_null=True,
-        default=None,
+        allow_blank=True,
+        default="",
     )
 
 

@@ -2,7 +2,11 @@ export type EmployeeRole = "admin" | "manager" | "methodist" | "teacher";
 export type UserRole = EmployeeRole | "student" | "user";
 export type ClientLifecycleStatus = "active" | "archived";
 export type ClientCategory = "adult" | "child";
-export type ContractType = "education" | "pdn" | "marketing";
+export type ContractType =
+  | "education"
+  | "pdn"
+  | "marketing"
+  | "certificate_publication";
 export type ContractStatus = "draft" | "active" | "terminated" | "expired";
 
 export interface PaginatedResponse<T> {
@@ -32,7 +36,8 @@ export interface ClientProfile {
   user: User;
   birth_date?: string | null;
   notes?: string;
-  allow_certificate_public_name?: boolean;
+  certificate_publication_confirmed?: boolean;
+  certificate_publication_allowed?: boolean;
   lifecycle_status?: ClientLifecycleStatus;
 }
 
@@ -105,7 +110,26 @@ export interface ClientConsentActionPayload {
   document_version?: string;
   sign_identifier?: string;
   performed_at?: string | null;
-  allow_certificate_public_name?: boolean;
+  signer_client_id?: number | null;
+}
+
+/** Состояние согласия субъекта на публикацию ФИО в QR-верификации сертификатов. */
+export interface MyCertificatePublicationSubject {
+  client_id: number;
+  full_name: string;
+  is_minor: boolean;
+  pdn_confirmed: boolean;
+  certificate_publication_confirmed: boolean;
+  can_show_public_name: boolean;
+  sign_method: string | null;
+  performed_at: string | null;
+}
+
+/** Входные данные для подписания или отзыва согласия по ПЭП в личном кабинете. */
+export interface MyCertificatePublicationActionPayload {
+  subject_client_id: number;
+  enabled: boolean;
+  pep_code?: string;
 }
 
 export interface ClientRevokeConsentPayload {
@@ -119,7 +143,8 @@ export interface ClientListItem {
   case_number?: string;
   lifecycle_status: ClientLifecycleStatus;
   notes: string;
-  allow_certificate_public_name?: boolean;
+  certificate_publication_confirmed?: boolean;
+  certificate_publication_allowed?: boolean;
   created_at: string;
   user: User;
   age: number | null;
@@ -192,7 +217,6 @@ export interface ClientUpdatePayload {
   primary_phone?: string | null;
   lifecycle_status?: ClientLifecycleStatus;
   notes?: string;
-  allow_certificate_public_name?: boolean;
 }
 
 export interface ConfirmPdnPayload {

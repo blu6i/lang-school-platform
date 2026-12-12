@@ -30,6 +30,7 @@ from src.users.views import (
     ClientRevokeConsentView,
     CurrentUserView,
     LegalDocumentListView,
+    MyCertificatePublicationView,
 )
 
 urlpatterns = [
@@ -52,6 +53,11 @@ urlpatterns = [
     ),
     path("clients/<int:pk>/archive/", ClientArchiveView.as_view(), name="client-archive"),
     path("clients/<int:pk>/groups/", ClientGroupsView.as_view(), name="client-groups"),
+    path(
+        "my-certificate-publication/",
+        MyCertificatePublicationView.as_view(),
+        name="my-certificate-publication",
+    ),
     path("teachers/", TeacherListCreateView.as_view(), name="teacher-list-create"),
     path("teachers/<int:pk>/", TeacherDetailView.as_view(), name="teacher-detail"),
     path("teachers/<int:pk>/status/", TeacherStatusView.as_view(), name="teacher-status"),

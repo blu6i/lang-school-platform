@@ -74,6 +74,7 @@ from src.users.models import (
     TeacherQualification,
     User,
 )
+from src.users.services import confirm_client_consent
 
 DEMO_PASSWORD = "DemoPassword123!"
 
@@ -478,9 +479,14 @@ class Command(BaseCommand):
             defaults={
                 "case_number": "DEMO-2026-001",
                 "lifecycle_status": ClientLifecycleStatus.ACTIVE,
-                "allow_certificate_public_name": True,
-                "notes": "Согласие на публикацию ФИО в QR-верификации оформлено.",
+                "notes": "Согласие на публикацию ФИО в QR-верификации подписано ПЭП.",
             },
+        )
+        confirm_client_consent(s1, contract_type=ContractType.PDN, sign_method=ConsentSignMethod.SMS_CODE)
+        confirm_client_consent(
+            s1,
+            contract_type=ContractType.CERTIFICATE_PUBLICATION,
+            sign_method=ConsentSignMethod.SMS_CODE,
         )
 
         s2_user = self._get_or_create_user(
@@ -497,10 +503,10 @@ class Command(BaseCommand):
             defaults={
                 "case_number": "DEMO-2026-002",
                 "lifecycle_status": ClientLifecycleStatus.ACTIVE,
-                "allow_certificate_public_name": False,
                 "notes": "Режим без ПДн при проверке сертификата по QR-коду.",
             },
         )
+        confirm_client_consent(s2, contract_type=ContractType.PDN, sign_method=ConsentSignMethod.SMS_CODE)
 
         parent_user = self._get_or_create_user(
             username="demo_parent",
@@ -532,13 +538,18 @@ class Command(BaseCommand):
             defaults={
                 "case_number": "DEMO-2026-004",
                 "lifecycle_status": ClientLifecycleStatus.ACTIVE,
-                "allow_certificate_public_name": False,
             },
         )
         ClientRelationship.objects.get_or_create(
             parent_client=parent,
             child_client=child,
             relation_type=dicts["rel_parent"],
+        )
+        confirm_client_consent(
+            parent,
+            contract_type=ContractType.PDN,
+            subject_client=child,
+            sign_method=ConsentSignMethod.PAPER,
         )
 
         contract, _ = ClientContract.objects.get_or_create(

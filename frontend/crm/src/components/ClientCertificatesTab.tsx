@@ -8,7 +8,9 @@ import {
   ChevronDown,
   Download,
   Eye,
+  Lock,
   RefreshCw,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -16,7 +18,6 @@ import {
   AnchoredDropdown,
   Button,
   type Certificate,
-  Checkbox,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -31,7 +32,6 @@ import {
   reissueCertificate,
   revokeCertificate,
   RowActionsTrigger,
-  updateClient,
   useAuth,
   useToast,
 } from "@lang-school/shared";
@@ -40,7 +40,7 @@ import {
 export interface ClientCertificatesTabProps {
   clientId: number;
   initialGroupId?: number;
-  allowCertificatePublicName?: boolean;
+  certificatePublicationAllowed?: boolean;
 }
 
 /**
@@ -52,7 +52,7 @@ export interface ClientCertificatesTabProps {
 export function ClientCertificatesTab({
   clientId,
   initialGroupId,
-  allowCertificatePublicName = false,
+  certificatePublicationAllowed = false,
 }: ClientCertificatesTabProps) {
   const { hasRole } = useAuth();
   const toast = useToast();
@@ -134,18 +134,6 @@ export function ClientCertificatesTab({
     },
   });
 
-  const privacyMutation = useMutation({
-    mutationFn: (allowed: boolean) =>
-      updateClient(clientId, { allow_certificate_public_name: allowed }),
-    onSuccess: () => {
-      toast.success("Настройка отображения ФИО при проверке по QR-коду обновлена.");
-      void queryClient.invalidateQueries({ queryKey: ["users", "client", clientId] });
-    },
-    onError: (err: unknown) => {
-      toast.error(extractApiError(err, "Не удалось обновить настройку приватности."));
-    },
-  });
-
   const handleOpenPreview = async (cert: Certificate) => {
     setPreviewCert(cert);
     setIsPreviewLoading(true);
@@ -217,16 +205,32 @@ export function ClientCertificatesTab({
         )}
       </div>
 
-      <div className="rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-4 py-3">
-        <Checkbox
-          checked={allowCertificatePublicName}
-          disabled={privacyMutation.isPending}
-          onCheckedChange={(checked) => privacyMutation.mutate(Boolean(checked))}
-          label="Разрешить проверку сертификата по QR-коду с отображением ФИО ученика"
-        />
-        <p className="mt-1 pl-6 text-[12px] text-[var(--text-muted,#718096)]">
-          По умолчанию выключено. Без согласия страница проверки показывает только статус, курс, дату выдачи и реквизиты школы.
-        </p>
+      <div className="flex items-start gap-2.5 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-4 py-3 text-[13px]">
+        {certificatePublicationAllowed ? (
+          <>
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[var(--brand-primary,#2d5a4c)]" />
+            <div className="flex flex-col gap-0.5">
+              <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                Отображение ФИО при проверке по QR-коду разрешено (152-ФЗ)
+              </span>
+              <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                Активно согласие клиента или законного представителя. При отзыве ПДн (152-ФЗ) публикация отключается автоматически.
+              </span>
+            </div>
+          </>
+        ) : (
+          <>
+            <Lock className="mt-0.5 size-4 shrink-0 text-[var(--text-muted,#718096)]" />
+            <div className="flex flex-col gap-0.5">
+              <span className="font-medium text-[var(--text-primary,#1a202c)]">
+                Режим «Без ПДн»: ФИО скрыто при проверке по QR-коду
+              </span>
+              <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                Взрослый клиент или представитель несовершеннолетнего может подписать согласие ПЭП в личном кабинете, либо бумажное заявление во вкладке «Общие сведения и ПДн».
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       {certificatesQuery.isLoading ? (

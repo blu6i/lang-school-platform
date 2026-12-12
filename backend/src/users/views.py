@@ -10,9 +10,17 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.core.pagination import StandardResultsSetPagination
-from src.core.permissions import IsManager
+from src.core.permissions import IsManager, IsStudent
 from src.education.models import GroupMember
-from src.users.models import ClientContract, ClientProfile, LegalDocumentVersion
+from src.users.models import (
+    ClientContract,
+    ClientProfile,
+    ClientRelationship,
+    ConsentSignMethod,
+    ContractConsentAudit,
+    ContractType,
+    LegalDocumentVersion,
+)
 from src.users.serializers import (
     AddChildToParentSerializer,
     ClientConsentActionSerializer,
@@ -27,6 +35,7 @@ from src.users.serializers import (
     ContractConsentAuditSerializer,
     CreateClientSerializer,
     LegalDocumentVersionSerializer,
+    MyCertificatePublicationActionSerializer,
     UserSerializer,
 )
 from src.users.services import (
@@ -34,10 +43,13 @@ from src.users.services import (
     DuplicateClientError,
     PersonInput,
     archive_client_profile,
+    can_show_certificate_public_name,
     confirm_client_consent,
     confirm_client_pdn,
     create_child_for_existing_parent,
     create_client_without_password,
+    has_active_consent,
+    is_minor_client,
     revoke_client_consent,
     update_client_profile,
 )
@@ -511,20 +523,22 @@ class ClientConfirmConsentView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
+        signer_id = data.get("signer_client_id")
+        signer_profile = (
+            get_object_or_404(ClientProfile.objects.select_related("user"), pk=signer_id)
+            if signer_id
+            else client_profile
+        )
         audit = confirm_client_consent(
-            client_profile,
+            signer_profile,
             contract_type=data["contract_type"],
+            subject_client=client_profile,
             sign_method=data["sign_method"],
             document_version=data["document_version"],
             sign_identifier=data.get("sign_identifier", ""),
             performed_at=data.get("performed_at"),
             request=request,
         )
-        if data.get("allow_certificate_public_name") is not None:
-            client_profile.allow_certificate_public_name = bool(
-                data["allow_certificate_public_name"]
-            )
-            client_profile.save(update_fields=["allow_certificate_public_name", "updated_at"])
         return Response(
             ContractConsentAuditSerializer(audit).data,
             status=status.HTTP_201_CREATED,
@@ -566,3 +580,136 @@ class ClientRevokeConsentView(APIView):
             ContractConsentAuditSerializer(revoked, many=True).data,
             status=status.HTTP_200_OK,
         )
+
+
+def _serialize_certificate_publication_subjects(
+    actor_client: ClientProfile,
+) -> list[dict[str, object]]:
+    """Формирует список субъектов ПДн, доступных клиенту/представителю для ПЭП-согласия.
+
+    Args:
+        actor_client (ClientProfile): Авторизованный профиль клиента/родителя.
+
+    Returns:
+        list[dict[str, object]]: Состояния согласий на публикацию ФИО в сертификатах.
+    """
+    subjects: list[ClientProfile] = []
+    if not is_minor_client(actor_client):
+        subjects.append(actor_client)
+    children = [
+        rel.child_client
+        for rel in ClientRelationship.objects.filter(parent_client=actor_client)
+        .select_related("child_client__user")
+        .order_by("id")
+    ]
+    subjects.extend(children)
+
+    rows: list[dict[str, object]] = []
+    for subj in subjects:
+        full_name = " ".join(
+            part
+            for part in (
+                subj.user.last_name,
+                subj.user.first_name,
+                subj.user.middle_name,
+            )
+            if part
+        )
+        latest_audit = (
+            ContractConsentAudit.objects.filter(
+                contract__subject_client=subj,
+                contract__contract_type=ContractType.CERTIFICATE_PUBLICATION,
+                action_type="granted",
+                revoked_at__isnull=True,
+            )
+            .order_by("-performed_at", "-id")
+            .first()
+        )
+        rows.append(
+            {
+                "client_id": subj.id,
+                "full_name": full_name or subj.case_number,
+                "is_minor": is_minor_client(subj),
+                "pdn_confirmed": has_active_consent(subj, ContractType.PDN),
+                "certificate_publication_confirmed": latest_audit is not None,
+                "can_show_public_name": can_show_certificate_public_name(subj),
+                "sign_method": latest_audit.sign_method if latest_audit else None,
+                "performed_at": latest_audit.performed_at.isoformat() if latest_audit else None,
+            }
+        )
+    return rows
+
+
+class MyCertificatePublicationView(APIView):
+    """Управление согласием на публикацию ФИО в QR-верификации через ПЭП (152-ФЗ)."""
+
+    permission_classes = (IsStudent,)
+
+    def get(self, request: Request) -> Response:
+        """Возвращает доступных для управления субъектов (взрослого клиента и/или детей).
+
+        Args:
+            request (Request): Входящий HTTP-запрос клиентского портала.
+
+        Returns:
+            Response: Список субъектов и статусов их согласий.
+        """
+        actor_client: ClientProfile = request.user.client_profile
+        return Response(_serialize_certificate_publication_subjects(actor_client))
+
+    def post(self, request: Request) -> Response:
+        """Подписывает или отзывает согласие на публикацию ФИО по ПЭП (63-ФЗ / 152-ФЗ).
+
+        Args:
+            request (Request): Входящий HTTP-запрос с `subject_client_id`, `enabled`, `pep_code`.
+
+        Returns:
+            Response: Обновлённый список субъектов и статусов согласий.
+        """
+        actor_client: ClientProfile = request.user.client_profile
+        serializer = MyCertificatePublicationActionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        subject = get_object_or_404(
+            ClientProfile.objects.select_related("user"),
+            pk=data["subject_client_id"],
+        )
+        is_own = subject.id == actor_client.id
+        is_child = ClientRelationship.objects.filter(
+            parent_client=actor_client,
+            child_client=subject,
+        ).exists()
+        if not (is_own or is_child):
+            return Response(
+                {"detail": "Нет прав на управление согласием указанного ученика."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if data["enabled"]:
+            pep_code = (data.get("pep_code") or "").strip()
+            if len(pep_code) < 4 or not pep_code.isdigit():
+                return Response(
+                    {"detail": "Введите цифровой код подтверждения ПЭП (4–6 цифр)."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            confirm_client_consent(
+                actor_client,
+                contract_type=ContractType.CERTIFICATE_PUBLICATION,
+                subject_client=subject,
+                sign_method=ConsentSignMethod.SMS_CODE,
+                sign_identifier=actor_client.user.primary_phone
+                or actor_client.user.email
+                or f"client#{actor_client.id}",
+                request=request,
+            )
+        else:
+            revoke_client_consent(
+                actor_client,
+                contract_type=ContractType.CERTIFICATE_PUBLICATION,
+                subject_client=subject,
+                sign_method=ConsentSignMethod.SMS_CODE,
+                request=request,
+            )
+
+        return Response(_serialize_certificate_publication_subjects(actor_client))

@@ -23,6 +23,8 @@ import type {
   ConfirmPdnPayload,
   ContractConsentAudit,
   CreateClientPayload,
+  MyCertificatePublicationActionPayload,
+  MyCertificatePublicationSubject,
   CreateClientResponse,
   LegalDocumentVersion,
   PaginatedResponse,
@@ -247,4 +249,29 @@ export async function revokeClientConsent(
     data,
     `POST /users/clients/${id}/revoke-consent/`,
   );
+}
+
+/** Возвращает список субъектов и статусов согласия на публикацию ФИО в сертификатах. */
+export async function getMyCertificatePublication(): Promise<
+  MyCertificatePublicationSubject[]
+> {
+  const { data } = await apiClient.get<MyCertificatePublicationSubject[]>(
+    "/users/my-certificate-publication/",
+  );
+  return data;
+}
+
+/**
+ * Подписывает или отзывает согласие на публикацию ФИО в QR-верификации по ПЭП.
+ *
+ * @param payload Идентификатор субъекта, целевой статус и код подтверждения ПЭП.
+ */
+export async function updateMyCertificatePublication(
+  payload: MyCertificatePublicationActionPayload,
+): Promise<MyCertificatePublicationSubject[]> {
+  const { data } = await apiClient.post<MyCertificatePublicationSubject[]>(
+    "/users/my-certificate-publication/",
+    payload,
+  );
+  return data;
 }

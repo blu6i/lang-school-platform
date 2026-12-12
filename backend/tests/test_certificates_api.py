@@ -22,10 +22,13 @@ from src.education.models import Certificate, CertificateStatus, StudyGroup, Stu
 from src.users.models import (
     ClientProfile,
     ClientRelationship,
+    ConsentSignMethod,
+    ContractType,
     EmployeeProfile,
     EmployeeRole,
     User,
 )
+from src.users.services import confirm_client_consent, revoke_client_consent
 
 
 def _create_staff(username: str, role: str) -> tuple[User, EmployeeProfile]:
@@ -354,13 +357,34 @@ def test_public_certificate_verification_by_hashed_token() -> None:
     assert "client_id" not in body
     assert "level_code" not in body
 
-    # При явном согласии ФИО отображается
-    client.allow_certificate_public_name = True
-    client.save(update_fields=["allow_certificate_public_name", "updated_at"])
+    # При оформлении ПДн + согласия на публикацию ФИО отображается
+    confirm_client_consent(
+        client,
+        contract_type=ContractType.PDN,
+        sign_method=ConsentSignMethod.SMS_CODE,
+    )
+    confirm_client_consent(
+        client,
+        contract_type=ContractType.CERTIFICATE_PUBLICATION,
+        sign_method=ConsentSignMethod.SMS_CODE,
+    )
     res_public = api.get(f"/api/education/certificates/verify/{cert.verification_token}/")
     assert res_public.status_code == 200
     assert res_public.json()["is_personal_data_hidden"] is False
     assert res_public.json()["student_full_name"] == "Иванов Максим Иванович"
+
+    # При отзыве базового 152-ФЗ (PDN) публикация ФИО автоматически отключается
+    revoke_client_consent(
+        client,
+        contract_type=ContractType.PDN,
+        sign_method=ConsentSignMethod.SMS_CODE,
+    )
+    res_after_pdn_revoke = api.get(
+        f"/api/education/certificates/verify/{cert.verification_token}/"
+    )
+    assert res_after_pdn_revoke.status_code == 200
+    assert res_after_pdn_revoke.json()["is_personal_data_hidden"] is True
+    assert res_after_pdn_revoke.json()["student_full_name"] is None
 
     # Аннулированный сертификат помечается как revoked с причиной
     cert.status = CertificateStatus.REVOKED
@@ -371,3 +395,69 @@ def test_public_certificate_verification_by_hashed_token() -> None:
     assert res_revoked.status_code == 200
     assert res_revoked.json()["status"] == CertificateStatus.REVOKED
     assert res_revoked.json()["revoke_reason"] == "Пересчёт по журналу"
+
+
+@pytest.mark.django_db
+def test_certificate_publication_pep_consent_for_adult_and_minor() -> None:
+    """Проверяет ПЭП-согласие на публикацию ФИО: взрослый сам, за ребёнка — только представитель."""
+    cache.clear()
+    parent_user, parent_client = _create_student("pep_parent", "CASE-PEP-P")
+    child_user, child_client = _create_student("pep_child", "CASE-PEP-CH")
+    child_user.birth_date = date(2014, 5, 10)
+    child_user.save(update_fields=["birth_date"])
+
+    rel_type = RelationType.objects.create(name="Мать")
+    ClientRelationship.objects.create(
+        parent_client=parent_client,
+        child_client=child_client,
+        relation_type=rel_type,
+    )
+    confirm_client_consent(
+        parent_client,
+        contract_type=ContractType.PDN,
+        subject_client=child_client,
+        sign_method=ConsentSignMethod.PAPER,
+    )
+
+    api = APIClient()
+    # Несовершеннолетний не может подписать согласие сам
+    api.force_authenticate(user=child_user)
+    assert api.get("/api/users/my-certificate-publication/").json() == []
+    assert (
+        api.post(
+            "/api/users/my-certificate-publication/",
+            {"subject_client_id": child_client.id, "enabled": True, "pep_code": "1234"},
+            format="json",
+        ).status_code
+        == 400
+    )
+
+    # Представитель может подписать по ПЭП за ребёнка (без кода — 400, с кодом — 200)
+    api.force_authenticate(user=parent_user)
+    assert (
+        api.post(
+            "/api/users/my-certificate-publication/",
+            {"subject_client_id": child_client.id, "enabled": True, "pep_code": ""},
+            format="json",
+        ).status_code
+        == 400
+    )
+    res_grant = api.post(
+        "/api/users/my-certificate-publication/",
+        {"subject_client_id": child_client.id, "enabled": True, "pep_code": "123456"},
+        format="json",
+    )
+    assert res_grant.status_code == 200
+    child_row = next(r for r in res_grant.json() if r["client_id"] == child_client.id)
+    assert child_row["can_show_public_name"] is True
+    assert child_row["sign_method"] == ConsentSignMethod.SMS_CODE
+
+    # Представитель отзывает согласие
+    res_revoke = api.post(
+        "/api/users/my-certificate-publication/",
+        {"subject_client_id": child_client.id, "enabled": False},
+        format="json",
+    )
+    assert res_revoke.status_code == 200
+    child_row_after = next(r for r in res_revoke.json() if r["client_id"] == child_client.id)
+    assert child_row_after["can_show_public_name"] is False

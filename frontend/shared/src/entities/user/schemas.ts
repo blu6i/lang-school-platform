@@ -30,7 +30,8 @@ export const ClientProfileSchema = z.object({
   user: UserSchema,
   birth_date: z.string().nullable().optional(),
   notes: z.string().optional(),
-  allow_certificate_public_name: z.boolean().optional(),
+  certificate_publication_confirmed: z.boolean().optional(),
+  certificate_publication_allowed: z.boolean().optional(),
   lifecycle_status: ClientLifecycleStatusSchema.optional(),
 });
 
@@ -47,7 +48,12 @@ export const ContractConsentAuditSchema = z.object({
   document_effective_from: z.string().nullable().optional(),
 });
 
-export const ContractTypeSchema = z.enum(["education", "pdn", "marketing"]);
+export const ContractTypeSchema = z.enum([
+  "education",
+  "pdn",
+  "marketing",
+  "certificate_publication",
+]);
 export const ContractStatusSchema = z.enum([
   "draft",
   "active",

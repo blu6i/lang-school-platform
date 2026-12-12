@@ -5,6 +5,7 @@ from datetime import date, datetime
 
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 
 from src.core.request_metadata import hash_request_ip
@@ -336,11 +337,6 @@ def update_client_profile(
         if "notes" in validated_data:
             client_profile.notes = validated_data["notes"]
             profile_fields.append("notes")
-        if "allow_certificate_public_name" in validated_data:
-            client_profile.allow_certificate_public_name = validated_data[
-                "allow_certificate_public_name"
-            ]
-            profile_fields.append("allow_certificate_public_name")
         if profile_fields:
             client_profile.save(update_fields=profile_fields)
 
@@ -351,7 +347,58 @@ CONTRACT_TYPE_PREFIXES: dict[str, str] = {
     ContractType.PDN: "ПДн",
     ContractType.EDUCATION: "ОБр",
     ContractType.MARKETING: "Рекл",
+    ContractType.CERTIFICATE_PUBLICATION: "Серт",
 }
+
+
+def is_minor_client(client_profile: ClientProfile) -> bool:
+    """Определяет, является ли клиент несовершеннолетним (младше 18 или с представителем).
+
+    Args:
+        client_profile (ClientProfile): Профиль клиента.
+
+    Returns:
+        bool: True, если клиент несовершеннолетний.
+    """
+    age = calculate_age(client_profile.user.birth_date)
+    if age is not None and age < 18:
+        return True
+    return client_profile.parent_relationships.exists()
+
+
+def has_active_consent(client_profile: ClientProfile, contract_type: str) -> bool:
+    """Проверяет наличие действующего согласия указанного типа для клиента.
+
+    Args:
+        client_profile (ClientProfile): Профиль субъекта ПДн.
+        contract_type (str): Тип согласия из `ContractType`.
+
+    Returns:
+        bool: True, если есть активная запись согласия без отзыва.
+    """
+    return ContractConsentAudit.objects.filter(
+        contract__subject_client=client_profile,
+        contract__contract_type=contract_type,
+        action_type=ConsentActionType.GRANTED,
+        revoked_at__isnull=True,
+    ).exists()
+
+
+def can_show_certificate_public_name(client_profile: ClientProfile) -> bool:
+    """Проверяет, разрешено ли отображать ФИО при проверке сертификата по QR-коду.
+
+    Требуется одновременное наличие действующего базового согласия на обработку ПДн
+    (152-ФЗ) и отдельного согласия на публикацию ФИО в сертификатах.
+
+    Args:
+        client_profile (ClientProfile): Профиль владельца сертификата.
+
+    Returns:
+        bool: True, если ФИО можно показывать на публичной странице проверки.
+    """
+    return has_active_consent(client_profile, ContractType.PDN) and has_active_consent(
+        client_profile, ContractType.CERTIFICATE_PUBLICATION
+    )
 
 
 def generate_contract_number(contract_type: str, year: int | None = None) -> str:
@@ -439,6 +486,32 @@ def confirm_client_consent(
     """
     effective_dt = performed_at or timezone.now()
     target_subject = subject_client or client_profile
+    if contract_type == ContractType.CERTIFICATE_PUBLICATION:
+        if not has_active_consent(target_subject, ContractType.PDN):
+            raise ValidationError(
+                {"detail": "Сначала необходимо оформить базовое согласие на обработку ПДн (152-ФЗ)."}
+            )
+        if is_minor_client(target_subject):
+            if client_profile.id == target_subject.id:
+                raise ValidationError(
+                    {
+                        "detail": (
+                            "Для несовершеннолетнего согласие на публикацию ФИО "
+                            "может подписать только законный представитель."
+                        )
+                    }
+                )
+            if not ClientRelationship.objects.filter(
+                parent_client=client_profile,
+                child_client=target_subject,
+            ).exists():
+                raise ValidationError(
+                    {"detail": "Подписант не является законным представителем ученика."}
+                )
+        elif client_profile.id != target_subject.id:
+            raise ValidationError(
+                {"detail": "Совершеннолетний клиент подписывает согласие самостоятельно."}
+            )
     with transaction.atomic():
         contract = (
             ClientContract.objects.filter(

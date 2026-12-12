@@ -21,6 +21,7 @@ from src.education.certificate_services import reissue_certificate
 from src.education.journal_views import IsManagerOrGroupTeacher, _get_journal_group
 from src.education.models import Certificate, CertificateStatus
 from src.users.models import ClientProfile, ClientRelationship
+from src.users.services import can_show_certificate_public_name
 
 
 class CertificateSerializer(serializers.ModelSerializer):
@@ -93,7 +94,7 @@ class CertificateVerificationSerializer(serializers.ModelSerializer):
         Returns:
             Признак скрытия персональных данных.
         """
-        return not bool(obj.client.allow_certificate_public_name)
+        return not can_show_certificate_public_name(obj.client)
 
     def get_student_full_name(self, obj: Certificate) -> str | None:
         """Возвращает ФИО владельца только при наличии явного согласия на публикацию.
@@ -104,7 +105,7 @@ class CertificateVerificationSerializer(serializers.ModelSerializer):
         Returns:
             ФИО слушателя или `None` в обезличенном режиме.
         """
-        if not obj.client.allow_certificate_public_name:
+        if not can_show_certificate_public_name(obj.client):
             return None
         return obj.student_full_name
 

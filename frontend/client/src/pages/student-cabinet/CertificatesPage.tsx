@@ -1,27 +1,49 @@
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, Award, Calendar, Check, Download, Eye, X } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertCircle,
+  Award,
+  Calendar,
+  Check,
+  Download,
+  Eye,
+  Lock,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import {
   Button,
   type Certificate,
   Dialog,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   downloadCertificatePdf,
   extractApiError,
   formatIsoDateRu,
   getCertificates,
+  getMyCertificatePublication,
   IconButton,
+  Input,
+  type MyCertificatePublicationSubject,
   previewCertificatePng,
+  updateMyCertificatePublication,
   useToast,
 } from "@lang-school/shared";
 
 /** Страница «Мои сертификаты» в личном кабинете ученика и родителя. */
 export function CertificatesPage() {
   const toast = useToast();
+  const queryClient = useQueryClient();
   const [downloadingId, setDownloadingId] = React.useState<number | null>(null);
   const [previewCert, setPreviewCert] = React.useState<Certificate | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = React.useState(false);
+
+  const [pepModalSubject, setPepModalSubject] =
+    React.useState<MyCertificatePublicationSubject | null>(null);
+  const [pepCode, setPepCode] = React.useState("");
 
   React.useEffect(() => {
     return () => {
@@ -34,6 +56,30 @@ export function CertificatesPage() {
   const certificatesQuery = useQuery({
     queryKey: ["client-portal", "certificates"],
     queryFn: getCertificates,
+  });
+
+  const publicationQuery = useQuery({
+    queryKey: ["client-portal", "certificate-publication"],
+    queryFn: getMyCertificatePublication,
+  });
+
+  const publicationMutation = useMutation({
+    mutationFn: updateMyCertificatePublication,
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.enabled
+          ? "Согласие на публикацию ФИО по QR-коду подписано ПЭП."
+          : "Согласие на публикацию ФИО по QR-коду отозвано.",
+      );
+      setPepModalSubject(null);
+      setPepCode("");
+      void queryClient.invalidateQueries({
+        queryKey: ["client-portal", "certificate-publication"],
+      });
+    },
+    onError: (err: unknown) => {
+      toast.error(extractApiError(err, "Не удалось обновить согласие ПЭП."));
+    },
   });
 
   const handleOpenPreview = async (cert: Certificate) => {
@@ -84,12 +130,86 @@ export function CertificatesPage() {
   };
 
   const certificates = certificatesQuery.data ?? [];
+  const subjects = publicationQuery.data ?? [];
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-5">
       <h2 className="text-xl font-semibold text-[var(--text-primary,#1a202c)]">
         Мои сертификаты ({certificates.length})
       </h2>
+
+      {/* Управление согласием 152-ФЗ (ПЭП) на отображение ФИО при проверке по QR-коду */}
+      {subjects.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-5">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-[15px] font-semibold text-[var(--text-primary,#1a202c)]">
+              Публикация ФИО при проверке сертификата по QR-коду (152-ФЗ)
+            </h3>
+            <p className="text-[13px] text-[var(--text-secondary,#4a5568)]">
+              По умолчанию ФИО скрыто. Разрешение оформляется отдельно простой электронной подписью (ПЭП) взрослым учеником или законным представителем несовершеннолетнего и действует, пока активно согласие на обработку ПДн.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            {subjects.map((subj) => (
+              <div
+                key={subj.client_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-4 py-3"
+              >
+                <div className="flex items-center gap-2.5">
+                  {subj.can_show_public_name ? (
+                    <ShieldCheck className="size-4 shrink-0 text-[var(--brand-primary,#2d5a4c)]" />
+                  ) : (
+                    <Lock className="size-4 shrink-0 text-[var(--text-muted,#718096)]" />
+                  )}
+                  <div className="flex flex-col">
+                    <span className="text-[14px] font-medium text-[var(--text-primary,#1a202c)]">
+                      {subj.full_name}
+                      {subj.is_minor ? " (несовершеннолетний)" : ""}
+                    </span>
+                    <span className="text-[12px] text-[var(--text-muted,#718096)]">
+                      {!subj.pdn_confirmed
+                        ? "Сначала требуется согласие на обработку ПДн (152-ФЗ)"
+                        : subj.can_show_public_name
+                          ? `Отображение ФИО разрешено (${subj.sign_method === "sms_code" ? "ПЭП" : "бумажное заявление"})`
+                          : "Режим «Без ПДн»: ФИО скрыто при проверке QR-кода"}
+                    </span>
+                  </div>
+                </div>
+
+                {subj.pdn_confirmed && (
+                  subj.certificate_publication_confirmed ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={publicationMutation.isPending}
+                      onClick={() =>
+                        publicationMutation.mutate({
+                          subject_client_id: subj.client_id,
+                          enabled: false,
+                        })
+                      }
+                    >
+                      Отозвать согласие
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setPepModalSubject(subj);
+                        setPepCode("");
+                      }}
+                    >
+                      Подписать ПЭП
+                    </Button>
+                  )
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {certificatesQuery.isLoading ? (
         <div className="rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-6 py-10 text-center text-[14px] text-[var(--text-secondary,#4a5568)]">
@@ -212,6 +332,7 @@ export function CertificatesPage() {
         </div>
       )}
 
+      {/* Модальное окно предпросмотра сертификата */}
       <Dialog
         open={Boolean(previewCert)}
         onOpenChange={(open) => {
@@ -240,6 +361,54 @@ export function CertificatesPage() {
               />
             ) : null}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Модальное окно подтверждения ПЭП */}
+      <Dialog
+        open={Boolean(pepModalSubject)}
+        onOpenChange={(open) => {
+          if (!open) setPepModalSubject(null);
+        }}
+      >
+        <DialogContent className="w-[min(540px,calc(100vw-2rem))] max-w-[540px]">
+          <DialogHeader>
+            <DialogTitle>
+              Подписание согласия ПЭП (63-ФЗ / 152-ФЗ)
+            </DialogTitle>
+          </DialogHeader>
+          <div className="mt-3 flex flex-col gap-3">
+            <p className="text-[13px] text-[var(--text-secondary,#4a5568)]">
+              Вы подтверждаете согласие на отображение ФИО ({pepModalSubject?.full_name}) при проверке сертификата по QR-коду.
+            </p>
+            <Input
+              label="Код подтверждения ПЭП (4–6 цифр)"
+              required
+              value={pepCode}
+              onChange={(e) => setPepCode(e.target.value)}
+              placeholder="Например: 1234"
+            />
+          </div>
+          <DialogFooter className="mt-2">
+            <Button variant="outline" onClick={() => setPepModalSubject(null)}>
+              Отмена
+            </Button>
+            <Button
+              disabled={
+                !/^\d{4,6}$/.test(pepCode.trim()) || publicationMutation.isPending || !pepModalSubject
+              }
+              onClick={() => {
+                if (!pepModalSubject) return;
+                publicationMutation.mutate({
+                  subject_client_id: pepModalSubject.client_id,
+                  enabled: true,
+                  pep_code: pepCode.trim(),
+                });
+              }}
+            >
+              {publicationMutation.isPending ? "Подписание..." : "Подписать ПЭП"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </section>
