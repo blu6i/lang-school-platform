@@ -482,7 +482,7 @@ export function ClientCertificatesTab({
           if (!open) setActionModal(null);
         }}
       >
-        <DialogContent className="max-w-[700px]">
+        <DialogContent className="w-[min(700px,calc(100vw-2rem))] max-w-[700px]">
           <DialogHeader>
             <DialogTitle>
               {actionModal?.mode === "reissue"
