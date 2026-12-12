@@ -118,9 +118,19 @@ function GradePickerModal({
                     : "Обновить оценку?"}
                 </p>
                 <p className="text-[13px] text-[#718096]">
-                  {pendingAction.type === "delete"
-                    ? `Старое значение «${target.currentValue}» будет очищено.`
-                    : `Старое значение «${target.currentValue}» будет заменено на «${pendingAction.value}».`}
+                  {pendingAction.type === "delete" ? (
+                    `Старое значение «${target.currentValue}» будет очищено.`
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-[14px]">
+                      <span className="font-bold text-[#c0392b]">
+                        {target.currentValue}
+                      </span>
+                      <span className="text-[#718096]">→</span>
+                      <span className="font-bold text-[#1e6b4d]">
+                        {pendingAction.value}
+                      </span>
+                    </span>
+                  )}
                 </p>
               </div>
               <div className="flex justify-end gap-2">
