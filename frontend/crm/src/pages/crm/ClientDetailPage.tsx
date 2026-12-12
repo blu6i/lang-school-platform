@@ -232,11 +232,13 @@ export function ClientDetailPage() {
     mutationFn: (payload: {
       contractType: ContractType;
       performedAt: string;
+      signerClientId?: number | null;
     }) =>
       confirmClientConsent(clientId, {
         contract_type: payload.contractType,
         sign_method: "paper",
         performed_at: payload.performedAt,
+        signer_client_id: payload.signerClientId ?? undefined,
       }),
     onSuccess: () => {
       setPaperModalType(null);
@@ -666,6 +668,18 @@ export function ClientDetailPage() {
                     Отозвать рекламу
                   </Button>
                 )}
+                {client.certificate_publication_confirmed && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    loading={revokeConsentMutation.isPending}
+                    onClick={() =>
+                      revokeConsentMutation.mutate("certificate_publication")
+                    }
+                  >
+                    Отозвать публикацию ФИО
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -684,8 +698,15 @@ export function ClientDetailPage() {
                   <h3 className="text-[12px] font-semibold text-[var(--text-secondary,#4a5568)]">
                     Оформлено через ПЭП (63-ФЗ)
                   </h3>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                    {(["education", "pdn", "marketing"] as const).map(
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                    {(
+                      [
+                        "education",
+                        "pdn",
+                        "marketing",
+                        "certificate_publication",
+                      ] as const
+                    ).map(
                       (contractType) => {
                         const contractsOfType = (
                           contractsQuery.data ?? []
@@ -795,8 +816,15 @@ export function ClientDetailPage() {
                   <h3 className="text-[12px] font-semibold text-[var(--text-secondary,#4a5568)]">
                     Оформлено на бумажном носителе (очный контур)
                   </h3>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                    {(["education", "pdn", "marketing"] as const).map(
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                    {(
+                      [
+                        "education",
+                        "pdn",
+                        "marketing",
+                        "certificate_publication",
+                      ] as const
+                    ).map(
                       (contractType) => {
                         const contractsOfType = (
                           contractsQuery.data ?? []
@@ -978,6 +1006,15 @@ export function ClientDetailPage() {
                 locked
                 readOnly
               />
+
+              {paperModalType === "certificate_publication" &&
+                client.category === "child" && (
+                  <p className="rounded-[8px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] px-3 py-2 text-[12px] text-[var(--text-secondary,#4a5568)]">
+                    {client.parents.length > 0
+                      ? `Подписант (законный представитель): ${client.parents[0].parent_name} (${client.parents[0].relation_type_name})`
+                      : "Для несовершеннолетнего необходимо сначала привязать законного представителя."}
+                  </p>
+                )}
             </div>
           )}
 
@@ -1002,9 +1039,15 @@ export function ClientDetailPage() {
                   );
                   return;
                 }
+                const signerClientId =
+                  paperModalType === "certificate_publication" &&
+                  client.category === "child"
+                    ? (client.parents[0]?.parent_client ?? null)
+                    : null;
                 confirmConsentMutation.mutate({
                   contractType: paperModalType,
                   performedAt: isoDateTime,
+                  signerClientId,
                 });
               }}
             >
