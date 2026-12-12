@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Edit3, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Edit3, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import {
   addClassroomEquipmentLink,
@@ -479,17 +479,33 @@ export function ClassroomDetailPage() {
 
           {isAdmin && (
             <div className="flex flex-wrap items-center gap-2">
-              <EntityActionButton
-                onClick={() => {
-                  if ((classroom.groups_count ?? 0) > 0) {
-                    setBlockedModalAction("вывести кабинет на ремонт");
-                  } else {
-                    setRepairModalOpen(true);
-                  }
-                }}
-              >
-                Закрыть на ремонт
-              </EntityActionButton>
+              {classroom.is_active &&
+                (classroom.is_under_repair && activeRepair ? (
+                  <EntityActionButton
+                    variant="success"
+                    leadingIcon={<LockOpen className="size-3.5" />}
+                    loading={deleteUnavailabilityMutation.isPending}
+                    onClick={() =>
+                      deleteUnavailabilityMutation.mutate(activeRepair.id)
+                    }
+                  >
+                    Открыть кабинет
+                  </EntityActionButton>
+                ) : (
+                  <EntityActionButton
+                    variant="danger"
+                    leadingIcon={<Lock className="size-3.5" />}
+                    onClick={() => {
+                      if ((classroom.groups_count ?? 0) > 0) {
+                        setBlockedModalAction("вывести кабинет на ремонт");
+                      } else {
+                        setRepairModalOpen(true);
+                      }
+                    }}
+                  >
+                    Закрыть на ремонт
+                  </EntityActionButton>
+                ))}
               {classroom.is_active ? (
                 <ArchiveButton
                   loading={archiveMutation.isPending}
