@@ -2,6 +2,7 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Trash2 } from "lucide-react";
 import {
+  AnchoredDropdown,
   Button,
   DateRangePicker,
   type DateRangeValue,
@@ -44,9 +45,10 @@ interface GradeTarget {
   targetId?: number;
   targetLabel: string;
   currentValue: string | null;
+  anchorEl: HTMLElement;
 }
 
-interface GradePickerModalProps {
+interface GradePickerDropdownProps {
   target: GradeTarget | null;
   onClose: () => void;
   loading?: boolean;
@@ -54,44 +56,26 @@ interface GradePickerModalProps {
 }
 
 /**
- * Модальное окно быстрого выбора, замены или очистки оценки и посещаемости в журнале.
+ * Выпадающее окно быстрого выбора или очистки оценки и посещаемости в журнале.
  */
-function GradePickerModal({
+function GradePickerDropdown({
   target,
   onClose,
   loading = false,
   onSave,
-}: GradePickerModalProps) {
-  const [pendingAction, setPendingAction] = React.useState<{
-    type: "update" | "delete";
-    value: string | null;
-  } | null>(null);
-
-  React.useEffect(() => {
-    setPendingAction(null);
-  }, [target]);
-
-  if (!target) return null;
-
-  const isLesson = target.targetType === "lesson";
+}: GradePickerDropdownProps) {
+  const isLesson = target?.targetType === "lesson";
   const options = isLesson
     ? ["Н", "У", "2", "3", "4", "5"]
     : ["2", "3", "4", "5"];
 
   const handleOptionClick = (val: string | null) => {
+    if (!target) return;
     if (val === target.currentValue) {
       onClose();
       return;
     }
-    // Если уже есть оценка, запрашиваем подтверждение замены/удаления (макет 473:11507)
-    if (target.currentValue !== null) {
-      setPendingAction({
-        type: val === null ? "delete" : "update",
-        value: val,
-      });
-      return;
-    }
-    if (val === null) {
+    if (val === null && target.currentValue === null) {
       onClose();
       return;
     }
@@ -99,109 +83,52 @@ function GradePickerModal({
   };
 
   return (
-    <Dialog open={Boolean(target)} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-[420px]">
-        <div className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>Выбор оценки ({target.targetLabel})</DialogTitle>
-            <DialogDescription>
-              {target.studentName} · Урок № {target.lessonNumber ?? "—"}
-            </DialogDescription>
-          </DialogHeader>
-
-          {pendingAction ? (
-            <div className="space-y-4 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
-              <div className="space-y-1">
-                <p className="text-[14px] font-semibold text-[#1a202c]">
-                  {pendingAction.type === "delete"
-                    ? "Удалить оценку?"
-                    : "Обновить оценку?"}
-                </p>
-                <p className="text-[13px] text-[#718096]">
-                  {pendingAction.type === "delete" ? (
-                    `Старое значение «${target.currentValue}» будет очищено.`
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-[14px]">
-                      <span className="font-bold text-[#c0392b]">
-                        {target.currentValue}
-                      </span>
-                      <span className="text-[#718096]">→</span>
-                      <span className="font-bold text-[#1e6b4d]">
-                        {pendingAction.value}
-                      </span>
-                    </span>
-                  )}
-                </p>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={loading}
-                  onClick={() => setPendingAction(null)}
-                >
-                  Отмена
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={loading}
-                  onClick={() => onSave(pendingAction.value)}
-                >
-                  {loading ? "Сохранение..." : "Подтвердить"}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-[12px] text-[#718096]">
-                {isLesson
-                  ? "Быстрый выбор (РЗ): Н, У, 2–5 или очистка"
-                  : "Быстрый выбор (ДЗ / КТ): 2–5 или очистка"}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {options.map((opt) => {
-                  const selected = target.currentValue === opt;
-                  const isAbsent = opt === "Н";
-                  const isExcused = opt === "У";
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleOptionClick(opt)}
-                      className={
-                        selected
-                          ? "flex size-10 cursor-pointer items-center justify-center rounded-[8px] border-2 border-[#2d5a4c] bg-[#ebf5f0] text-[14px] font-bold text-[#1e6b4d]"
-                          : isAbsent
-                            ? "flex size-10 cursor-pointer items-center justify-center rounded-[8px] border border-[#e53e3e]/30 bg-[#fdf0ed] text-[14px] font-semibold text-[#c0392b] hover:border-[#c0392b]"
-                            : isExcused
-                              ? "flex size-10 cursor-pointer items-center justify-center rounded-[8px] border border-[#ebe8df] bg-[#f3f4f6] text-[14px] font-semibold text-[#4b5563] hover:border-[#4b5563]"
-                              : "flex size-10 cursor-pointer items-center justify-center rounded-[8px] border border-[#ebe8df] bg-white text-[14px] font-semibold text-[#1a202c] hover:border-[#2d5a4c]"
-                      }
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
-                {target.currentValue !== null && (
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleOptionClick(null)}
-                    title="Очистить оценку"
-                    className="flex size-10 cursor-pointer items-center justify-center rounded-[8px] border border-[#e53e3e]/30 bg-[#fdf0ed] text-[#c0392b] hover:border-[#c0392b]"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                )}
-              </div>
-            </div>
+    <AnchoredDropdown
+      open={Boolean(target)}
+      anchorEl={target?.anchorEl ?? null}
+      onClose={onClose}
+      align="left"
+    >
+      {target && (
+        <div className="flex items-center gap-1.5 rounded-[10px] border border-[#ebe8df] bg-white p-2 shadow-[0_8px_24px_rgba(26,32,44,0.12)]">
+          {options.map((opt) => {
+            const selected = target.currentValue === opt;
+            const isAbsent = opt === "Н";
+            const isExcused = opt === "У";
+            return (
+              <button
+                key={opt}
+                type="button"
+                disabled={loading}
+                onClick={() => handleOptionClick(opt)}
+                className={
+                  selected
+                    ? "flex size-9 cursor-pointer items-center justify-center rounded-[8px] border-2 border-[#2d5a4c] bg-[#ebf5f0] text-[14px] font-bold text-[#1e6b4d]"
+                    : isAbsent
+                      ? "flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#e53e3e]/30 bg-[#fdf0ed] text-[14px] font-semibold text-[#c0392b] hover:border-[#c0392b]"
+                      : isExcused
+                        ? "flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#ebe8df] bg-[#f3f4f6] text-[14px] font-semibold text-[#4b5563] hover:border-[#4b5563]"
+                        : "flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#ebe8df] bg-white text-[14px] font-semibold text-[#1a202c] hover:border-[#2d5a4c]"
+                }
+              >
+                {opt}
+              </button>
+            );
+          })}
+          {target.currentValue !== null && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleOptionClick(null)}
+              title="Очистить оценку"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#e53e3e]/30 bg-[#fdf0ed] text-[#c0392b] hover:border-[#c0392b]"
+            >
+              <Trash2 className="size-4" />
+            </button>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+    </AnchoredDropdown>
   );
 }
 
@@ -335,7 +262,7 @@ export function StudyGroupJournalTab({
   const renderGradeCell = (
     val: string | null | undefined,
     kind: "lesson" | "homework" | "checkpoint",
-    onClick: () => void,
+    onClick: (e: React.MouseEvent<HTMLButtonElement>) => void,
   ) => {
     const isN = val === "Н";
     const isU = val === "У";
@@ -630,7 +557,7 @@ export function StudyGroupJournalTab({
                           {renderGradeCell(
                             cell?.lesson_grade,
                             "lesson",
-                            () =>
+                            (e) =>
                               setGradeTarget({
                                 scheduleId: lesson.schedule_id,
                                 lessonNumber: lesson.lesson_number,
@@ -639,6 +566,7 @@ export function StudyGroupJournalTab({
                                 targetType: "lesson",
                                 targetLabel: "РЗ",
                                 currentValue: cell?.lesson_grade ?? null,
+                                anchorEl: e.currentTarget,
                               }),
                           )}
                         </td>
@@ -651,7 +579,7 @@ export function StudyGroupJournalTab({
                               onMouseEnter={() => handleHover(`hw-${hw.id}`)}
                               className="border-r border-[#ebe8df] p-1 text-center"
                             >
-                              {renderGradeCell(hwVal, "homework", () =>
+                              {renderGradeCell(hwVal, "homework", (e) =>
                                 setGradeTarget({
                                   scheduleId: lesson.schedule_id,
                                   lessonNumber: lesson.lesson_number,
@@ -661,6 +589,7 @@ export function StudyGroupJournalTab({
                                   targetId: hw.id,
                                   targetLabel: `ДЗ ${idx + 1}`,
                                   currentValue: hwVal,
+                                  anchorEl: e.currentTarget,
                                 }),
                               )}
                             </td>
@@ -675,7 +604,7 @@ export function StudyGroupJournalTab({
                               onMouseEnter={() => handleHover(`cp-${cp.id}`)}
                               className="border-r border-[#ebe8df] p-1 text-center last:border-r-0"
                             >
-                              {renderGradeCell(cpVal, "checkpoint", () =>
+                              {renderGradeCell(cpVal, "checkpoint", (e) =>
                                 setGradeTarget({
                                   scheduleId: lesson.schedule_id,
                                   lessonNumber: lesson.lesson_number,
@@ -685,6 +614,7 @@ export function StudyGroupJournalTab({
                                   targetId: cp.id,
                                   targetLabel: `КТ ${idx + 1}`,
                                   currentValue: cpVal,
+                                  anchorEl: e.currentTarget,
                                 }),
                               )}
                             </td>
@@ -819,7 +749,7 @@ export function StudyGroupJournalTab({
         </div>
       )}
 
-      <GradePickerModal
+      <GradePickerDropdown
         target={gradeTarget}
         onClose={() => setGradeTarget(null)}
         loading={saveGradeMutation.isPending}
