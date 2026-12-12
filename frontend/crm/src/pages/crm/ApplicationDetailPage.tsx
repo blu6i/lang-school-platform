@@ -26,6 +26,7 @@ import {
   extractApiError,
   formatPhoneMask,
   getApplicationById,
+  getStudyGroupDetail,
   Input,
   normalizePhone,
   parseRuDateToIso,
@@ -158,6 +159,11 @@ export function ApplicationDetailPage() {
 
   const app = appQuery.data;
   const matchedClient = app?.matched_client ?? null;
+  const targetGroupQuery = useQuery({
+    queryKey: ["study-group", app?.target_group ?? null],
+    queryFn: () => getStudyGroupDetail(app!.target_group!),
+    enabled: Boolean(app?.target_group && !selectedGroup),
+  });
 
   React.useEffect(() => {
     if (!app) return;
@@ -459,8 +465,9 @@ export function ApplicationDetailPage() {
     !matchedClient &&
     Boolean(lastName.trim() && firstName.trim() && (phone.trim() || email.trim()));
 
-  const activeGroupId = selectedGroup?.id ?? app.target_group;
-  const activeGroupName = selectedGroup?.name ?? app.target_group_name;
+  const displayGroup = selectedGroup ?? targetGroupQuery.data ?? null;
+  const activeGroupId = displayGroup?.id ?? app.target_group;
+  const activeGroupName = displayGroup?.name ?? app.target_group_name;
   const isReadonly = app.is_readonly;
   const isFinalStatus =
     app.current_status === "approved" ||
@@ -1043,6 +1050,34 @@ export function ApplicationDetailPage() {
                   label={currentSubject.subtitle}
                 />
               </div>
+            ) : app.target_guest_child ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
+                  {[
+                    app.target_guest_child.last_name,
+                    app.target_guest_child.first_name,
+                    app.target_guest_child.middle_name,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                </span>
+                <StatusBadge
+                  status="draft"
+                  showLeadingIcon={false}
+                  label="Ребёнок · профиль не создан"
+                />
+              </div>
+            ) : app.guest_applicant ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
+                  {rawGuestName}
+                </span>
+                <StatusBadge
+                  status="draft"
+                  showLeadingIcon={false}
+                  label="Профиль не создан"
+                />
+              </div>
             ) : (
               <p className="text-[13px] text-[var(--text-muted,#718096)]">
                 Субъект не выбран — сначала создайте профиль клиента
@@ -1050,26 +1085,26 @@ export function ApplicationDetailPage() {
             )}
           </div>
 
-          <Tooltip
-            placement="left"
-            content={
-              isReadonly
-                ? "Возьмите заявку в работу для редактирования"
-                : !matchedClient
+          {!isReadonly && (
+            <Tooltip
+              placement="left"
+              content={
+                !matchedClient
                   ? "В текущей заявке нет активных субъектов"
                   : undefined
-            }
-          >
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={isReadonly || !matchedClient}
-              onClick={() => setSubjectModalOpen(true)}
-              leadingIcon={<UserCheck className="size-4" />}
+              }
             >
-              Выбрать субъект
-            </Button>
-          </Tooltip>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!matchedClient}
+                onClick={() => setSubjectModalOpen(true)}
+                leadingIcon={<UserCheck className="size-4" />}
+              >
+                Выбрать субъект
+              </Button>
+            </Tooltip>
+          )}
         </div>
 
         {/* Group selection */}
@@ -1078,22 +1113,24 @@ export function ApplicationDetailPage() {
             <p className="text-[12px] text-[var(--text-muted,#718096)]">
               Учебная группа
             </p>
-            {selectedGroup ? (
+            {displayGroup ? (
               <div>
                 <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
-                  {selectedGroup.name}
-                  {selectedGroup.language_name
-                    ? ` · ${selectedGroup.language_name}`
+                  {displayGroup.name}
+                  {displayGroup.language_name
+                    ? ` · ${displayGroup.language_name}`
                     : ""}
                 </p>
                 <p className="text-[12px] text-[var(--text-secondary,#4a5568)]">
-                  {selectedGroup.teacher_name ?? "Преподаватель не назначен"} ·{" "}
-                  {selectedGroup.schedule_summary || "Расписание не задано"} ·{" "}
-                  {selectedGroup.enrolled_count} / {selectedGroup.capacity} мест
+                  {displayGroup.teacher_name ?? "Преподаватель не назначен"} ·{" "}
+                  {displayGroup.schedule_summary || "Расписание не задано"} ·{" "}
+                  {displayGroup.enrolled_count} / {displayGroup.capacity} мест
                 </p>
               </div>
             ) : activeGroupName ? (
-              <StatusBadge status="open_set" label={activeGroupName} />
+              <p className="text-[14px] font-semibold text-[var(--text-primary,#1a202c)]">
+                {activeGroupName}
+              </p>
             ) : (
               <p className="text-[13px] text-[var(--text-muted,#718096)]">
                 {!matchedClient || !currentSubject
@@ -1103,49 +1140,49 @@ export function ApplicationDetailPage() {
             )}
           </div>
 
-          <Tooltip
-            placement="left"
-            content={
-              isReadonly
-                ? "Возьмите заявку в работу для редактирования"
-                : !matchedClient || !currentSubject
+          {!isReadonly && (
+            <Tooltip
+              placement="left"
+              content={
+                !matchedClient || !currentSubject
                   ? "Не выбран субъект"
                   : undefined
-            }
-          >
-            <Button
-              variant="tertiary"
-              size="sm"
-              disabled={isReadonly || !matchedClient || !currentSubject}
-              onClick={() => setGroupModalOpen(true)}
-              leadingIcon={<Users className="size-4" />}
+              }
             >
-              {activeGroupId ? "Выбрать другую группу" : "Выбрать группу"}
-            </Button>
-          </Tooltip>
+              <Button
+                variant="tertiary"
+                size="sm"
+                disabled={!matchedClient || !currentSubject}
+                onClick={() => setGroupModalOpen(true)}
+                leadingIcon={<Users className="size-4" />}
+              >
+                {activeGroupId ? "Выбрать другую группу" : "Выбрать группу"}
+              </Button>
+            </Tooltip>
+          )}
         </div>
 
-        <div className="flex items-center justify-end">
-          <Tooltip
-            placement="left"
-            content={
-              isReadonly
-                ? "Возьмите заявку в работу для редактирования"
-                : !currentSubject || !activeGroupId
+        {!isReadonly && (
+          <div className="flex items-center justify-end">
+            <Tooltip
+              placement="left"
+              content={
+                !currentSubject || !activeGroupId
                   ? "Не все обязательные поля заполнены"
                   : undefined
-            }
-          >
-            <Button
-              variant="primary"
-              size="md"
-              disabled={isReadonly || !currentSubject || !activeGroupId}
-              onClick={() => setEnrollModalOpen(true)}
+              }
             >
-              Зачислить в группу
-            </Button>
-          </Tooltip>
-        </div>
+              <Button
+                variant="primary"
+                size="md"
+                disabled={!currentSubject || !activeGroupId}
+                onClick={() => setEnrollModalOpen(true)}
+              >
+                Зачислить в группу
+              </Button>
+            </Tooltip>
+          </div>
+        )}
       </div>
       )}
 
