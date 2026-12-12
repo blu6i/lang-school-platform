@@ -1,6 +1,6 @@
 """Ограничители частоты запросов (throttling) для эндпоинтов аутентификации."""
 from rest_framework.request import Request
-from rest_framework.throttling import SimpleRateThrottle, UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 
@@ -53,3 +53,9 @@ class CertificateDownloadThrottle(UserRateThrottle):
     """Ограничивает частоту запросов предпросмотра и скачивания сертификатов."""
 
     scope = "certificate_download"
+
+
+class CertificateVerifyThrottle(AnonRateThrottle):
+    """Ограничивает частоту запросов публичной верификации сертификатов по QR-коду."""
+
+    scope = "certificate_verify"

@@ -13,7 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from src.authn.throttles import CertificateDownloadThrottle
+from src.authn.throttles import CertificateDownloadThrottle, CertificateVerifyThrottle
 from src.core.permissions import IsAdmin, IsManager, IsStudent
 from src.education.certificate_generator import ensure_certificate_files
 from src.education.journal_views import IsManagerOrGroupTeacher, _get_journal_group
@@ -29,6 +29,7 @@ class CertificateSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "certificate_number",
+            "verification_token",
             "client_id",
             "group_id",
             "group_code",
@@ -54,6 +55,26 @@ class CertificateRevokeInputSerializer(serializers.Serializer):
     """Входной сериализатор аннулирования сертификата руководителем."""
 
     reason = serializers.CharField(max_length=500, allow_blank=False, trim_whitespace=True)
+
+
+class CertificateVerificationSerializer(serializers.ModelSerializer):
+    """Публичный сериализатор сведений о сертификате для проверки по QR-коду."""
+
+    class Meta:
+        model = Certificate
+        fields = (
+            "certificate_number",
+            "status",
+            "student_full_name",
+            "school_full_name",
+            "school_short_name",
+            "study_plan_name",
+            "language_name",
+            "level_name",
+            "issued_at",
+            "revoked_at",
+            "revoke_reason",
+        )
 
 
 def _can_access_certificate(request: Request, cert: Certificate) -> bool:
@@ -318,3 +339,24 @@ class CertificateRevokeView(APIView):
             ]
         )
         return Response(CertificateSerializer(cert).data)
+
+
+class CertificateVerifyView(APIView):
+    """Публичная верификация сертификата по криптостойкому токену из QR-кода."""
+
+    permission_classes = (permissions.AllowAny,)
+    authentication_classes = ()
+    throttle_classes = (CertificateVerifyThrottle,)
+
+    def get(self, request: Request, token: str) -> Response:
+        """Возвращает публичные сведения о сертификате по его verification_token.
+
+        Args:
+            request: Входящий HTTP-запрос без авторизации.
+            token: Криптостойкий токен из QR-кода.
+
+        Returns:
+            Сведения о сертификате или 404, если токен не найден.
+        """
+        cert = get_object_or_404(Certificate, verification_token=token)
+        return Response(CertificateVerificationSerializer(cert).data)

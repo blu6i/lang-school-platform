@@ -5,6 +5,7 @@ from src.education.certificate_views import (
     CertificateDownloadView,
     CertificatePreviewView,
     CertificateRevokeView,
+    CertificateVerifyView,
     ClientCertificatesListView,
     GroupCertificatesListView,
     MyCertificatesListView,
@@ -217,5 +218,10 @@ urlpatterns = [
         "certificates/<int:pk>/revoke/",
         CertificateRevokeView.as_view(),
         name="certificate-revoke",
+    ),
+    path(
+        "certificates/verify/<str:token>/",
+        CertificateVerifyView.as_view(),
+        name="certificate-verify",
     ),
 ]

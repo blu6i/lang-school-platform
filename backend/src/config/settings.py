@@ -136,6 +136,7 @@ REST_FRAMEWORK = {
         "auth_ip": "5/min",
         "auth_login_user": "5/min",
         "certificate_download": "15/min",
+        "certificate_verify": "30/min",
     },
     "DEFAULT_FILTER_BACKENDS": (
         "django_filters.rest_framework.DjangoFilterBackend",
@@ -183,6 +184,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(BASE_DIR / "media")))
 USE_X_ACCEL_REDIRECT = os.getenv("USE_X_ACCEL_REDIRECT", "false").lower() == "true"
+PUBLIC_SITE_URL = os.getenv("PUBLIC_SITE_URL", "http://localhost").rstrip("/")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

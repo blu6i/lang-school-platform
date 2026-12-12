@@ -4,6 +4,7 @@ from __future__ import annotations
 import textwrap
 from pathlib import Path
 
+import qrcode
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -168,6 +169,51 @@ def _draw_revoked_watermark(canvas: Image.Image) -> None:
     canvas.alpha_composite(overlay)
 
 
+def _draw_verification_qr(
+    canvas: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    verification_token: str,
+) -> None:
+    """Генерирует и размещает QR-код верификации сертификата на бланке.
+
+    Args:
+        canvas: Холст сертификата в режиме RGBA.
+        draw: Контекст рисования Pillow.
+        verification_token: Криптостойкий токен верификации из БД.
+    """
+    if not verification_token:
+        return
+    base_url = getattr(settings, "PUBLIC_SITE_URL", "http://localhost").rstrip("/")
+    verify_url = f"{base_url}/verify/{verification_token}"
+
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=6,
+        border=2,
+    )
+    qr.add_data(verify_url)
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="#1a202c", back_color="white").convert("RGBA")
+    qr_size = 164
+    qr_img = qr_img.resize((qr_size, qr_size), Image.Resampling.NEAREST)
+
+    qr_x = 970
+    qr_y = 1315
+    canvas.alpha_composite(qr_img, dest=(qr_x, qr_y))
+
+    caption_font = _load_font("arial.ttf", 20)
+    caption = "Проверка подлинности"
+    bbox = draw.textbbox((0, 0), caption, font=caption_font)
+    caption_w = bbox[2] - bbox[0]
+    draw.text(
+        (qr_x + (qr_size - caption_w) / 2, qr_y + qr_size + 8),
+        caption,
+        font=caption_font,
+        fill="#4a5568",
+    )
+
+
 def render_certificate_image(
     certificate: Certificate,
     *,
@@ -317,6 +363,8 @@ def render_certificate_image(
         font=font_meta,
         fill="#4a5568",
     )
+
+    _draw_verification_qr(canvas, draw, certificate.verification_token)
 
     director_name = certificate.director_full_name or "Руководитель школы"
     draw.text((1280, 1380), "Руководитель школы", font=font_meta, fill="#4a5568")

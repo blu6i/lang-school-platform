@@ -224,3 +224,45 @@ def test_client_portal_my_certificates_and_throttling(
     assert api.get(f"/api/education/certificates/{child_cert.id}/preview/").status_code == 200
     assert api.get(f"/api/education/certificates/{child_cert.id}/download/").status_code == 200
     assert api.get(f"/api/education/certificates/{child_cert.id}/download/").status_code == 429
+
+
+@pytest.mark.django_db
+def test_public_certificate_verification_by_hashed_token() -> None:
+    """Проверяет публичную верификацию по токену, статус отзыва и защиту от перебора ID."""
+    cache.clear()
+    _, client = _create_student("verify_stu", "CASE-VER-1")
+    cert = Certificate.objects.create(
+        certificate_number="CERT-2026-3001",
+        client=client,
+        student_full_name="Иванов Максим Иванович",
+        school_full_name="ООО «Языковая школа Прогресс»",
+        study_plan_name="General English A2",
+        language_name="Английский",
+        level_code="A2",
+        level_name="Elementary",
+    )
+
+    api = APIClient()
+    # Перебор по числовому ID или номеру сертификата не работает (404)
+    assert api.get(f"/api/education/certificates/verify/{cert.id}/").status_code == 404
+    assert api.get(f"/api/education/certificates/verify/{cert.certificate_number}/").status_code == 404
+
+    # По криптостойкому verification_token отдаются публичные поля без внутренних ID и level_code
+    res = api.get(f"/api/education/certificates/verify/{cert.verification_token}/")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["certificate_number"] == "CERT-2026-3001"
+    assert body["status"] == CertificateStatus.ISSUED
+    assert body["student_full_name"] == "Иванов Максим Иванович"
+    assert "client_id" not in body
+    assert "level_code" not in body
+
+    # Аннулированный сертификат помечается как revoked с причиной
+    cert.status = CertificateStatus.REVOKED
+    cert.revoke_reason = "Пересчёт по журналу"
+    cert.save(update_fields=["status", "revoke_reason", "updated_at"])
+
+    res_revoked = api.get(f"/api/education/certificates/verify/{cert.verification_token}/")
+    assert res_revoked.status_code == 200
+    assert res_revoked.json()["status"] == CertificateStatus.REVOKED
+    assert res_revoked.json()["revoke_reason"] == "Пересчёт по журналу"

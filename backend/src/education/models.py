@@ -1,4 +1,5 @@
 """Модели учебного процесса: учебные группы и участники групп."""
+import secrets
 from typing import ClassVar
 
 from django.db import models
@@ -1040,10 +1041,24 @@ class CertificateStatus(models.TextChoices):
     REVOKED = "revoked", "Revoked"
 
 
+def generate_verification_token() -> str:
+    """Генерирует криптостойкий токен верификации сертификата для QR-кода.
+
+    Returns:
+        Непредсказуемый URL-безопасный токен длиной 43 символа.
+    """
+    return secrets.token_urlsafe(32)
+
+
 class Certificate(TimestampedModel):
     """Цифровой сертификат об окончании курса (`certificates`)."""
 
     certificate_number = models.CharField(max_length=32, unique=True)
+    verification_token = models.CharField(
+        max_length=64,
+        unique=True,
+        default=generate_verification_token,
+    )
     client = models.ForeignKey(
         ClientProfile,
         on_delete=models.CASCADE,
