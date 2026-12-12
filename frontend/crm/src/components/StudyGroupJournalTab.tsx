@@ -236,6 +236,10 @@ export function StudyGroupJournalTab({
     null,
   );
   const [commentDraft, setCommentDraft] = React.useState("");
+  const [hoveredCell, setHoveredCell] = React.useState<{
+    clientId: number;
+    scheduleId: number;
+  } | null>(null);
 
   const dateFrom = dateRange.start ? toIsoDateLocal(dateRange.start) : undefined;
   const dateTo = dateRange.end ? toIsoDateLocal(dateRange.end) : undefined;
@@ -325,7 +329,7 @@ export function StudyGroupJournalTab({
     const isN = val === "Н";
     const isU = val === "У";
     let cls =
-      "mx-auto flex size-8 items-center justify-center rounded-[6px] text-[13px] font-semibold transition-colors ";
+      "mx-auto flex size-8 items-center justify-center rounded-[6px] text-[13px] font-semibold transition-colors hover:ring-1 hover:ring-[#2d5a4c] ";
     if (!val) {
       cls += "text-[#a0aec0] hover:bg-[#f1efea]";
     } else if (isN) {
@@ -460,21 +464,36 @@ export function StudyGroupJournalTab({
                   const colSpan =
                     1 + lesson.homeworks.length + lesson.checkpoints.length;
                   const isFocused = focusScheduleId === lesson.schedule_id;
+                  const isHoveredCol = hoveredCell?.scheduleId === lesson.schedule_id;
                   return (
                     <th
                       key={lesson.schedule_id}
                       ref={isFocused ? focusedHeaderRef : undefined}
                       colSpan={colSpan}
                       className={
-                        isFocused
-                          ? "border-r border-[#2d5a4c] bg-[#dff0e8] px-2 py-1.5 text-center ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
-                          : "border-r border-[#ebe8df] px-2 py-1.5 text-center last:border-r-0"
+                        isHoveredCol
+                          ? "border-r border-[#ebe8df] border-b-2 border-b-[#2d5a4c] bg-[#eaf7f0] px-2 py-1.5 text-center transition-colors last:border-r-0"
+                          : isFocused
+                            ? "border-r border-[#2d5a4c] bg-[#dff0e8] px-2 py-1.5 text-center ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
+                            : "border-r border-[#ebe8df] px-2 py-1.5 text-center transition-colors last:border-r-0"
                       }
                     >
-                      <div className="text-[12px] font-semibold text-[#1a202c]">
+                      <div
+                        className={
+                          isHoveredCol
+                            ? "text-[12px] font-semibold text-[#1e6b47]"
+                            : "text-[12px] font-semibold text-[#1a202c]"
+                        }
+                      >
                         Ур. {lesson.lesson_number ?? "—"}
                       </div>
-                      <div className="text-[11px] font-normal text-[#718096]">
+                      <div
+                        className={
+                          isHoveredCol
+                            ? "text-[11px] font-medium text-[#1e6b47]"
+                            : "text-[11px] font-normal text-[#718096]"
+                        }
+                      >
                         {formatShortDayMonth(lesson.scheduled_start_at)}
                       </div>
                     </th>
@@ -534,23 +553,54 @@ export function StudyGroupJournalTab({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ebe8df]">
-              {students.map((student) => (
+            <tbody
+              className="divide-y divide-[#ebe8df]"
+              onMouseLeave={() => setHoveredCell(null)}
+            >
+              {students.map((student) => {
+                const isHoveredRow = hoveredCell?.clientId === student.client_id;
+                return (
                 <tr key={student.client_id} className="hover:bg-[#faf9f5]/70">
-                  <td className="sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-white px-4 py-2.5">
-                    <div className="text-[14px] font-medium text-[#1a202c]">
+                  <td
+                    className={
+                      isHoveredRow
+                        ? "sticky left-0 z-10 w-px whitespace-nowrap border-r-2 border-r-[#2d5a4c] bg-[#eaf7f0] px-4 py-2.5 transition-colors"
+                        : "sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-white px-4 py-2.5 transition-colors"
+                    }
+                  >
+                    <div
+                      className={
+                        isHoveredRow
+                          ? "text-[14px] font-semibold text-[#1e6b47]"
+                          : "text-[14px] font-medium text-[#1a202c]"
+                      }
+                    >
                       <PersonShortName name={student.full_name} />
                     </div>
-                    <div className="text-[12px] text-[#718096]">
+                    <div
+                      className={
+                        isHoveredRow
+                          ? "text-[12px] font-medium text-[#1e6b47]"
+                          : "text-[12px] text-[#718096]"
+                      }
+                    >
                       {student.attended_lessons}/{student.total_past_lessons} (
                       {student.attendance_percent}%)
                     </div>
                   </td>
                   {lessons.map((lesson) => {
                     const cell = student.cells[String(lesson.schedule_id)];
+                    const handleHover = () =>
+                      setHoveredCell({
+                        clientId: student.client_id,
+                        scheduleId: lesson.schedule_id,
+                      });
                     return (
                       <React.Fragment key={lesson.schedule_id}>
-                        <td className="border-r border-[#ebe8df] p-1 text-center">
+                        <td
+                          onMouseEnter={handleHover}
+                          className="border-r border-[#ebe8df] p-1 text-center"
+                        >
                           {renderGradeCell(
                             cell?.lesson_grade,
                             "lesson",
@@ -572,6 +622,7 @@ export function StudyGroupJournalTab({
                           return (
                             <td
                               key={hw.id}
+                              onMouseEnter={handleHover}
                               className="border-r border-[#ebe8df] p-1 text-center"
                             >
                               {renderGradeCell(hwVal, "homework", () =>
@@ -595,6 +646,7 @@ export function StudyGroupJournalTab({
                           return (
                             <td
                               key={cp.id}
+                              onMouseEnter={handleHover}
                               className="border-r border-[#ebe8df] p-1 text-center last:border-r-0"
                             >
                               {renderGradeCell(cpVal, "checkpoint", () =>
@@ -616,7 +668,8 @@ export function StudyGroupJournalTab({
                     );
                   })}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -631,18 +684,27 @@ export function StudyGroupJournalTab({
                 </th>
                 {lessons.map((lesson) => {
                   const isFocused = focusScheduleId === lesson.schedule_id;
+                  const isHoveredCol = hoveredCell?.scheduleId === lesson.schedule_id;
                   return (
                     <th
                       key={lesson.schedule_id}
                       ref={isFocused ? focusedHeaderRef : undefined}
                       className={
-                        isFocused
-                          ? "min-w-[210px] border-r border-[#2d5a4c] bg-[#dff0e8] px-3 py-2 text-[12px] font-semibold text-[#1a202c] ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
-                          : "min-w-[210px] border-r border-[#ebe8df] px-3 py-2 text-[12px] font-semibold text-[#1a202c] last:border-r-0"
+                        isHoveredCol
+                          ? "min-w-[210px] border-r border-[#ebe8df] border-b-2 border-b-[#2d5a4c] bg-[#eaf7f0] px-3 py-2 text-[12px] font-semibold text-[#1e6b47] transition-colors last:border-r-0"
+                          : isFocused
+                            ? "min-w-[210px] border-r border-[#2d5a4c] bg-[#dff0e8] px-3 py-2 text-[12px] font-semibold text-[#1a202c] ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
+                            : "min-w-[210px] border-r border-[#ebe8df] px-3 py-2 text-[12px] font-semibold text-[#1a202c] transition-colors last:border-r-0"
                       }
                     >
                       <div>Ур. {lesson.lesson_number ?? "—"}</div>
-                      <div className="text-[11px] font-normal text-[#718096]">
+                      <div
+                        className={
+                          isHoveredCol
+                            ? "text-[11px] font-medium text-[#1e6b47]"
+                            : "text-[11px] font-normal text-[#718096]"
+                        }
+                      >
                         {formatShortDayMonth(lesson.scheduled_start_at)}
                       </div>
                     </th>
@@ -650,14 +712,37 @@ export function StudyGroupJournalTab({
                 })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ebe8df]">
-              {students.map((student) => (
+            <tbody
+              className="divide-y divide-[#ebe8df]"
+              onMouseLeave={() => setHoveredCell(null)}
+            >
+              {students.map((student) => {
+                const isHoveredRow = hoveredCell?.clientId === student.client_id;
+                return (
                 <tr key={student.client_id} className="hover:bg-[#faf9f5]/70">
-                  <td className="sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-white px-4 py-3">
-                    <div className="text-[14px] font-medium text-[#1a202c]">
+                  <td
+                    className={
+                      isHoveredRow
+                        ? "sticky left-0 z-10 w-px whitespace-nowrap border-r-2 border-r-[#2d5a4c] bg-[#eaf7f0] px-4 py-3 transition-colors"
+                        : "sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-white px-4 py-3 transition-colors"
+                    }
+                  >
+                    <div
+                      className={
+                        isHoveredRow
+                          ? "text-[14px] font-semibold text-[#1e6b47]"
+                          : "text-[14px] font-medium text-[#1a202c]"
+                      }
+                    >
                       <PersonShortName name={student.full_name} />
                     </div>
-                    <div className="text-[12px] text-[#718096]">
+                    <div
+                      className={
+                        isHoveredRow
+                          ? "text-[12px] font-medium text-[#1e6b47]"
+                          : "text-[12px] text-[#718096]"
+                      }
+                    >
                       {student.attended_lessons}/{student.total_past_lessons} (
                       {student.attendance_percent}%)
                     </div>
@@ -668,6 +753,12 @@ export function StudyGroupJournalTab({
                     return (
                       <td
                         key={lesson.schedule_id}
+                        onMouseEnter={() =>
+                          setHoveredCell({
+                            clientId: student.client_id,
+                            scheduleId: lesson.schedule_id,
+                          })
+                        }
                         className="border-r border-[#ebe8df] p-2 align-top last:border-r-0"
                       >
                         <button
@@ -695,7 +786,8 @@ export function StudyGroupJournalTab({
                     );
                   })}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
