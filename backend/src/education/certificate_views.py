@@ -242,12 +242,36 @@ class CertificateDownloadView(APIView):
                 {"detail": "Нельзя скачать PDF аннулированного сертификата."},
                 status=status.HTTP_409_CONFLICT,
             )
-        _, pdf_abs = ensure_certificate_files(cert)
+
+        raw_unsigned = (request.query_params.get("unsigned") or "").strip().lower()
+        unsigned = raw_unsigned in ("1", "true", "yes")
+        if unsigned:
+            emp = getattr(request.user, "employee_profile", None)
+            if not (request.user.is_superuser or (emp is not None and emp.is_active)):
+                return Response(
+                    {"detail": "Вариант без печати и подписи доступен только сотрудникам."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+        _, pdf_abs = ensure_certificate_files(
+            cert,
+            include_stamp_and_signature=not unsigned,
+        )
+        rel_pdf = (
+            f"certificates/{pdf_abs.name}"
+            if unsigned
+            else cert.pdf_path
+        )
+        dl_name = (
+            f"{cert.certificate_number}-unsigned.pdf"
+            if unsigned
+            else f"{cert.certificate_number}.pdf"
+        )
         return _build_certificate_file_response(
             abs_path=pdf_abs,
-            rel_path=cert.pdf_path,
+            rel_path=rel_pdf,
             content_type="application/pdf",
-            disposition=f'attachment; filename="{cert.certificate_number}.pdf"',
+            disposition=f'attachment; filename="{dl_name}"',
         )
 
 

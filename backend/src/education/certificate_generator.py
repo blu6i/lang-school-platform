@@ -168,11 +168,16 @@ def _draw_revoked_watermark(canvas: Image.Image) -> None:
     canvas.alpha_composite(overlay)
 
 
-def render_certificate_image(certificate: Certificate) -> Image.Image:
+def render_certificate_image(
+    certificate: Certificate,
+    *,
+    include_stamp_and_signature: bool = True,
+) -> Image.Image:
     """Рендерит изображение сертификата A4 на базе шаблона и данных снимка.
 
     Args:
         certificate: Экземпляр модели `Certificate`.
+        include_stamp_and_signature: Накладывать ли печать и факсимиле подписи.
 
     Returns:
         Готовое изображение Pillow в режиме RGB.
@@ -317,7 +322,10 @@ def render_certificate_image(certificate: Certificate) -> Image.Image:
     draw.text((1280, 1380), "Руководитель школы", font=font_meta, fill="#4a5568")
     draw.text((1280, 1435), director_name, font=font_meta_bold, fill="#1a202c")
 
-    _draw_default_stamp_and_signature(canvas, certificate.school_short_name)
+    if include_stamp_and_signature:
+        _draw_default_stamp_and_signature(canvas, certificate.school_short_name)
+    else:
+        draw.line((1840, 1475, 2200, 1475), fill="#4a5568", width=3)
 
     if certificate.status == CertificateStatus.REVOKED:
         _draw_revoked_watermark(canvas)
@@ -325,7 +333,11 @@ def render_certificate_image(certificate: Certificate) -> Image.Image:
     return canvas.convert("RGB")
 
 
-def ensure_certificate_files(certificate: Certificate) -> tuple[Path, Path]:
+def ensure_certificate_files(
+    certificate: Certificate,
+    *,
+    include_stamp_and_signature: bool = True,
+) -> tuple[Path, Path]:
     """Гарантирует наличие PNG и PDF файлов сертификата на диске (генерация один раз).
 
     Использует блокировку строки в БД, чтобы параллельные запросы не запускали
@@ -333,15 +345,35 @@ def ensure_certificate_files(certificate: Certificate) -> tuple[Path, Path]:
 
     Args:
         certificate: Экземпляр модели `Certificate`.
+        include_stamp_and_signature: Генерировать ли вариант с печатью и подписью.
 
     Returns:
         Кортеж из абсолютных путей `(png_path, pdf_path)`.
     """
     media_root = Path(settings.MEDIA_ROOT)
-    if certificate.png_path and certificate.pdf_path:
+    if include_stamp_and_signature and certificate.png_path and certificate.pdf_path:
         png_abs = media_root / certificate.png_path
         pdf_abs = media_root / certificate.pdf_path
         if png_abs.exists() and pdf_abs.exists():
+            return png_abs, pdf_abs
+
+    if not include_stamp_and_signature:
+        rel_dir = Path("certificates")
+        suffix = "revoked_unsigned" if certificate.status == CertificateStatus.REVOKED else "unsigned"
+        base_name = f"{certificate.certificate_number}_{suffix}"
+        png_abs = media_root / rel_dir / f"{base_name}.png"
+        pdf_abs = media_root / rel_dir / f"{base_name}.pdf"
+        if png_abs.exists() and pdf_abs.exists():
+            return png_abs, pdf_abs
+
+        with transaction.atomic():
+            locked_cert = Certificate.objects.select_for_update().get(pk=certificate.pk)
+            if png_abs.exists() and pdf_abs.exists():
+                return png_abs, pdf_abs
+            png_abs.parent.mkdir(parents=True, exist_ok=True)
+            image = render_certificate_image(locked_cert, include_stamp_and_signature=False)
+            image.save(png_abs, format="PNG", optimize=True)
+            image.save(pdf_abs, format="PDF", resolution=210.0)
             return png_abs, pdf_abs
 
     with transaction.atomic():

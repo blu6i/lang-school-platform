@@ -197,7 +197,18 @@ def test_client_portal_my_certificates_and_throttling(
     assert nums == {"CERT-2026-2001", "CERT-2026-2002"}
 
     assert api.get(f"/api/education/certificates/{child_cert.id}/download/").status_code == 200
+    assert (
+        api.get(f"/api/education/certificates/{child_cert.id}/download/?unsigned=1").status_code
+        == 403
+    )
     assert api.get(f"/api/education/certificates/{stranger_cert.id}/download/").status_code == 403
+
+    # Сотрудник может скачать версию без печати и подписи для ручного подписания
+    _, mgr_emp = _create_staff("cert_dl_mgr", EmployeeRole.MANAGER)
+    api.force_authenticate(user=mgr_emp.user)
+    unsigned_res = api.get(f"/api/education/certificates/{child_cert.id}/download/?unsigned=1")
+    assert unsigned_res.status_code == 200
+    assert "-unsigned.pdf" in unsigned_res["Content-Disposition"]
 
     # Чужой ученик не может скачать ни родителя, ни ребёнка
     api.force_authenticate(user=stranger_user)

@@ -53,11 +53,18 @@ export async function previewCertificatePng(certificateId: number): Promise<Blob
  * Загружает PDF-файл сертификата в виде бинарного объекта Blob.
  *
  * @param certificateId Идентификатор сертификата.
+ * @param options Дополнительные параметры скачивания (например, без печати и подписи).
  */
-export async function downloadCertificatePdf(certificateId: number): Promise<Blob> {
+export async function downloadCertificatePdf(
+  certificateId: number,
+  options?: { unsigned?: boolean },
+): Promise<Blob> {
   const { data } = await apiClient.get<Blob>(
     `/education/certificates/${certificateId}/download/`,
-    { responseType: "blob" },
+    {
+      params: options?.unsigned ? { unsigned: "1" } : undefined,
+      responseType: "blob",
+    },
   );
   return data;
 }

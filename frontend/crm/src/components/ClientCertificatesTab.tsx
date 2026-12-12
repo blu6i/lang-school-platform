@@ -5,12 +5,14 @@ import {
   Award,
   Calendar,
   Check,
+  ChevronDown,
   Download,
   Eye,
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
+  AnchoredDropdown,
   Button,
   type Certificate,
   Dialog,
@@ -57,6 +59,10 @@ export function ClientCertificatesTab({
   const [previewCert, setPreviewCert] = React.useState<Certificate | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = React.useState(false);
+  const [downloadMenu, setDownloadMenu] = React.useState<{
+    cert: Certificate;
+    anchorEl: HTMLElement;
+  } | null>(null);
 
   const [revokeTarget, setRevokeTarget] = React.useState<Certificate | null>(null);
   const [revokeReason, setRevokeReason] = React.useState("");
@@ -127,15 +133,18 @@ export function ClientCertificatesTab({
     }
   };
 
-  const handleDownloadPdf = async (cert: Certificate) => {
+  const handleDownloadPdf = async (cert: Certificate, unsigned = false) => {
     if (cert.status === "revoked" || downloadingId === cert.id) return;
     setDownloadingId(cert.id);
+    setDownloadMenu(null);
     try {
-      const blob = await downloadCertificatePdf(cert.id);
+      const blob = await downloadCertificatePdf(cert.id, { unsigned });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${cert.certificate_number}.pdf`;
+      link.download = unsigned
+        ? `${cert.certificate_number}-unsigned.pdf`
+        : `${cert.certificate_number}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (err: unknown) {
@@ -229,10 +238,16 @@ export function ClientCertificatesTab({
                       variant="outline"
                       size="sm"
                       disabled={isRevoked || downloadingId === cert.id}
-                      onClick={() => void handleDownloadPdf(cert)}
+                      onClick={(e) => {
+                        setDownloadMenu({
+                          cert,
+                          anchorEl: e.currentTarget,
+                        });
+                      }}
                     >
                       <Download className="mr-1.5 size-4" />
                       {downloadingId === cert.id ? "Загрузка..." : "Скачать PDF"}
+                      <ChevronDown className="ml-1.5 size-3.5" />
                     </Button>
                   </div>
                 </div>
@@ -341,13 +356,23 @@ export function ClientCertificatesTab({
             </div>
             <div className="flex items-center gap-2">
               {previewCert && previewCert.status === "issued" && (
-                <Button
-                  onClick={() => void handleDownloadPdf(previewCert)}
-                  disabled={downloadingId === previewCert.id}
-                >
-                  <Download className="mr-1.5 size-4" />
-                  {downloadingId === previewCert.id ? "Загрузка..." : "Скачать PDF"}
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => void handleDownloadPdf(previewCert, true)}
+                    disabled={downloadingId === previewCert.id}
+                  >
+                    <Download className="mr-1.5 size-4" />
+                    Без печати и подписи
+                  </Button>
+                  <Button
+                    onClick={() => void handleDownloadPdf(previewCert, false)}
+                    disabled={downloadingId === previewCert.id}
+                  >
+                    <Download className="mr-1.5 size-4" />
+                    {downloadingId === previewCert.id ? "Загрузка..." : "Скачать PDF"}
+                  </Button>
+                </>
               )}
               <Button variant="outline" onClick={handleClosePreview}>
                 Закрыть
@@ -356,6 +381,35 @@ export function ClientCertificatesTab({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Меню выбора варианта скачивания PDF для сотрудника */}
+      <AnchoredDropdown
+        open={Boolean(downloadMenu)}
+        anchorEl={downloadMenu?.anchorEl ?? null}
+        onClose={() => setDownloadMenu(null)}
+        align="right"
+      >
+        {downloadMenu && (
+          <div className="flex w-[260px] flex-col py-1">
+            <button
+              type="button"
+              onClick={() => void handleDownloadPdf(downloadMenu.cert, false)}
+              className="flex cursor-pointer items-center gap-2 px-3 py-2 text-left text-[13px] text-[var(--text-primary,#1a202c)] hover:bg-[var(--surface-hover,#f7f5ef)]"
+            >
+              <Download className="size-3.5 text-[var(--brand-primary,#2d5a4c)]" />
+              <span>С печатью и подписью</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDownloadPdf(downloadMenu.cert, true)}
+              className="flex cursor-pointer items-center gap-2 px-3 py-2 text-left text-[13px] text-[var(--text-primary,#1a202c)] hover:bg-[var(--surface-hover,#f7f5ef)]"
+            >
+              <Download className="size-3.5 text-[var(--text-secondary,#4a5568)]" />
+              <span>Без печати и подписи (для печати)</span>
+            </button>
+          </div>
+        )}
+      </AnchoredDropdown>
 
       {/* Модальное окно подтверждения аннулирования */}
       <Dialog
