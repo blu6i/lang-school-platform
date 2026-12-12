@@ -246,7 +246,7 @@ def _collect_client_lesson_rows(
                 if fmt:
                     homework_grades.append(fmt)
             for cpg in journal.checkpoint_grades.all():
-                fmt = _format_grade(cpg.grade_value, cpg.special_symbol)
+                fmt = _format_grade(cpg.score, cpg.special_symbol)
                 if fmt:
                     checkpoint_grades.append(fmt)
 
