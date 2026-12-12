@@ -573,7 +573,7 @@ def enroll_application_client(
     """
     with transaction.atomic():
         application = (
-            GroupApplication.objects.select_for_update()
+            GroupApplication.objects.select_for_update(of=("self",))
             .select_related("target_group", "converted_client", "target_client_child", "client_applicant")
             .filter(pk=application_id)
             .first()
