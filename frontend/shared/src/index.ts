@@ -132,6 +132,13 @@ export {
   type DialogProps,
 } from "./shared/ui/dialog";
 export {
+  AddEntityItemButton,
+  CopyEntityButton,
+  EditEntityButton,
+  EntityActionButton,
+  type EntityActionButtonProps,
+} from "./shared/ui/entity-action-buttons";
+export {
   EquipmentPickerModal,
   type EquipmentPickerModalProps,
 } from "./shared/ui/equipment-picker-modal";

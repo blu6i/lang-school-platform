@@ -18,6 +18,7 @@ import {
   type ApplicationStatus,
   Button,
   CollapseToggleButton,
+  CopyEntityButton,
   createClientChild,
   createClientFromApplication,
   duplicateApplication,
@@ -498,14 +499,7 @@ export function ApplicationDetailPage() {
 
         {!isReadonly && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setDuplicateModalOpen(true)}
-              leadingIcon={<Copy className="size-4" />}
-            >
-              Создать копию
-            </Button>
+            <CopyEntityButton onClick={() => setDuplicateModalOpen(true)} />
           </div>
         )}
       </div>

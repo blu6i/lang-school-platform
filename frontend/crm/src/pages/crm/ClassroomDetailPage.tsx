@@ -14,6 +14,8 @@ import {
   DataTable,
   type DataTableColumn,
   deleteClassroomUnavailability,
+  EditEntityButton,
+  EntityActionButton,
   extractApiError,
   FilterChip,
   formatIsoDateRu,
@@ -477,9 +479,7 @@ export function ClassroomDetailPage() {
 
           {isAdmin && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
+              <EntityActionButton
                 onClick={() => {
                   if ((classroom.groups_count ?? 0) > 0) {
                     setBlockedModalAction("вывести кабинет на ремонт");
@@ -489,7 +489,7 @@ export function ClassroomDetailPage() {
                 }}
               >
                 Закрыть на ремонт
-              </Button>
+              </EntityActionButton>
               {classroom.is_active ? (
                 <ArchiveButton
                   loading={archiveMutation.isPending}
@@ -502,14 +502,13 @@ export function ClassroomDetailPage() {
                   }}
                 />
               ) : (
-                <Button
+                <EntityActionButton
                   variant="tertiary"
-                  size="md"
                   loading={archiveMutation.isPending}
                   onClick={() => archiveMutation.mutate(true)}
                 >
                   Восстановить
-                </Button>
+                </EntityActionButton>
               )}
             </div>
           )}
@@ -586,15 +585,7 @@ export function ClassroomDetailPage() {
                 Технические параметры
               </h2>
               {isAdmin && !isEditingParams && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  leadingIcon={<Edit3 className="size-3.5" />}
-                  onClick={startEditingParams}
-                >
-                  Редактировать
-                </Button>
+                <EditEntityButton onClick={startEditingParams} />
               )}
             </div>
             {isEditingParams ? (
@@ -763,15 +754,7 @@ export function ClassroomDetailPage() {
                   </Button>
                 </div>
               ) : isAdmin ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  leadingIcon={<Edit3 className="size-3.5" />}
-                  onClick={() => setIsEditingEquipment(true)}
-                >
-                  Редактировать
-                </Button>
+                <EditEntityButton onClick={() => setIsEditingEquipment(true)} />
               ) : null}
             </div>
 

@@ -27,6 +27,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EditEntityButton,
   formatUserFullName,
   formatPhoneDisplay,
   getClientById,
@@ -377,15 +378,7 @@ export function ClientDetailPage() {
                 Персональные и контактные данные
               </h2>
               {!isEditing && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setIsEditing(true)}
-                  leadingIcon={<Edit3 className="size-3.5" />}
-                >
-                  Редактировать
-                </Button>
+                <EditEntityButton onClick={() => setIsEditing(true)} />
               )}
             </div>
 

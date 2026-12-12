@@ -5,12 +5,12 @@ import {
   Edit3,
   Mail,
   Phone,
-  Plus,
   RefreshCw,
   Trash2,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import {
+  AddEntityItemButton,
   addTeacherQualification,
   AvailabilityMatrix,
   Button,
@@ -20,6 +20,8 @@ import {
   type DataTableColumn,
   type DateRangeValue,
   deleteTeacherQualification,
+  EditEntityButton,
+  EntityActionButton,
   extractApiError,
   FilterChip,
   formatAgeRu,
@@ -361,10 +363,12 @@ export function TeacherDetailPage() {
           </div>
 
           {canManage && (
-            <Button variant="outline" onClick={() => setStatusModalOpen(true)}>
-              <RefreshCw className="h-4 w-4" />
+            <EntityActionButton
+              leadingIcon={<RefreshCw className="size-3.5" />}
+              onClick={() => setStatusModalOpen(true)}
+            >
               Изменить статус
-            </Button>
+            </EntityActionButton>
           )}
         </div>
       </div>
@@ -417,13 +421,9 @@ export function TeacherDetailPage() {
                 )}
               </div>
               {canManage && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setStatusModalOpen(true)}
-                >
+                <EntityActionButton onClick={() => setStatusModalOpen(true)}>
                   Обновить период
-                </Button>
+                </EntityActionButton>
               )}
             </div>
           )}
@@ -435,15 +435,7 @@ export function TeacherDetailPage() {
                 Персональные и контактные данные
               </h2>
               {canManage && !editingPersonal && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={startEditingPersonal}
-                >
-                  <Edit3 className="h-4 w-4" />
-                  Редактировать
-                </Button>
+                <EditEntityButton onClick={startEditingPersonal} />
               )}
             </div>
 
@@ -580,15 +572,11 @@ export function TeacherDetailPage() {
                 Квалификационные и языковые компетенции
               </h2>
               {canManage && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
+                <AddEntityItemButton
                   onClick={() => setQualModal({ mode: "create" })}
                 >
-                  <Plus className="h-4 w-4" />
                   Добавить компетенцию
-                </Button>
+                </AddEntityItemButton>
               )}
             </div>
 

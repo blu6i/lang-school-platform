@@ -1,17 +1,19 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Archive, ArrowRight, ArrowRightLeft, BookOpen, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowRightLeft, BookOpen, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { StudyGroupJournalTab } from "../../components/StudyGroupJournalTab";
 import { StudyGroupSchedulesTab } from "../../components/StudyGroupSchedulesTab";
 import {
   addGroupMember,
   AnchoredDropdown,
+  ArchiveButton,
   archiveStudyGroup,
   Button,
   closeStudyGroupEnrollment,
   DataTable,
   type DataTableColumn,
+  EntityActionButton,
   extractApiError,
   formatAgeRu,
   formatIsoDateRu,
@@ -311,32 +313,28 @@ export function StudyGroupDetailPage() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {isAdmin && !isArchived && !isCompleted && (
               isEnrollmentOpen ? (
-                <Button
+                <EntityActionButton
                   variant="danger"
+                  leadingIcon={<Lock className="size-3.5" />}
                   onClick={() => setEnrollmentModalMode("close")}
                 >
-                  <Lock className="h-4 w-4" />
                   Закрыть набор
-                </Button>
+                </EntityActionButton>
               ) : (
-                <Button
-                  variant="outline"
-                  className="border-[#b7dec9] bg-[#ebf5f0] text-[#1e6b4d] hover:bg-[#dcefe5]"
+                <EntityActionButton
+                  variant="success"
+                  leadingIcon={<LockOpen className="size-3.5" />}
                   onClick={() => setEnrollmentModalMode("open")}
                 >
-                  <LockOpen className="h-4 w-4" />
                   Открыть набор
-                </Button>
+                </EntityActionButton>
               )
             )}
             {isAdmin && !isArchived && (
-              <Button variant="outline" onClick={() => setArchiveOpen(true)}>
-                <Archive className="h-4 w-4" />
-                Архивировать
-              </Button>
+              <ArchiveButton onClick={() => setArchiveOpen(true)} />
             )}
           </div>
         </div>
