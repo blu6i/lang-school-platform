@@ -267,7 +267,7 @@ export function StudyGroupJournalTab({
     const isN = val === "Н";
     const isU = val === "У";
     let cls =
-      "mx-auto flex size-8 items-center justify-center rounded-[6px] text-[13px] font-semibold transition-colors hover:ring-1 hover:ring-[#2d5a4c] ";
+      "mx-auto flex size-8 items-center justify-center rounded-[6px] border border-transparent text-[13px] font-semibold transition-colors hover:border-[#2d5a4c] ";
     if (!val) {
       cls += "text-[#a0aec0] hover:bg-[#f1efea]";
     } else if (isN) {
