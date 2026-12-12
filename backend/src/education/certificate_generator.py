@@ -103,11 +103,11 @@ def _draw_default_stamp_and_signature(
 
     if stamp_file.exists():
         stamp = Image.open(stamp_file).convert("RGBA").resize((260, 260))
-        canvas.alpha_composite(stamp, dest=(1760, 1290))
+        canvas.alpha_composite(stamp, dest=(1840, 1280))
     else:
         stamp_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
         s_draw = ImageDraw.Draw(stamp_layer)
-        cx, cy, r = 1880, 1410, 115
+        cx, cy, r = 1970, 1410, 115
         s_draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(45, 90, 76, 175), width=6)
         s_draw.ellipse(
             (cx - r + 14, cy - r + 14, cx + r - 14, cy + r - 14),
@@ -127,17 +127,17 @@ def _draw_default_stamp_and_signature(
 
     if signature_file.exists():
         sig = Image.open(signature_file).convert("RGBA").resize((280, 110))
-        canvas.alpha_composite(sig, dest=(1820, 1340))
+        canvas.alpha_composite(sig, dest=(1900, 1340))
     else:
         sig_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
         g_draw = ImageDraw.Draw(sig_layer)
         points = [
-            (1840, 1425),
-            (1885, 1380),
-            (1910, 1430),
-            (1965, 1375),
-            (2015, 1415),
-            (2095, 1390),
+            (1920, 1425),
+            (1965, 1380),
+            (1990, 1430),
+            (2045, 1375),
+            (2095, 1415),
+            (2175, 1390),
         ]
         g_draw.line(points, fill=(26, 32, 44, 210), width=5, joint="curve")
         canvas.alpha_composite(sig_layer)
@@ -308,8 +308,8 @@ def render_certificate_image(certificate: Certificate) -> Image.Image:
     )
 
     director_name = certificate.director_full_name or "Руководитель школы"
-    draw.text((1460, 1380), "Руководитель школы", font=font_meta, fill="#4a5568")
-    draw.text((1460, 1435), director_name, font=font_meta_bold, fill="#1a202c")
+    draw.text((1280, 1380), "Руководитель школы", font=font_meta, fill="#4a5568")
+    draw.text((1280, 1435), director_name, font=font_meta_bold, fill="#1a202c")
 
     _draw_default_stamp_and_signature(canvas, certificate.school_short_name)
 
