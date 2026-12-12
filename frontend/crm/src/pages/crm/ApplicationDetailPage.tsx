@@ -700,7 +700,7 @@ export function ApplicationDetailPage() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Input
-            label="Имя в заявке (как указал клиент)"
+            label="Имя в заявке"
             value={rawGuestName}
             locked
             readOnly
