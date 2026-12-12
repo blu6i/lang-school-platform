@@ -1,6 +1,6 @@
 """Ограничители частоты запросов (throttling) для эндпоинтов аутентификации."""
 from rest_framework.request import Request
-from rest_framework.throttling import SimpleRateThrottle
+from rest_framework.throttling import SimpleRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 
@@ -47,3 +47,9 @@ class AuthLoginIdentityThrottle(SimpleRateThrottle):
             return None
         normalized = email.strip().lower()
         return self.cache_format % {"scope": self.scope, "ident": normalized}
+
+
+class CertificateDownloadThrottle(UserRateThrottle):
+    """Ограничивает частоту запросов предпросмотра и скачивания сертификатов."""
+
+    scope = "certificate_download"

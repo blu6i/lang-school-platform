@@ -1,6 +1,14 @@
 """Маршруты API учебного процесса."""
 from django.urls import path
 
+from src.education.certificate_views import (
+    CertificateDownloadView,
+    CertificatePreviewView,
+    CertificateRevokeView,
+    ClientCertificatesListView,
+    GroupCertificatesListView,
+    MyCertificatesListView,
+)
 from src.education.client_learning_views import (
     ClientLearningLessonsListView,
     ClientLearningOverviewView,
@@ -179,5 +187,35 @@ urlpatterns = [
         "study-plans/<int:pk>/groups/",
         StudyPlanGroupsListView.as_view(),
         name="study-plan-groups",
+    ),
+    path(
+        "clients/<int:client_id>/certificates/",
+        ClientCertificatesListView.as_view(),
+        name="client-certificates-list",
+    ),
+    path(
+        "groups/<int:pk>/certificates/",
+        GroupCertificatesListView.as_view(),
+        name="group-certificates-list",
+    ),
+    path(
+        "my-certificates/",
+        MyCertificatesListView.as_view(),
+        name="my-certificates-list",
+    ),
+    path(
+        "certificates/<int:pk>/preview/",
+        CertificatePreviewView.as_view(),
+        name="certificate-preview",
+    ),
+    path(
+        "certificates/<int:pk>/download/",
+        CertificateDownloadView.as_view(),
+        name="certificate-download",
+    ),
+    path(
+        "certificates/<int:pk>/revoke/",
+        CertificateRevokeView.as_view(),
+        name="certificate-revoke",
     ),
 ]
