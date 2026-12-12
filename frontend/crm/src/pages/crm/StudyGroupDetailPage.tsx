@@ -251,6 +251,23 @@ export function StudyGroupDetailPage() {
         />
       ),
     },
+    ...(isCompleted
+      ? [
+          {
+            key: "certificates",
+            header: "Сертификаты",
+            render: (row: GroupMemberItem) => (
+              <Link
+                to={`/clients/${row.client_id}?tab=certificates&groupId=${groupId}`}
+                onClick={(e) => e.stopPropagation()}
+                className="text-[13px] font-medium text-[var(--brand-primary,#2d5a4c)] hover:underline"
+              >
+                Открыть →
+              </Link>
+            ),
+          },
+        ]
+      : []),
     ...(canManage && !isArchived && !isCompleted
       ? [
           {

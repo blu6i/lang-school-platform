@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ClientCertificatesTab } from "../../components/ClientCertificatesTab";
 import { ClientLearningTab } from "../../components/ClientLearningTab";
 
 import {
@@ -31,7 +32,6 @@ import {
   getClientById,
   getClientContracts,
   IconButton,
-  InDevelopmentStub,
   Input,
   normalizePhone,
   PropertyItem,
@@ -140,7 +140,19 @@ export function ClientDetailPage() {
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = React.useState<ClientTab>("general");
+  const rawTab = searchParams.get("tab");
+  const initialTab: ClientTab =
+    rawTab === "education" || rawTab === "certificates" ? rawTab : "general";
+  const rawGroupId = searchParams.get("groupId");
+  const initialGroupId =
+    rawGroupId && /^\d+$/.test(rawGroupId) ? Number(rawGroupId) : undefined;
+
+  const [activeTab, setActiveTab] = React.useState<ClientTab>(initialTab);
+  React.useEffect(() => {
+    if (rawTab === "education" || rawTab === "certificates" || rawTab === "general") {
+      setActiveTab(rawTab);
+    }
+  }, [rawTab]);
   const [isEditing, setIsEditing] = React.useState(
     searchParams.get("edit") === "1",
   );
@@ -902,13 +914,11 @@ export function ClientDetailPage() {
         />
       )}
 
-      {/* Tab 3: Сертификаты (209:4181) */}
+      {/* Tab 3: Сертификаты (209:4181 / 675:2085) */}
       {activeTab === "certificates" && (
-        // TODO: реализовать вывод сертификатов пользователя
-        <InDevelopmentStub
-          title="Сертификаты об обучении"
-          description="Здесь будут отображаться выданные сертификаты клиента с возможностью предпросмотра и скачивания PDF."
-          icon={<Award className="size-7" />}
+        <ClientCertificatesTab
+          clientId={clientId}
+          initialGroupId={initialGroupId}
         />
       )}
 
