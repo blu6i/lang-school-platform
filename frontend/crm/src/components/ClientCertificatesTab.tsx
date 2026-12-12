@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Download,
   Eye,
+  RefreshCw,
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -26,9 +27,10 @@ import {
   formatIsoDateRu,
   getClientCertificates,
   IconButton,
-  Input,
   previewCertificatePng,
+  reissueCertificate,
   revokeCertificate,
+  RowActionsTrigger,
   updateClient,
   useAuth,
   useToast,
@@ -68,9 +70,16 @@ export function ClientCertificatesTab({
     cert: Certificate;
     anchorEl: HTMLElement;
   } | null>(null);
+  const [actionsMenu, setActionsMenu] = React.useState<{
+    cert: Certificate;
+    anchorEl: HTMLElement;
+  } | null>(null);
 
-  const [revokeTarget, setRevokeTarget] = React.useState<Certificate | null>(null);
-  const [revokeReason, setRevokeReason] = React.useState("");
+  const [actionModal, setActionModal] = React.useState<{
+    mode: "revoke" | "reissue";
+    cert: Certificate;
+  } | null>(null);
+  const [actionReason, setActionReason] = React.useState("");
 
   React.useEffect(() => {
     setGroupFilterId(initialGroupId);
@@ -95,8 +104,8 @@ export function ClientCertificatesTab({
       revokeCertificate(id, reason),
     onSuccess: (updated) => {
       toast.success(`Сертификат ${updated.certificate_number} аннулирован.`);
-      setRevokeTarget(null);
-      setRevokeReason("");
+      setActionModal(null);
+      setActionReason("");
       if (previewCert?.id === updated.id) {
         setPreviewCert(updated);
       }
@@ -106,6 +115,22 @@ export function ClientCertificatesTab({
     },
     onError: (err: unknown) => {
       toast.error(extractApiError(err, "Не удалось аннулировать сертификат."));
+    },
+  });
+
+  const reissueMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
+      reissueCertificate(id, reason),
+    onSuccess: (created) => {
+      toast.success(`Выпущен новый сертификат ${created.certificate_number}.`);
+      setActionModal(null);
+      setActionReason("");
+      void queryClient.invalidateQueries({
+        queryKey: ["clients", clientId, "certificates"],
+      });
+    },
+    onError: (err: unknown) => {
+      toast.error(extractApiError(err, "Не удалось перевыпустить сертификат."));
     },
   });
 
@@ -254,7 +279,7 @@ export function ClientCertificatesTab({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
@@ -279,16 +304,15 @@ export function ClientCertificatesTab({
                       <ChevronDown className="ml-1.5 size-3.5" />
                     </Button>
                     {isDirector && !isRevoked && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setRevokeTarget(cert);
-                          setRevokeReason("");
+                      <RowActionsTrigger
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActionsMenu({
+                            cert,
+                            anchorEl: e.currentTarget,
+                          });
                         }}
-                      >
-                        Аннулировать
-                      </Button>
+                      />
                     )}
                   </div>
                 </div>
@@ -414,47 +438,108 @@ export function ClientCertificatesTab({
         )}
       </AnchoredDropdown>
 
-      {/* Модальное окно подтверждения аннулирования */}
+      {/* Меню действий руководителя по сертификату (перевыпуск / аннулирование) */}
+      <AnchoredDropdown
+        open={Boolean(actionsMenu)}
+        anchorEl={actionsMenu?.anchorEl ?? null}
+        onClose={() => setActionsMenu(null)}
+        align="right"
+      >
+        {actionsMenu && (
+          <div className="flex w-[270px] flex-col py-1">
+            <button
+              type="button"
+              onClick={() => {
+                setActionModal({ mode: "reissue", cert: actionsMenu.cert });
+                setActionReason("");
+                setActionsMenu(null);
+              }}
+              className="flex cursor-pointer items-center gap-2 px-3 py-2 text-left text-[13px] text-[var(--text-primary,#1a202c)] hover:bg-[var(--surface-hover,#f7f5ef)]"
+            >
+              <RefreshCw className="size-3.5 text-[var(--brand-primary,#2d5a4c)]" />
+              <span>Перевыпустить с актуальными данными</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActionModal({ mode: "revoke", cert: actionsMenu.cert });
+                setActionReason("");
+                setActionsMenu(null);
+              }}
+              className="flex cursor-pointer items-center gap-2 px-3 py-2 text-left text-[13px] text-[#c53030] hover:bg-[#fff5f5]"
+            >
+              <AlertCircle className="size-3.5" />
+              <span>Аннулировать сертификат</span>
+            </button>
+          </div>
+        )}
+      </AnchoredDropdown>
+
+      {/* Модальное окно перевыпуска или аннулирования с многострочным комментарием */}
       <Dialog
-        open={Boolean(revokeTarget)}
+        open={Boolean(actionModal)}
         onOpenChange={(open) => {
-          if (!open) setRevokeTarget(null);
+          if (!open) setActionModal(null);
         }}
       >
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              Аннулировать {revokeTarget?.certificate_number}?
+              {actionModal?.mode === "reissue"
+                ? `Перевыпустить ${actionModal.cert.certificate_number}?`
+                : `Аннулировать ${actionModal?.cert.certificate_number ?? ""}?`}
             </DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-2">
+            {actionModal?.mode === "reissue" && (
+              <p className="text-[13px] text-[var(--text-secondary,#4a5568)]">
+                Текущий сертификат будет аннулирован, а новый выпустится с актуальными ФИО ученика, данными программы и реквизитами школы.
+              </p>
+            )}
             <label className="text-[13px] font-medium text-[var(--text-primary,#1a202c)]">
-              Причина аннулирования <span className="text-[#c53030]">*</span>
+              {actionModal?.mode === "reissue"
+                ? "Причина перевыпуска"
+                : "Причина аннулирования"}{" "}
+              <span className="text-[#c53030]">*</span>
             </label>
-            <Input
-              value={revokeReason}
-              onChange={(e) => setRevokeReason(e.target.value)}
-              placeholder="Например: Исправление ФИО в приказе"
+            <textarea
+              rows={3}
+              value={actionReason}
+              onChange={(e) => setActionReason(e.target.value)}
+              placeholder={
+                actionModal?.mode === "reissue"
+                  ? "Например: Исправление опечатки в ФИО или смена фамилии"
+                  : "Например: Ошибочно оформленный сертификат"
+              }
+              className="w-full resize-y rounded-[8px] border border-[var(--border-subtle,#e2e8f0)] bg-[var(--surface-card-base,white)] px-3 py-2 text-[14px] text-[var(--text-primary,#1a202c)] outline-none placeholder:text-[var(--text-muted,#a0aec0)] focus:border-[var(--brand-primary,#2d5a4c)]"
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRevokeTarget(null)}>
+            <Button variant="outline" onClick={() => setActionModal(null)}>
               Отмена
             </Button>
             <Button
               disabled={
-                !revokeReason.trim() || revokeMutation.isPending || !revokeTarget
+                !actionReason.trim() ||
+                revokeMutation.isPending ||
+                reissueMutation.isPending ||
+                !actionModal
               }
               onClick={() => {
-                if (revokeTarget) {
-                  revokeMutation.mutate({
-                    id: revokeTarget.id,
-                    reason: revokeReason.trim(),
-                  });
+                if (!actionModal) return;
+                const reason = actionReason.trim();
+                if (actionModal.mode === "reissue") {
+                  reissueMutation.mutate({ id: actionModal.cert.id, reason });
+                } else {
+                  revokeMutation.mutate({ id: actionModal.cert.id, reason });
                 }
               }}
             >
-              {revokeMutation.isPending ? "Сохранение..." : "Аннулировать"}
+              {revokeMutation.isPending || reissueMutation.isPending
+                ? "Сохранение..."
+                : actionModal?.mode === "reissue"
+                  ? "Перевыпустить"
+                  : "Аннулировать"}
             </Button>
           </DialogFooter>
         </DialogContent>

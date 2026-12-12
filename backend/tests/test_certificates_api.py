@@ -158,6 +158,68 @@ def test_certificates_crm_rbac_and_revoke(settings, tmp_path: Path) -> None:
 
 
 @pytest.mark.django_db
+def test_certificate_reissue_by_director_updates_snapshot(settings, tmp_path: Path) -> None:
+    """Проверяет перевыпуск сертификата руководителем с подтягиванием новых ФИО."""
+    settings.MEDIA_ROOT = tmp_path
+    cache.clear()
+
+    admin_user, _ = _create_staff("reissue_admin", EmployeeRole.ADMIN)
+    manager_user, _ = _create_staff("reissue_mgr", EmployeeRole.MANAGER)
+    _, client = _create_student("reissue_stu", "CASE-REI-1")
+    client.user.last_name = "Старая"
+    client.user.first_name = "Фамилия"
+    client.user.save(update_fields=["last_name", "first_name"])
+
+    cert = Certificate.objects.create(
+        certificate_number="CERT-2026-4001",
+        client=client,
+        student_full_name="Старая Фамилия",
+        study_plan_name="General English A2",
+    )
+
+    # Обновляем ФИО клиента в карточке
+    client.user.last_name = "Новая"
+    client.user.save(update_fields=["last_name"])
+
+    api = APIClient()
+    api.force_authenticate(user=manager_user)
+    assert (
+        api.post(
+            f"/api/education/certificates/{cert.id}/reissue/",
+            {"reason": "Смена фамилии"},
+            format="json",
+        ).status_code
+        == 403
+    )
+
+    api.force_authenticate(user=admin_user)
+    res = api.post(
+        f"/api/education/certificates/{cert.id}/reissue/",
+        {"reason": "Смена фамилии"},
+        format="json",
+    )
+    assert res.status_code == 201
+    new_data = res.json()
+    assert new_data["student_full_name"] == "Новая Фамилия"
+    assert new_data["status"] == CertificateStatus.ISSUED
+    assert new_data["verification_token"] != cert.verification_token
+
+    cert.refresh_from_db()
+    assert cert.status == CertificateStatus.REVOKED
+    assert cert.superseded_by_id == new_data["id"]
+
+    # Повторный перевыпуск уже аннулированного сертификата запрещён (409)
+    assert (
+        api.post(
+            f"/api/education/certificates/{cert.id}/reissue/",
+            {"reason": "Повтор"},
+            format="json",
+        ).status_code
+        == 409
+    )
+
+
+@pytest.mark.django_db
 def test_client_portal_my_certificates_and_throttling(
     settings,
     tmp_path: Path,

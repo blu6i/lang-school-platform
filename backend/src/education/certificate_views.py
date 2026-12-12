@@ -17,6 +17,7 @@ from src.authn.throttles import CertificateDownloadThrottle, CertificateVerifyTh
 from src.core.permissions import IsAdmin, IsManager, IsStudent
 from src.dictionaries.models import SchoolContact, SchoolInfo
 from src.education.certificate_generator import ensure_certificate_files
+from src.education.certificate_services import reissue_certificate
 from src.education.journal_views import IsManagerOrGroupTeacher, _get_journal_group
 from src.education.models import Certificate, CertificateStatus
 from src.users.models import ClientProfile, ClientRelationship
@@ -399,6 +400,43 @@ class CertificateRevokeView(APIView):
             ]
         )
         return Response(CertificateSerializer(cert).data)
+
+
+class CertificateReissueView(APIView):
+    """Перевыпуск действительного сертификата руководителем с актуальными данными."""
+
+    permission_classes = (IsAdmin,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """Аннулирует старый сертификат и выпускает новый с актуальными ФИО и реквизитами.
+
+        Args:
+            request: Входящий HTTP-запрос с полем `reason`.
+            pk: Идентификатор перевыпускаемого сертификата.
+
+        Returns:
+            Метаданные нового сертификата или 409, если исходный уже аннулирован.
+        """
+        cert = get_object_or_404(Certificate, pk=pk)
+        if cert.status == CertificateStatus.REVOKED:
+            return Response(
+                {"detail": "Нельзя перевыпустить уже аннулированный сертификат."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        serializer = CertificateRevokeInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            new_cert = reissue_certificate(
+                certificate=cert,
+                reason=serializer.validated_data["reason"],
+                actor_employee=getattr(request.user, "employee_profile", None),
+            )
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+
+        return Response(CertificateSerializer(new_cert).data, status=status.HTTP_201_CREATED)
 
 
 class CertificateVerifyView(APIView):

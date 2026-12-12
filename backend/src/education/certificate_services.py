@@ -343,6 +343,121 @@ def sync_client_certificate_for_group(
 
 
 @transaction.atomic
+def reissue_certificate(
+    *,
+    certificate: Certificate,
+    reason: str,
+    actor_employee: EmployeeProfile | None = None,
+    generate_files: bool = True,
+) -> Certificate:
+    """Перевыпускает действительный сертификат с актуальными данными клиента и школы.
+
+    Старый сертификат переводится в статус `revoked` со ссылкой `superseded_by`,
+    а новый создаётся с обновлёнными ФИО, программой, реквизитами школы и токеном QR.
+
+    Args:
+        certificate: Перевыпускаемый сертификат в статусе `issued`.
+        reason: Причина перевыпуска (например, исправление опечатки или смена ФИО).
+        actor_employee: Руководитель, оформивший перевыпуск.
+        generate_files: Генерировать ли сразу PNG и PDF нового сертификата.
+
+    Returns:
+        Новый действительный экземпляр `Certificate`.
+
+    Raises:
+        ValueError: Если переданный сертификат уже аннулирован.
+    """
+    locked_old = Certificate.objects.select_for_update(of=("self",)).select_related(
+        "client__user",
+        "group",
+        "study_plan",
+        "language",
+        "level",
+    ).get(pk=certificate.pk)
+
+    if locked_old.status == CertificateStatus.REVOKED:
+        raise ValueError("Нельзя перевыпустить уже аннулированный сертификат.")
+
+    now = timezone.now()
+    locked_old.status = CertificateStatus.REVOKED
+    locked_old.revoked_at = now
+    locked_old.revoked_by = actor_employee
+    locked_old.revoke_reason = reason.strip()
+    locked_old.png_path = ""
+    locked_old.pdf_path = ""
+    locked_old.save(
+        update_fields=[
+            "status",
+            "revoked_at",
+            "revoked_by",
+            "revoke_reason",
+            "png_path",
+            "pdf_path",
+            "updated_at",
+        ]
+    )
+
+    school_info = SchoolInfo.objects.order_by("id").first()
+    director = (
+        EmployeeProfile.objects.select_related("user")
+        .filter(role=EmployeeRole.ADMIN, is_active=True)
+        .order_by("id")
+        .first()
+    )
+    client = locked_old.client
+    student_name = _format_person_full_name(
+        client.user.last_name,
+        client.user.first_name,
+        client.user.middle_name,
+    )
+    director_name = (
+        _format_person_full_name(
+            director.user.last_name,
+            director.user.first_name,
+            director.user.middle_name,
+        )
+        if director is not None
+        else locked_old.director_full_name
+    )
+
+    group = locked_old.group
+    study_plan = locked_old.study_plan or (group.study_plan if group else None)
+    language = locked_old.language or (group.language if group else None)
+    level = locked_old.level or (group.level if group else None)
+
+    new_cert = Certificate.objects.create(
+        certificate_number=_generate_certificate_number(now),
+        client=client,
+        group=group,
+        study_plan=study_plan,
+        language=language,
+        level=level,
+        issued_by=director or locked_old.issued_by,
+        student_full_name=student_name or locked_old.student_full_name,
+        school_full_name=school_info.full_name if school_info else locked_old.school_full_name,
+        school_short_name=school_info.short_name if school_info else locked_old.school_short_name,
+        study_plan_name=study_plan.name if study_plan else locked_old.study_plan_name,
+        language_name=language.name if language else locked_old.language_name,
+        level_code=level.code if level else locked_old.level_code,
+        level_name=level.name if level else locked_old.level_name,
+        group_code=(group.code or "") if group else locked_old.group_code,
+        group_name=group.name if group else locked_old.group_name,
+        director_full_name=director_name,
+        final_grade=locked_old.final_grade,
+        attendance_percent=locked_old.attendance_percent,
+        status=CertificateStatus.ISSUED,
+        issued_at=now,
+    )
+
+    locked_old.superseded_by = new_cert
+    locked_old.save(update_fields=["superseded_by", "updated_at"])
+
+    if generate_files:
+        ensure_certificate_files(new_cert)
+    return new_cert
+
+
+@transaction.atomic
 def finalize_expired_journals(
     now: datetime | None = None,
     *,

@@ -87,6 +87,23 @@ export async function revokeCertificate(
 }
 
 /**
+ * Перевыпускает действительный сертификат с актуальными данными клиента и школы (только руководитель).
+ *
+ * @param certificateId Идентификатор перевыпускаемого сертификата.
+ * @param reason Причина перевыпуска.
+ */
+export async function reissueCertificate(
+  certificateId: number,
+  reason: string,
+): Promise<Certificate> {
+  const { data } = await apiClient.post<Certificate>(
+    `/education/certificates/${certificateId}/reissue/`,
+    { reason },
+  );
+  return data;
+}
+
+/**
  * Выполняет публичную проверку подлинности сертификата по токену из QR-кода.
  *
  * @param token Криптостойкий токен верификации из ссылки QR-кода.

@@ -4,6 +4,7 @@ from django.urls import path
 from src.education.certificate_views import (
     CertificateDownloadView,
     CertificatePreviewView,
+    CertificateReissueView,
     CertificateRevokeView,
     CertificateVerifyView,
     ClientCertificatesListView,
@@ -218,6 +219,11 @@ urlpatterns = [
         "certificates/<int:pk>/revoke/",
         CertificateRevokeView.as_view(),
         name="certificate-revoke",
+    ),
+    path(
+        "certificates/<int:pk>/reissue/",
+        CertificateReissueView.as_view(),
+        name="certificate-reissue",
     ),
     path(
         "certificates/verify/<str:token>/",
