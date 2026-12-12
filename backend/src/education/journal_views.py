@@ -132,12 +132,12 @@ class GroupJournalView(APIView):
             .order_by("client__user__last_name", "client__user__first_name", "id")
         )
         if search := params.get("search"):
-            s = search.strip()
-            if s:
+            tokens = search.strip().split()
+            for token in tokens:
                 members_qs = members_qs.filter(
-                    Q(client__user__last_name__icontains=s)
-                    | Q(client__user__first_name__icontains=s)
-                    | Q(client__user__middle_name__icontains=s)
+                    Q(client__user__last_name__icontains=token)
+                    | Q(client__user__first_name__icontains=token)
+                    | Q(client__user__middle_name__icontains=token)
                 )
         members = list(members_qs)
 

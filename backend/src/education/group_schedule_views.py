@@ -122,12 +122,11 @@ class GroupMembersListCreateView(APIView):
         group = _get_scoped_group(request, pk)
         qs = _members_queryset(group)
         if search := request.query_params.get("search"):
-            s = search.strip()
-            if s:
+            for token in search.strip().split():
                 qs = qs.filter(
-                    Q(client__user__last_name__icontains=s)
-                    | Q(client__user__first_name__icontains=s)
-                    | Q(client__user__middle_name__icontains=s)
+                    Q(client__user__last_name__icontains=token)
+                    | Q(client__user__first_name__icontains=token)
+                    | Q(client__user__middle_name__icontains=token)
                 )
         items = list(qs)
         return Response(
@@ -236,13 +235,12 @@ class GroupEligibleClientsView(APIView):
             .order_by("user__last_name", "user__first_name", "id")
         )
         if search := request.query_params.get("search"):
-            s = search.strip()
-            if s:
+            for token in search.strip().split():
                 qs = qs.filter(
-                    Q(user__last_name__icontains=s)
-                    | Q(user__first_name__icontains=s)
-                    | Q(user__middle_name__icontains=s)
-                    | Q(user__primary_phone__icontains=s)
+                    Q(user__last_name__icontains=token)
+                    | Q(user__first_name__icontains=token)
+                    | Q(user__middle_name__icontains=token)
+                    | Q(user__primary_phone__icontains=token)
                 )
 
         bounds = get_group_age_bounds(group)
