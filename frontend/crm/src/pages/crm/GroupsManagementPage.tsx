@@ -200,7 +200,7 @@ export function GroupsManagementPage() {
       header: "Возраст",
       render: (row) => (
         <span className="inline-flex items-center rounded-full border border-[#ebe8df] bg-[#faf9f5] px-2.5 py-0.5 text-[12px] font-medium text-[var(--text-primary,#1a202c)]">
-          {row.age_category || row.age_category_name || "—"}
+          {row.age_category_name || row.age_category || "—"}
         </span>
       ),
     },
