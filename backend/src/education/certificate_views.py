@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from src.authn.throttles import CertificateDownloadThrottle, CertificateVerifyThrottle
 from src.core.permissions import IsAdmin, IsManager, IsStudent
+from src.dictionaries.models import SchoolContact, SchoolInfo
 from src.education.certificate_generator import ensure_certificate_files
 from src.education.journal_views import IsManagerOrGroupTeacher, _get_journal_group
 from src.education.models import Certificate, CertificateStatus
@@ -60,14 +61,20 @@ class CertificateRevokeInputSerializer(serializers.Serializer):
 class CertificateVerificationSerializer(serializers.ModelSerializer):
     """Публичный сериализатор сведений о сертификате для проверки по QR-коду."""
 
+    is_personal_data_hidden = serializers.SerializerMethodField()
+    student_full_name = serializers.SerializerMethodField()
+    school_requisites = serializers.SerializerMethodField()
+
     class Meta:
         model = Certificate
         fields = (
             "certificate_number",
             "status",
+            "is_personal_data_hidden",
             "student_full_name",
             "school_full_name",
             "school_short_name",
+            "school_requisites",
             "study_plan_name",
             "language_name",
             "level_name",
@@ -75,6 +82,59 @@ class CertificateVerificationSerializer(serializers.ModelSerializer):
             "revoked_at",
             "revoke_reason",
         )
+
+    def get_is_personal_data_hidden(self, obj: Certificate) -> bool:
+        """Возвращает True, если ФИО владельца скрыто настройками конфиденциальности.
+
+        Args:
+            obj: Экземпляр сертификата.
+
+        Returns:
+            Признак скрытия персональных данных.
+        """
+        return not bool(obj.client.allow_certificate_public_name)
+
+    def get_student_full_name(self, obj: Certificate) -> str | None:
+        """Возвращает ФИО владельца только при наличии явного согласия на публикацию.
+
+        Args:
+            obj: Экземпляр сертификата.
+
+        Returns:
+            ФИО слушателя или `None` в обезличенном режиме.
+        """
+        if not obj.client.allow_certificate_public_name:
+            return None
+        return obj.student_full_name
+
+    def get_school_requisites(self, obj: Certificate) -> dict[str, object]:
+        """Возвращает реквизиты и контакты школы из справочника SchoolInfo.
+
+        Args:
+            obj: Экземпляр сертификата.
+
+        Returns:
+            Словарь с наименованием, индексом, адресом и контактами школы.
+        """
+        school = SchoolInfo.objects.order_by("id").first()
+        contacts = []
+        if school is not None:
+            contacts = [
+                {
+                    "type": c.contact_type.name,
+                    "value": c.value,
+                }
+                for c in SchoolContact.objects.filter(school=school)
+                .select_related("contact_type")
+                .order_by("order", "id")
+            ]
+        return {
+            "full_name": obj.school_full_name or (school.full_name if school else ""),
+            "short_name": obj.school_short_name or (school.short_name if school else ""),
+            "address": school.address if school else "",
+            "postal_code": school.postal_code if school else "",
+            "contacts": contacts,
+        }
 
 
 def _can_access_certificate(request: Request, cert: Certificate) -> bool:
@@ -356,7 +416,16 @@ class CertificateVerifyView(APIView):
             token: Криптостойкий токен из QR-кода.
 
         Returns:
-            Сведения о сертификате или 404, если токен не найден.
+            Сведения о сертификате (с учётом согласия на ПДн и security-заголовков) или 404.
         """
-        cert = get_object_or_404(Certificate, verification_token=token)
-        return Response(CertificateVerificationSerializer(cert).data)
+        cert = get_object_or_404(
+            Certificate.objects.select_related("client"),
+            verification_token=token,
+        )
+        response = Response(CertificateVerificationSerializer(cert).data)
+        response["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+        response["Referrer-Policy"] = "no-referrer"
+        response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response["Pragma"] = "no-cache"
+        response["Expires"] = "0"
+        return response

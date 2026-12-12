@@ -336,6 +336,11 @@ def update_client_profile(
         if "notes" in validated_data:
             client_profile.notes = validated_data["notes"]
             profile_fields.append("notes")
+        if "allow_certificate_public_name" in validated_data:
+            client_profile.allow_certificate_public_name = validated_data[
+                "allow_certificate_public_name"
+            ]
+            profile_fields.append("allow_certificate_public_name")
         if profile_fields:
             client_profile.save(update_fields=profile_fields)
 

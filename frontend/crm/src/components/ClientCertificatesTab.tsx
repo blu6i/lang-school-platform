@@ -15,6 +15,7 @@ import {
   AnchoredDropdown,
   Button,
   type Certificate,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -27,6 +28,7 @@ import {
   Input,
   previewCertificatePng,
   revokeCertificate,
+  updateClient,
   useAuth,
   useToast,
 } from "@lang-school/shared";
@@ -35,6 +37,7 @@ import {
 export interface ClientCertificatesTabProps {
   clientId: number;
   initialGroupId?: number;
+  allowCertificatePublicName?: boolean;
 }
 
 /**
@@ -46,6 +49,7 @@ export interface ClientCertificatesTabProps {
 export function ClientCertificatesTab({
   clientId,
   initialGroupId,
+  allowCertificatePublicName = false,
 }: ClientCertificatesTabProps) {
   const { hasRole } = useAuth();
   const toast = useToast();
@@ -101,6 +105,18 @@ export function ClientCertificatesTab({
     },
     onError: (err: unknown) => {
       toast.error(extractApiError(err, "Не удалось аннулировать сертификат."));
+    },
+  });
+
+  const privacyMutation = useMutation({
+    mutationFn: (allowed: boolean) =>
+      updateClient(clientId, { allow_certificate_public_name: allowed }),
+    onSuccess: () => {
+      toast.success("Настройка отображения ФИО при проверке по QR-коду обновлена.");
+      void queryClient.invalidateQueries({ queryKey: ["users", "client", clientId] });
+    },
+    onError: (err: unknown) => {
+      toast.error(extractApiError(err, "Не удалось обновить настройку приватности."));
     },
   });
 
@@ -173,6 +189,18 @@ export function ClientCertificatesTab({
             Показать все группы
           </Button>
         )}
+      </div>
+
+      <div className="rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] px-4 py-3">
+        <Checkbox
+          checked={allowCertificatePublicName}
+          disabled={privacyMutation.isPending}
+          onCheckedChange={(checked) => privacyMutation.mutate(Boolean(checked))}
+          label="Разрешить проверку сертификата по QR-коду с отображением ФИО ученика"
+        />
+        <p className="mt-1 pl-6 text-[12px] text-[var(--text-muted,#718096)]">
+          По умолчанию выключено. Без согласия страница проверки показывает только статус, курс, дату выдачи и реквизиты школы.
+        </p>
       </div>
 
       {certificatesQuery.isLoading ? (

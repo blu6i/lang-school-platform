@@ -238,6 +238,7 @@ class ClientProfile(TimestampedModel):
     )
     case_number = models.CharField(max_length=32, unique=True, blank=True)
     notes = models.TextField(blank=True)
+    allow_certificate_public_name = models.BooleanField(default=False)
 
     class Meta:
         db_table = "client_profiles"

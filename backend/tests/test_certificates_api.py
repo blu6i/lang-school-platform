@@ -9,7 +9,15 @@ import pytest
 from django.core.cache import cache
 from rest_framework.test import APIClient
 
-from src.dictionaries.models import AgeCategory, Language, Level, RelationType
+from src.dictionaries.models import (
+    AgeCategory,
+    ContactType,
+    Language,
+    Level,
+    RelationType,
+    SchoolContact,
+    SchoolInfo,
+)
 from src.education.models import Certificate, CertificateStatus, StudyGroup, StudyPlan
 from src.users.models import (
     ClientProfile,
@@ -228,8 +236,27 @@ def test_client_portal_my_certificates_and_throttling(
 
 @pytest.mark.django_db
 def test_public_certificate_verification_by_hashed_token() -> None:
-    """Проверяет публичную верификацию по токену, статус отзыва и защиту от перебора ID."""
+    """Проверяет публичную верификацию, скрытие ПДн по умолчанию, реквизиты и заголовки."""
     cache.clear()
+    school, _ = SchoolInfo.objects.get_or_create(
+        id=1,
+        defaults={
+            "full_name": "ООО «Языковая школа Прогресс»",
+            "short_name": "Школа Прогресс",
+            "address": "ул. Ленина, д. 1",
+            "postal_code": "101000",
+        },
+    )
+    phone_type, _ = ContactType.objects.get_or_create(
+        code="phone_ver",
+        defaults={"name": "Телефон", "validation_type": "phone"},
+    )
+    SchoolContact.objects.get_or_create(
+        school=school,
+        contact_type=phone_type,
+        defaults={"value": "+7 999 123-45-67", "order": 1},
+    )
+
     _, client = _create_student("verify_stu", "CASE-VER-1")
     cert = Certificate.objects.create(
         certificate_number="CERT-2026-3001",
@@ -247,15 +274,31 @@ def test_public_certificate_verification_by_hashed_token() -> None:
     assert api.get(f"/api/education/certificates/verify/{cert.id}/").status_code == 404
     assert api.get(f"/api/education/certificates/verify/{cert.certificate_number}/").status_code == 404
 
-    # По криптостойкому verification_token отдаются публичные поля без внутренних ID и level_code
+    # По умолчанию ФИО скрыто (режим «Без ПДн»), присутствуют реквизиты и заголовки
     res = api.get(f"/api/education/certificates/verify/{cert.verification_token}/")
     assert res.status_code == 200
+    assert res["X-Robots-Tag"] == "noindex, nofollow, noarchive"
+    assert res["Referrer-Policy"] == "no-referrer"
+    assert "no-store" in res["Cache-Control"]
+    assert res["Pragma"] == "no-cache"
+
     body = res.json()
     assert body["certificate_number"] == "CERT-2026-3001"
     assert body["status"] == CertificateStatus.ISSUED
-    assert body["student_full_name"] == "Иванов Максим Иванович"
+    assert body["is_personal_data_hidden"] is True
+    assert body["student_full_name"] is None
+    assert body["school_requisites"]["address"] == school.address
+    assert len(body["school_requisites"]["contacts"]) >= 1
     assert "client_id" not in body
     assert "level_code" not in body
+
+    # При явном согласии ФИО отображается
+    client.allow_certificate_public_name = True
+    client.save(update_fields=["allow_certificate_public_name", "updated_at"])
+    res_public = api.get(f"/api/education/certificates/verify/{cert.verification_token}/")
+    assert res_public.status_code == 200
+    assert res_public.json()["is_personal_data_hidden"] is False
+    assert res_public.json()["student_full_name"] == "Иванов Максим Иванович"
 
     # Аннулированный сертификат помечается как revoked с причиной
     cert.status = CertificateStatus.REVOKED

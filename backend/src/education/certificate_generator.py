@@ -190,16 +190,16 @@ def _draw_verification_qr(
         version=None,
         error_correction=qrcode.constants.ERROR_CORRECT_M,
         box_size=8,
-        border=2,
+        border=4,
     )
     qr.add_data(verify_url)
     qr.make(fit=True)
     qr_img = qr.make_image(fill_color="#1a202c", back_color="white").convert("RGBA")
-    qr_size = 240
+    qr_size = 248
     qr_img = qr_img.resize((qr_size, qr_size), Image.Resampling.NEAREST)
 
-    qr_x = 2060
-    qr_y = 145
+    qr_x = 2052
+    qr_y = 140
     canvas.alpha_composite(qr_img, dest=(qr_x, qr_y))
 
     caption_font = _load_font("arial.ttf", 22)

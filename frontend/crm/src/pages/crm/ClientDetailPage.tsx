@@ -18,6 +18,7 @@ import {
   archiveClient,
   ArchiveButton,
   Button,
+  Checkbox,
   type ClientContract,
   cn,
   confirmClientConsent,
@@ -226,21 +227,26 @@ export function ClientDetailPage() {
   const [paperModalError, setPaperModalError] = React.useState<string | null>(
     null,
   );
+  const [paperAllowCertPublicName, setPaperAllowCertPublicName] =
+    React.useState(false);
 
   const confirmConsentMutation = useMutation({
     mutationFn: (payload: {
       contractType: ContractType;
       performedAt: string;
+      allowCertificatePublicName?: boolean;
     }) =>
       confirmClientConsent(clientId, {
         contract_type: payload.contractType,
         sign_method: "paper",
         performed_at: payload.performedAt,
+        allow_certificate_public_name: payload.allowCertificatePublicName,
       }),
     onSuccess: () => {
       setPaperModalType(null);
       setPaperSignedDate("");
       setPaperModalError(null);
+      setPaperAllowCertPublicName(false);
       toast.success("Реквизиты бумажного документа сохранены.");
       void queryClient.invalidateQueries({
         queryKey: ["users", "client", clientId],
@@ -919,6 +925,7 @@ export function ClientDetailPage() {
         <ClientCertificatesTab
           clientId={clientId}
           initialGroupId={initialGroupId}
+          allowCertificatePublicName={Boolean(client.allow_certificate_public_name)}
         />
       )}
 
@@ -974,6 +981,21 @@ export function ClientDetailPage() {
                 locked
                 readOnly
               />
+
+              {paperModalType === "education" && (
+                <div className="rounded-[10px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-subtle,#faf9f5)] p-3">
+                  <Checkbox
+                    checked={paperAllowCertPublicName}
+                    onCheckedChange={(checked) =>
+                      setPaperAllowCertPublicName(Boolean(checked))
+                    }
+                    label="Разрешить проверку сертификата по QR-коду с отображением ФИО ученика"
+                  />
+                  <p className="mt-1 pl-6 text-[12px] text-[var(--text-muted,#718096)]">
+                    Необязательно. Если выключено, при проверке по QR-коду ФИО скрывается.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -1001,6 +1023,10 @@ export function ClientDetailPage() {
                 confirmConsentMutation.mutate({
                   contractType: paperModalType,
                   performedAt: isoDateTime,
+                  allowCertificatePublicName:
+                    paperModalType === "education"
+                      ? paperAllowCertPublicName
+                      : undefined,
                 });
               }}
             >

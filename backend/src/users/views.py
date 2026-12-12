@@ -520,6 +520,11 @@ class ClientConfirmConsentView(APIView):
             performed_at=data.get("performed_at"),
             request=request,
         )
+        if data.get("allow_certificate_public_name") is not None:
+            client_profile.allow_certificate_public_name = bool(
+                data["allow_certificate_public_name"]
+            )
+            client_profile.save(update_fields=["allow_certificate_public_name", "updated_at"])
         return Response(
             ContractConsentAuditSerializer(audit).data,
             status=status.HTTP_201_CREATED,

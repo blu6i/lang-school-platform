@@ -32,6 +32,7 @@ export interface ClientProfile {
   user: User;
   birth_date?: string | null;
   notes?: string;
+  allow_certificate_public_name?: boolean;
   lifecycle_status?: ClientLifecycleStatus;
 }
 
@@ -104,6 +105,7 @@ export interface ClientConsentActionPayload {
   document_version?: string;
   sign_identifier?: string;
   performed_at?: string | null;
+  allow_certificate_public_name?: boolean;
 }
 
 export interface ClientRevokeConsentPayload {
@@ -117,6 +119,7 @@ export interface ClientListItem {
   case_number?: string;
   lifecycle_status: ClientLifecycleStatus;
   notes: string;
+  allow_certificate_public_name?: boolean;
   created_at: string;
   user: User;
   age: number | null;
@@ -189,6 +192,7 @@ export interface ClientUpdatePayload {
   primary_phone?: string | null;
   lifecycle_status?: ClientLifecycleStatus;
   notes?: string;
+  allow_certificate_public_name?: boolean;
 }
 
 export interface ConfirmPdnPayload {

@@ -30,6 +30,7 @@ export const ClientProfileSchema = z.object({
   user: UserSchema,
   birth_date: z.string().nullable().optional(),
   notes: z.string().optional(),
+  allow_certificate_public_name: z.boolean().optional(),
   lifecycle_status: ClientLifecycleStatusSchema.optional(),
 });
 

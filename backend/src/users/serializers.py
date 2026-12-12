@@ -356,6 +356,7 @@ class ClientListItemSerializer(serializers.ModelSerializer):
             "case_number",
             "lifecycle_status",
             "notes",
+            "allow_certificate_public_name",
             "created_at",
             "user",
             "age",
@@ -545,6 +546,7 @@ class ClientUpdateSerializer(serializers.Serializer):
         required=False,
     )
     notes = serializers.CharField(required=False, allow_blank=True)
+    allow_certificate_public_name = serializers.BooleanField(required=False)
 
 
 class ConfirmPdnSerializer(serializers.Serializer):
@@ -582,6 +584,11 @@ class ClientConsentActionSerializer(serializers.Serializer):
         default="",
     )
     performed_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    allow_certificate_public_name = serializers.BooleanField(
+        required=False,
+        allow_null=True,
+        default=None,
+    )
 
 
 class ClientRevokeConsentSerializer(serializers.Serializer):
