@@ -80,6 +80,8 @@ class Command(BaseCommand):
             self.style.SUCCESS(
                 f"Синхронизация завершена (mode={mode}): "
                 f"переведено в обучение={result['started']}, завершено={result['completed']}, "
+                f"уведомлений_согласий={result['consent_warnings']}, "
+                f"заблокировано_учеников={result['blocked_members']}, "
                 f"автозаполнено={finalize_result['auto_filled_entries']}, "
                 f"выдано сертификатов={finalize_result['issued_certificates']}."
             )

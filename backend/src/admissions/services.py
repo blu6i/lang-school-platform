@@ -573,7 +573,7 @@ def enroll_application_client(
     """
     with transaction.atomic():
         application = (
-            GroupApplication.objects.select_for_update()
+            GroupApplication.objects.select_for_update(of=("self",))
             .select_related("target_group", "converted_client", "target_client_child", "client_applicant")
             .filter(pk=application_id)
             .first()
@@ -619,6 +619,13 @@ def enroll_application_client(
         if application.target_group_id != target_group.pk:
             application.target_group = target_group
             application.save(update_fields=["target_group"])
+
+        if target_client.lifecycle_status in (
+            ClientLifecycleStatus.LEAD,
+            ClientLifecycleStatus.ALUMNI,
+        ):
+            target_client.lifecycle_status = ClientLifecycleStatus.ACTIVE
+            target_client.save(update_fields=["lifecycle_status", "updated_at"])
 
         GroupApplicationAudit.objects.create(
             application=application,

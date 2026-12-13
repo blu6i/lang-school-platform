@@ -1,6 +1,6 @@
 export type EmployeeRole = "admin" | "manager" | "methodist" | "teacher";
 export type UserRole = EmployeeRole | "student" | "user";
-export type ClientLifecycleStatus = "active" | "archived";
+export type ClientLifecycleStatus = "lead" | "active" | "alumni" | "archived";
 export type ClientCategory = "adult" | "child";
 export type ContractType =
   | "education"
@@ -24,8 +24,8 @@ export interface User {
   last_name: string;
   middle_name: string;
   birth_date: string | null;
-  primary_phone: string;
-  phone: string;
+  primary_phone: string | null;
+  phone: string | null;
   role: UserRole;
   employee_id?: number | null;
 }

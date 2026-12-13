@@ -31,7 +31,12 @@ function getData(err: unknown): ApiErrorData | null {
  */
 export function extractApiError(err: unknown, fallback: string): string {
   const status = getStatus(err);
-  if (status === 401) return "Сессия завершена. Войдите снова.";
+  if (status === 401) {
+    if (axios.isAxiosError(err) && err.config?.url?.includes("/auth/login")) {
+      return fallback;
+    }
+    return "Сессия завершена. Войдите снова.";
+  }
   if (status === 403) return "У вас нет доступа к этой операции.";
   if (status === 404) return "Запрашиваемый объект не найден.";
   if (status === 409) return "Операция конфликтует с текущими данными.";

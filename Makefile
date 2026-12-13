@@ -31,6 +31,7 @@ help:
 	@echo "  backend-map             Построить карту backend (.docs/backend/*.md) в контейнере backend"
 	@echo "  backend-map-check       То же, но с ошибкой (exit 1), если есть невалидные docstrings"
 	@echo "  check_comment           Алиас backend-map-check (проверка docstrings backend в Docker)"
+	@echo "  get_endpoints           Экспортировать эндпоинты backend в .tmp/endpoints.md"
 	@echo "  frontend-map            Построить карту фронтенда (.docs/frontend/*.md) через TypeScript AST в контейнере crm"
 	@echo "  frontend-map-check      То же, но с ошибкой (exit 1), если есть невалидный обязательный JSDoc"
 	@echo "  crm-dev                 Запустить Vite dev-сервер CRM в Docker (порт 5173)"
@@ -169,4 +170,8 @@ client-dev:
 .PHONY: clean
 clean:
 	$(COMPOSE) down -v
-	
+
+.PHONY: get_endpoints
+get_endpoints:
+	$(COMPOSE) run --rm --no-deps --entrypoint "" -T -v "$(CURDIR):/repo" backend \
+		uv run python /repo/backend/scripts/export_endpoints.py /repo/backend /repo/.tmp/endpoints.md

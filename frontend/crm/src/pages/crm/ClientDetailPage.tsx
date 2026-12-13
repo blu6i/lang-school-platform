@@ -27,10 +27,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EditEntityButton,
   formatUserFullName,
   formatPhoneDisplay,
   getClientById,
   getClientContracts,
+  getClientLifecycleBadge,
   IconButton,
   Input,
   normalizePhone,
@@ -320,10 +322,10 @@ export function ClientDetailPage() {
           <h1 className="text-[24px] font-bold text-[var(--text-primary,#1a202c)]">
             {fullName}
           </h1>
-          <StatusBadge
-            status={client.lifecycle_status === "active" ? "active" : "archived"}
-            label={client.lifecycle_status === "active" ? "Активный" : "В архиве"}
-          />
+          {(() => {
+            const badge = getClientLifecycleBadge(client.lifecycle_status);
+            return <StatusBadge status={badge.status} label={badge.label} />;
+          })()}
           <StatusBadge
             status={client.category === "child" ? "open_set" : "draft"}
             showLeadingIcon={false}
@@ -377,15 +379,7 @@ export function ClientDetailPage() {
                 Персональные и контактные данные
               </h2>
               {!isEditing && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setIsEditing(true)}
-                  leadingIcon={<Edit3 className="size-3.5" />}
-                >
-                  Редактировать
-                </Button>
+                <EditEntityButton onClick={() => setIsEditing(true)} />
               )}
             </div>
 

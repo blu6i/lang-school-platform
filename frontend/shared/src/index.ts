@@ -132,6 +132,13 @@ export {
   type DialogProps,
 } from "./shared/ui/dialog";
 export {
+  AddEntityItemButton,
+  CopyEntityButton,
+  EditEntityButton,
+  EntityActionButton,
+  type EntityActionButtonProps,
+} from "./shared/ui/entity-action-buttons";
+export {
   EquipmentPickerModal,
   type EquipmentPickerModalProps,
 } from "./shared/ui/equipment-picker-modal";
@@ -166,6 +173,10 @@ export {
   InDevelopmentStub,
   type InDevelopmentStubProps,
 } from "./shared/ui/in-development-stub";
+export {
+  PersonShortName,
+  type PersonShortNameProps,
+} from "./shared/ui/person-short-name";
 export { PropertyItem, type PropertyItemProps } from "./shared/ui/property-item";
 export {
   ScheduleHeatmapCalendar,
@@ -251,6 +262,8 @@ export {
 } from "./entities/user/ui/RoleBadge";
 export {
   formatUserFullName,
+  formatUserShortName,
+  resolveUserFullName,
   type FullNameSource,
 } from "./entities/user/lib/formatUserName";
 export {

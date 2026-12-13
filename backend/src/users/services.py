@@ -384,6 +384,78 @@ def has_active_consent(client_profile: ClientProfile, contract_type: str) -> boo
     ).exists()
 
 
+def get_missing_required_consents(client_profile: ClientProfile) -> list[str]:
+    """Возвращает список отсутствующих обязательных согласий (152-ФЗ и 63-ФЗ) для допуска к урокам.
+
+    Args:
+        client_profile (ClientProfile): Профиль ученика.
+
+    Returns:
+        list[str]: Список названий неподписанных обязательных документов.
+    """
+    missing: list[str] = []
+    if not has_active_consent(client_profile, ContractType.PDN):
+        missing.append("152-ФЗ (согласие на обработку ПДн)")
+    if not has_active_consent(client_profile, ContractType.EDUCATION):
+        missing.append("63-ФЗ (договор на обучение / ПЭП)")
+    return missing
+
+
+def sync_client_group_access_by_consents(client_profile: ClientProfile) -> None:
+    """Синхронизирует блокировку доступа к активным учебным группам по наличию 63-ФЗ и 152-ФЗ.
+
+    Args:
+        client_profile (ClientProfile): Профиль ученика, для которого изменились согласия.
+    """
+    from src.education.models import (
+        GroupMember,
+        GroupMembershipAction,
+        GroupMembershipAudit,
+        StudyGroupLifecycleStatus,
+    )
+
+    missing = get_missing_required_consents(client_profile)
+    if not missing:
+        blocked_members = list(
+            GroupMember.objects.filter(
+                client=client_profile,
+                is_active=True,
+                is_access_blocked=True,
+            ).select_related("group")
+        )
+        for member in blocked_members:
+            member.is_access_blocked = False
+            member.access_blocked_reason = ""
+            member.save(update_fields=["is_access_blocked", "access_blocked_reason"])
+            GroupMembershipAudit.objects.create(
+                group_member=member,
+                action_type=GroupMembershipAction.UNBLOCKED,
+                to_group=member.group,
+                reason="Доступ разблокирован: подписаны 63-ФЗ и 152-ФЗ.",
+            )
+        return
+
+    reason = f"Не подписаны: {', '.join(missing)}"
+    active_members = list(
+        GroupMember.objects.filter(
+            client=client_profile,
+            is_active=True,
+            is_access_blocked=False,
+            group__lifecycle_status=StudyGroupLifecycleStatus.ACTIVE,
+        ).select_related("group")
+    )
+    for member in active_members:
+        member.is_access_blocked = True
+        member.access_blocked_reason = reason[:255]
+        member.save(update_fields=["is_access_blocked", "access_blocked_reason"])
+        GroupMembershipAudit.objects.create(
+            group_member=member,
+            action_type=GroupMembershipAction.BLOCKED,
+            to_group=member.group,
+            reason=reason,
+        )
+
+
 def can_show_certificate_public_name(client_profile: ClientProfile) -> bool:
     """Проверяет, разрешено ли отображать ФИО при проверке сертификата по QR-коду.
 
@@ -542,7 +614,7 @@ def confirm_client_consent(
             or f"client#{client_profile.pk}"
         )
         user_agent = str(request.META.get("HTTP_USER_AGENT", "")) if request else ""
-        return ContractConsentAudit.objects.create(
+        audit = ContractConsentAudit.objects.create(
             contract=contract,
             document=document,
             action_type=ConsentActionType.GRANTED,
@@ -553,6 +625,8 @@ def confirm_client_consent(
             user_agent=user_agent,
             document_version=resolved_version,
         )
+        sync_client_group_access_by_consents(target_subject)
+        return audit
 
 
 def confirm_client_pdn(
@@ -660,6 +734,7 @@ def revoke_client_consent(
             status=ContractStatus.TERMINATED,
             valid_to=now,
         )
+        sync_client_group_access_by_consents(target_subject)
 
     return revoked_records
 

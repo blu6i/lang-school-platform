@@ -4,9 +4,9 @@ import { NavLink, useNavigate } from "react-router-dom";
 import {
   Button,
   figmaIcons,
+  formatUserShortName,
   IconButton,
   LogoutButton,
-  type User,
   type UserRole,
   USER_ROLE_LABELS,
   useAuth,
@@ -108,21 +108,6 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
-
-/**
- * Формирует сокращённое имя пользователя («Фамилия И. О.») для отображения в боковой панели.
- *
- * @param user Текущий авторизованный пользователь или null.
- */
-function formatShortName(user: User | null): string {
-  if (!user) return "Пользователь";
-  if (user.last_name && user.first_name) {
-    const firstInitial = `${user.first_name.charAt(0)}.`;
-    const middleInitial = user.middle_name ? ` ${user.middle_name.charAt(0)}.` : "";
-    return `${user.last_name} ${firstInitial}${middleInitial}`;
-  }
-  return user.email ?? user.primary_phone ?? "Пользователь";
-}
 
 export interface CrmLayoutProps {
   children: ReactNode;
@@ -243,7 +228,7 @@ export function CrmLayout({ children }: CrmLayoutProps) {
           <div className="flex items-center gap-[16px]">
             <div className="flex flex-col gap-px whitespace-nowrap">
               <span className="text-[13px] font-medium leading-[18px] text-[var(--text-primary,#1a202c)]">
-                {formatShortName(user)}
+                {formatUserShortName(user, "Пользователь")}
               </span>
               <span className="text-[11px] leading-[14px] text-[var(--text-muted,#718096)]">
                 {(user?.role && USER_ROLE_LABELS[user.role]) || "Сотрудник"}

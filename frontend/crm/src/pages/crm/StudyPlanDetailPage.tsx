@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Copy, ExternalLink, Filter } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, Filter } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AnchoredDropdown,
@@ -8,6 +8,7 @@ import {
   archiveStudyPlan,
   Button,
   CollapseToggleButton,
+  CopyEntityButton,
   extractApiError,
   formatLessonsCount,
   FilterChip,
@@ -182,15 +183,7 @@ export function StudyPlanDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              leadingIcon={<Copy className="size-3.5" />}
-              onClick={() => setCopyModalOpen(true)}
-            >
-              Сделать копию
-            </Button>
+            <CopyEntityButton onClick={() => setCopyModalOpen(true)} />
             {plan.is_active && (
               <ArchiveButton onClick={() => setArchiveModalOpen(true)} />
             )}

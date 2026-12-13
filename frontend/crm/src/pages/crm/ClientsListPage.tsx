@@ -26,9 +26,11 @@ import {
   DialogTitle,
   FilterChip,
   getClientGroups,
+  getClientLifecycleBadge,
   getClients,
   IconButton,
   MultiSelectFilterField,
+  PersonShortName,
   PropertyItem,
   RowActionsMenu,
   RowActionsTrigger,
@@ -124,27 +126,21 @@ export function ClientsListPage() {
     {
       key: "name",
       header: "Клиент",
-      render: (row) => {
-        const fullName =
-          [row.user.last_name, row.user.first_name, row.user.middle_name]
-            .filter(Boolean)
-            .join(" ") || row.user.email;
-        return (
-          <button
-            type="button"
-            onClick={() => navigate(`/clients/${row.id}`)}
-            className="flex flex-col text-left cursor-pointer hover:underline"
-          >
-            <span className="font-medium text-[var(--text-primary,#1a202c)]">
-              {fullName}
-            </span>
-            <span className="text-[12px] text-[var(--text-muted,#718096)]">
-              {row.category === "child" ? "Несовершеннолетний" : "Взрослый"}
-              {row.age !== null ? ` · ${row.age} лет` : ""}
-            </span>
-          </button>
-        );
-      },
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => navigate(`/clients/${row.id}`)}
+          className="flex flex-col text-left cursor-pointer hover:underline"
+        >
+          <span className="font-medium text-[var(--text-primary,#1a202c)]">
+            <PersonShortName user={row.user} fallback={row.user.email || "—"} />
+          </span>
+          <span className="text-[12px] text-[var(--text-muted,#718096)]">
+            {row.category === "child" ? "Несовершеннолетний" : "Взрослый"}
+            {row.age !== null ? ` · ${row.age} лет` : ""}
+          </span>
+        </button>
+      ),
     },
     {
       key: "contacts",
@@ -183,24 +179,12 @@ export function ClientsListPage() {
       ),
     },
     {
-      key: "pdn",
-      header: "Согласие ПДн",
-      render: (row) => (
-        <StatusBadge
-          status={row.pdn_confirmed ? "active" : "in_progress"}
-          label={row.pdn_confirmed ? "Подписано" : "Ожидает"}
-        />
-      ),
-    },
-    {
       key: "status",
       header: "Статус",
-      render: (row) => (
-        <StatusBadge
-          status={row.lifecycle_status === "active" ? "active" : "archived"}
-          label={row.lifecycle_status === "active" ? "Активный" : "В архиве"}
-        />
-      ),
+      render: (row) => {
+        const badge = getClientLifecycleBadge(row.lifecycle_status);
+        return <StatusBadge status={badge.status} label={badge.label} />;
+      },
     },
     {
       key: "actions",

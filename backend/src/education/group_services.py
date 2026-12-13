@@ -1,5 +1,6 @@
 """Бизнес-логика учебных групп: генерация кода, проверка коллизий, создание и архивация."""
 
+import logging
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -22,6 +23,8 @@ from src.education.models import (
     GroupLessonHomework,
     GroupLessonLink,
     GroupMember,
+    GroupMembershipAction,
+    GroupMembershipAudit,
     GroupScheduleSlot,
     Schedule,
     ScheduleStatus,
@@ -34,6 +37,9 @@ from src.users.models import (
     EmployeeRole,
     TeacherUnavailabilityAudit,
 )
+from src.users.services import get_missing_required_consents
+
+logger = logging.getLogger(__name__)
 
 WEEKDAY_SHORT_RU = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 
@@ -692,6 +698,64 @@ def get_order_violated_schedule_ids(
     return violated
 
 
+def notify_upcoming_group_missing_consents(
+    *,
+    group: StudyGroup,
+    member: GroupMember,
+    missing_consents: list[str],
+) -> None:
+    """Заглушка уведомления за 1 день до старта группы о неподписанных согласиях (63-ФЗ / 152-ФЗ).
+
+    Args:
+        group (StudyGroup): Учебная группа, стартующая завтра.
+        member (GroupMember): Участник группы без полного комплекта согласий.
+        missing_consents (list[str]): Список отсутствующих документов.
+    """
+    logger.warning(
+        "[STUB NOTIFICATION] Группа %s (#%s) стартует %s: у клиента #%s не подписаны %s",
+        group.code or group.name,
+        group.pk,
+        group.start_date,
+        member.client_id,
+        ", ".join(missing_consents),
+    )
+
+
+def block_unconsented_group_members(group: StudyGroup) -> int:
+    """Блокирует доступ к активной группе ученикам без подписанных 63-ФЗ и 152-ФЗ.
+
+    Args:
+        group (StudyGroup): Учебная группа в статусе `active`.
+
+    Returns:
+        int: Количество заблокированных участников группы.
+    """
+    blocked_count = 0
+    members = list(
+        GroupMember.objects.filter(
+            group=group,
+            is_active=True,
+            is_access_blocked=False,
+        ).select_related("client")
+    )
+    for member in members:
+        missing = get_missing_required_consents(member.client)
+        if not missing:
+            continue
+        reason = f"Не подписаны: {', '.join(missing)}"
+        member.is_access_blocked = True
+        member.access_blocked_reason = reason[:255]
+        member.save(update_fields=["is_access_blocked", "access_blocked_reason"])
+        GroupMembershipAudit.objects.create(
+            group_member=member,
+            action_type=GroupMembershipAction.BLOCKED,
+            to_group=group,
+            reason=reason,
+        )
+        blocked_count += 1
+    return blocked_count
+
+
 @transaction.atomic
 def sync_study_group_lifecycles(
     now: datetime | None = None,
@@ -707,14 +771,38 @@ def sync_study_group_lifecycles(
         transition_complete (bool): Переводить ли `active` -> `completed` после последнего урока.
 
     Returns:
-        dict[str, int]: Счётчики переведённых групп (`started`, `completed`).
+        dict[str, int]: Счётчики переходов и проверок согласий (`started`, `completed`, `consent_warnings`, `blocked_members`).
     """
     current_now = now or timezone.now()
     today = timezone.localdate(current_now)
     started_count = 0
     completed_count = 0
+    consent_warnings = 0
+    blocked_members = 0
 
     if transition_start:
+        # 1. За 1 день до старта группы формируем уведомления-заглушки по отсутствующим согласиям.
+        tomorrow = today + timedelta(days=1)
+        upcoming_groups = StudyGroup.objects.filter(
+            lifecycle_status=StudyGroupLifecycleStatus.OPEN_SET,
+            start_date=tomorrow,
+        )
+        for upcoming_group in upcoming_groups:
+            upcoming_members = (
+                GroupMember.objects.filter(group=upcoming_group, is_active=True)
+                .select_related("client")
+            )
+            for member in upcoming_members:
+                missing = get_missing_required_consents(member.client)
+                if missing:
+                    notify_upcoming_group_missing_consents(
+                        group=upcoming_group,
+                        member=member,
+                        missing_consents=missing,
+                    )
+                    consent_warnings += 1
+
+        # 2. В день открытия группы переводим её в active и блокируем доступ ученикам без 63-ФЗ/152-ФЗ.
         candidates_to_start = StudyGroup.objects.select_for_update(skip_locked=True).filter(
             lifecycle_status=StudyGroupLifecycleStatus.OPEN_SET,
             start_date__isnull=False,
@@ -724,6 +812,13 @@ def sync_study_group_lifecycles(
             group.lifecycle_status = StudyGroupLifecycleStatus.ACTIVE
             group.save(update_fields=["lifecycle_status", "updated_at"])
             started_count += 1
+            blocked_members += block_unconsented_group_members(group)
+
+        # 3. Для уже активных групп также доблокируем участников без 63-ФЗ/152-ФЗ (если появились).
+        for active_group in StudyGroup.objects.select_for_update(skip_locked=True).filter(
+            lifecycle_status=StudyGroupLifecycleStatus.ACTIVE,
+        ):
+            blocked_members += block_unconsented_group_members(active_group)
 
     if transition_complete:
         candidates_to_complete = StudyGroup.objects.select_for_update(skip_locked=True).filter(
@@ -749,7 +844,12 @@ def sync_study_group_lifecycles(
     if started_count > 0:
         notify_study_group_schedule_changed()
 
-    return {"started": started_count, "completed": completed_count}
+    return {
+        "started": started_count,
+        "completed": completed_count,
+        "consent_warnings": consent_warnings,
+        "blocked_members": blocked_members,
+    }
 
 
 SCHEDULE_NOTIFY_CHANNEL = "study_group_schedule_changed"

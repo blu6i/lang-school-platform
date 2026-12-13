@@ -102,7 +102,7 @@ def test_sync_starts_only_groups_with_reached_start_date(cron_setup: dict) -> No
     )
 
     res = sync_study_group_lifecycles(transition_start=True, transition_complete=False)
-    assert res == {"started": 1, "completed": 0}
+    assert res == {"started": 1, "completed": 0, "consent_warnings": 0, "blocked_members": 0}
 
     g_ready.refresh_from_db()
     g_future.refresh_from_db()
@@ -111,7 +111,7 @@ def test_sync_starts_only_groups_with_reached_start_date(cron_setup: dict) -> No
 
     # Повторный запуск идемпотентен
     res_again = sync_study_group_lifecycles(transition_start=True, transition_complete=False)
-    assert res_again == {"started": 0, "completed": 0}
+    assert res_again == {"started": 0, "completed": 0, "consent_warnings": 0, "blocked_members": 0}
 
 
 @pytest.mark.django_db
@@ -139,7 +139,7 @@ def test_sync_completes_group_after_last_non_canceled_lesson(cron_setup: dict) -
         transition_start=False,
         transition_complete=True,
     )
-    assert res_before == {"started": 0, "completed": 0}
+    assert res_before == {"started": 0, "completed": 0, "consent_warnings": 0, "blocked_members": 0}
     group.refresh_from_db()
     assert group.lifecycle_status == StudyGroupLifecycleStatus.ACTIVE
     assert group.is_enrollment_open is True
@@ -153,7 +153,7 @@ def test_sync_completes_group_after_last_non_canceled_lesson(cron_setup: dict) -
         transition_start=False,
         transition_complete=True,
     )
-    assert res_after == {"started": 0, "completed": 1}
+    assert res_after == {"started": 0, "completed": 1, "consent_warnings": 0, "blocked_members": 0}
 
     group.refresh_from_db()
     assert group.lifecycle_status == StudyGroupLifecycleStatus.COMPLETED
@@ -232,3 +232,112 @@ def test_get_next_group_completion_at_returns_earliest_active_end(cron_setup: di
 
     expected = min(last_1.scheduled_end_at, last_2.scheduled_end_at)
     assert get_next_group_completion_at() == expected
+
+
+def test_sync_warns_day_before_start_and_blocks_without_consents_on_start(
+    cron_setup: dict,
+    user_factory: Callable[..., User],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Проверяет уведомление за день до старта и блокировку доступа в день старта без 63-ФЗ/152-ФЗ."""
+    from src.education.group_services import GroupConflictError
+    from src.education.journal_services import set_journal_grade
+    from src.education.models import GroupMember, GroupMembershipAction, GroupMembershipAudit
+    from src.users.models import ClientProfile, ConsentSignMethod, ContractType
+    from src.users.services import confirm_client_consent
+
+    now = timezone.now()
+    today = timezone.localdate(now)
+
+    u_ok = user_factory(email="ok-student@example.com")
+    c_ok = ClientProfile.objects.create(user=u_ok, case_number="ЛД-OK-1")
+    confirm_client_consent(c_ok, contract_type=ContractType.PDN, sign_method=ConsentSignMethod.SMS_CODE)
+    confirm_client_consent(c_ok, contract_type=ContractType.EDUCATION, sign_method=ConsentSignMethod.SMS_CODE)
+
+    u_missing = user_factory(email="missing-edu@example.com")
+    c_missing = ClientProfile.objects.create(user=u_missing, case_number="ЛД-MISS-1")
+    confirm_client_consent(c_missing, contract_type=ContractType.PDN, sign_method=ConsentSignMethod.SMS_CODE)
+
+    grp_tomorrow = create_study_group(
+        code="DE-TOMORROW",
+        study_plan=cron_setup["plan"],
+        teacher=cron_setup["teacher"],
+        classroom=cron_setup["classroom"],
+        start_date=today + timedelta(days=1),
+        slots=[ScheduleSlotInput(weekday=0, bell_slot=cron_setup["bell"])],
+        lifecycle_status=StudyGroupLifecycleStatus.OPEN_SET,
+    )
+    m_tomorrow_ok = GroupMember.objects.create(client=c_ok, group=grp_tomorrow, is_active=True)
+    m_tomorrow_miss = GroupMember.objects.create(client=c_missing, group=grp_tomorrow, is_active=True)
+
+    warnings: list[tuple[int, int]] = []
+    monkeypatch.setattr(
+        "src.education.group_services.notify_upcoming_group_missing_consents",
+        lambda *, group, member, missing_consents: warnings.append((group.id, member.id)),
+    )
+
+    res_day_before = sync_study_group_lifecycles(now=now, transition_start=True, transition_complete=False)
+    assert res_day_before["consent_warnings"] == 1
+    assert warnings == [(grp_tomorrow.id, m_tomorrow_miss.id)]
+
+    m_tomorrow_ok.refresh_from_db()
+    m_tomorrow_miss.refresh_from_db()
+    assert m_tomorrow_ok.is_access_blocked is False
+    assert m_tomorrow_miss.is_access_blocked is False
+
+    # В день старта группы (start_date == today) ученик без 63-ФЗ/152-ФЗ блокируется
+    grp_today = create_study_group(
+        code="DE-TODAY",
+        study_plan=cron_setup["plan"],
+        teacher=cron_setup["teacher"],
+        classroom=cron_setup["classroom"],
+        start_date=today,
+        slots=[ScheduleSlotInput(weekday=today.weekday(), bell_slot=cron_setup["bell"])],
+        lifecycle_status=StudyGroupLifecycleStatus.OPEN_SET,
+    )
+    m_today_ok = GroupMember.objects.create(client=c_ok, group=grp_today, is_active=True)
+    m_today_miss = GroupMember.objects.create(client=c_missing, group=grp_today, is_active=True)
+
+    res_start = sync_study_group_lifecycles(now=now, transition_start=True, transition_complete=False)
+    assert res_start["started"] == 1
+    assert res_start["blocked_members"] == 1
+
+    m_today_ok.refresh_from_db()
+    m_today_miss.refresh_from_db()
+    assert m_today_ok.is_access_blocked is False
+    assert m_today_miss.is_access_blocked is True
+    assert "63-ФЗ" in m_today_miss.access_blocked_reason
+    assert GroupMembershipAudit.objects.filter(
+        group_member=m_today_miss, action_type=GroupMembershipAction.BLOCKED
+    ).exists()
+
+    sched = Schedule.objects.filter(group=grp_today).first()
+    assert sched is not None
+
+    with pytest.raises(GroupConflictError, match="Доступ ученика к группе заблокирован"):
+        set_journal_grade(
+            group=grp_today,
+            schedule=sched,
+            client=c_missing,
+            target_type="lesson",
+            target_id=None,
+            raw_value="5",
+        )
+
+    # После подписания 63-ФЗ доступ автоматически разблокируется
+    confirm_client_consent(c_missing, contract_type=ContractType.EDUCATION, sign_method=ConsentSignMethod.SMS_CODE)
+    m_today_miss.refresh_from_db()
+    assert m_today_miss.is_access_blocked is False
+    assert GroupMembershipAudit.objects.filter(
+        group_member=m_today_miss, action_type=GroupMembershipAction.UNBLOCKED
+    ).exists()
+
+    grade_res = set_journal_grade(
+        group=grp_today,
+        schedule=sched,
+        client=c_missing,
+        target_type="lesson",
+        target_id=None,
+        raw_value="5",
+    )
+    assert grade_res["value"] == "5"

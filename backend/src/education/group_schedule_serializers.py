@@ -52,6 +52,8 @@ class GroupMemberItemSerializer(serializers.ModelSerializer):
             "representative_phone",
             "enrolled_at",
             "is_active",
+            "is_access_blocked",
+            "access_blocked_reason",
             "status",
         )
 

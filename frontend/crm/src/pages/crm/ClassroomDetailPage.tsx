@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Edit3, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Edit3, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import {
   addClassroomEquipmentLink,
@@ -14,6 +14,8 @@ import {
   DataTable,
   type DataTableColumn,
   deleteClassroomUnavailability,
+  EditEntityButton,
+  EntityActionButton,
   extractApiError,
   FilterChip,
   formatIsoDateRu,
@@ -25,6 +27,7 @@ import {
   IconButton,
   Input,
   MultiSelectFilterField,
+  PersonShortName,
   removeClassroomEquipmentLink,
   StatusBadge,
   TableFilterMenu,
@@ -476,19 +479,33 @@ export function ClassroomDetailPage() {
 
           {isAdmin && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  if ((classroom.groups_count ?? 0) > 0) {
-                    setBlockedModalAction("вывести кабинет на ремонт");
-                  } else {
-                    setRepairModalOpen(true);
-                  }
-                }}
-              >
-                Закрыть на ремонт
-              </Button>
+              {classroom.is_active &&
+                (classroom.is_under_repair && activeRepair ? (
+                  <EntityActionButton
+                    variant="success"
+                    leadingIcon={<LockOpen className="size-3.5" />}
+                    loading={deleteUnavailabilityMutation.isPending}
+                    onClick={() =>
+                      deleteUnavailabilityMutation.mutate(activeRepair.id)
+                    }
+                  >
+                    Открыть кабинет
+                  </EntityActionButton>
+                ) : (
+                  <EntityActionButton
+                    variant="danger"
+                    leadingIcon={<Lock className="size-3.5" />}
+                    onClick={() => {
+                      if ((classroom.groups_count ?? 0) > 0) {
+                        setBlockedModalAction("вывести кабинет на ремонт");
+                      } else {
+                        setRepairModalOpen(true);
+                      }
+                    }}
+                  >
+                    Закрыть на ремонт
+                  </EntityActionButton>
+                ))}
               {classroom.is_active ? (
                 <ArchiveButton
                   loading={archiveMutation.isPending}
@@ -501,14 +518,13 @@ export function ClassroomDetailPage() {
                   }}
                 />
               ) : (
-                <Button
+                <EntityActionButton
                   variant="tertiary"
-                  size="md"
                   loading={archiveMutation.isPending}
                   onClick={() => archiveMutation.mutate(true)}
                 >
                   Восстановить
-                </Button>
+                </EntityActionButton>
               )}
             </div>
           )}
@@ -585,15 +601,7 @@ export function ClassroomDetailPage() {
                 Технические параметры
               </h2>
               {isAdmin && !isEditingParams && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  leadingIcon={<Edit3 className="size-3.5" />}
-                  onClick={startEditingParams}
-                >
-                  Редактировать
-                </Button>
+                <EditEntityButton onClick={startEditingParams} />
               )}
             </div>
             {isEditingParams ? (
@@ -762,15 +770,7 @@ export function ClassroomDetailPage() {
                   </Button>
                 </div>
               ) : isAdmin ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  leadingIcon={<Edit3 className="size-3.5" />}
-                  onClick={() => setIsEditingEquipment(true)}
-                >
-                  Редактировать
-                </Button>
+                <EditEntityButton onClick={() => setIsEditingEquipment(true)} />
               ) : null}
             </div>
 
@@ -932,7 +932,12 @@ export function ClassroomDetailPage() {
               {
                 key: "teacher",
                 header: "Преподаватель",
-                render: (row) => row.teacher_name || "Не назначен",
+                render: (row) =>
+                  row.teacher_name ? (
+                    <PersonShortName name={row.teacher_name} />
+                  ) : (
+                    "Не назначен"
+                  ),
               },
               {
                 key: "schedule",
@@ -1052,7 +1057,7 @@ export function ClassroomDetailPage() {
                 key: "employee",
                 header: "Сотрудник",
                 width: "190px",
-                render: (row) => row.employee_name || "—",
+                render: (row) => <PersonShortName name={row.employee_name} />,
               },
               {
                 key: "description",

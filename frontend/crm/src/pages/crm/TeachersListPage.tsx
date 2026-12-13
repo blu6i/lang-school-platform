@@ -12,9 +12,9 @@ import {
   type DataTableColumn,
   extractApiError,
   FilterChip,
-  formatUserFullName,
   getTeachers,
   MultiSelectFilterField,
+  PersonShortName,
   RowActionsMenu,
   RowActionsTrigger,
   StatusBadge,
@@ -147,7 +147,7 @@ export function TeachersListPage() {
           to={`/teachers/${row.id}`}
           className="font-medium text-[var(--text-primary,#1a202c)] hover:text-[var(--brand-primary,#2d5a4c)] hover:underline"
         >
-          {row.full_name || formatUserFullName(row)}
+          <PersonShortName user={row} />
         </Link>
       ),
     },

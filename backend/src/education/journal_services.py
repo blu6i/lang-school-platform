@@ -110,8 +110,13 @@ def _assert_group_and_entities(
         raise GroupConflictError("Нельзя изменять журнал архивной группы.")
     if schedule.group_id != group.id or schedule.status == ScheduleStatus.CANCELED:
         raise ValidationError({"schedule_id": "Занятие не относится к активному расписанию группы."})
-    if not GroupMember.objects.filter(group=group, client=client, is_active=True).exists():
+    member = GroupMember.objects.filter(group=group, client=client, is_active=True).first()
+    if member is None:
         raise ValidationError({"client_id": "Ученик не состоит в данной учебной группе."})
+    if member.is_access_blocked:
+        raise GroupConflictError(
+            "Доступ ученика к группе заблокирован: не подписаны 63-ФЗ и 152-ФЗ."
+        )
     if actor_employee is not None and actor_employee.role != EmployeeRole.ADMIN:
         user = getattr(actor_employee, "user", None)
         if not (user and user.is_superuser) and is_journal_deadline_passed(schedule):

@@ -2,6 +2,7 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Trash2 } from "lucide-react";
 import {
+  AnchoredDropdown,
   Button,
   DateRangePicker,
   type DateRangeValue,
@@ -14,6 +15,7 @@ import {
   getGroupJournal,
   Input,
   type JournalStudentRow,
+  PersonShortName,
   setGroupJournalComment,
   setGroupJournalGrade,
   Textarea,
@@ -43,9 +45,10 @@ interface GradeTarget {
   targetId?: number;
   targetLabel: string;
   currentValue: string | null;
+  anchorEl: HTMLElement;
 }
 
-interface GradePickerModalProps {
+interface GradePickerDropdownProps {
   target: GradeTarget | null;
   onClose: () => void;
   loading?: boolean;
@@ -53,44 +56,26 @@ interface GradePickerModalProps {
 }
 
 /**
- * Модальное окно быстрого выбора, замены или очистки оценки и посещаемости в журнале.
+ * Выпадающее окно быстрого выбора или очистки оценки и посещаемости в журнале.
  */
-function GradePickerModal({
+function GradePickerDropdown({
   target,
   onClose,
   loading = false,
   onSave,
-}: GradePickerModalProps) {
-  const [pendingAction, setPendingAction] = React.useState<{
-    type: "update" | "delete";
-    value: string | null;
-  } | null>(null);
-
-  React.useEffect(() => {
-    setPendingAction(null);
-  }, [target]);
-
-  if (!target) return null;
-
-  const isLesson = target.targetType === "lesson";
+}: GradePickerDropdownProps) {
+  const isLesson = target?.targetType === "lesson";
   const options = isLesson
     ? ["Н", "У", "2", "3", "4", "5"]
     : ["2", "3", "4", "5"];
 
   const handleOptionClick = (val: string | null) => {
+    if (!target) return;
     if (val === target.currentValue) {
       onClose();
       return;
     }
-    // Если уже есть оценка, запрашиваем подтверждение замены/удаления (макет 473:11507)
-    if (target.currentValue !== null) {
-      setPendingAction({
-        type: val === null ? "delete" : "update",
-        value: val,
-      });
-      return;
-    }
-    if (val === null) {
+    if (val === null && target.currentValue === null) {
       onClose();
       return;
     }
@@ -98,99 +83,52 @@ function GradePickerModal({
   };
 
   return (
-    <Dialog open={Boolean(target)} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-[420px]">
-        <div className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>Выбор оценки ({target.targetLabel})</DialogTitle>
-            <DialogDescription>
-              {target.studentName} · Урок № {target.lessonNumber ?? "—"}
-            </DialogDescription>
-          </DialogHeader>
-
-          {pendingAction ? (
-            <div className="space-y-4 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4">
-              <div className="space-y-1">
-                <p className="text-[14px] font-semibold text-[#1a202c]">
-                  {pendingAction.type === "delete"
-                    ? "Удалить оценку?"
-                    : "Обновить оценку?"}
-                </p>
-                <p className="text-[13px] text-[#718096]">
-                  {pendingAction.type === "delete"
-                    ? `Старое значение «${target.currentValue}» будет очищено.`
-                    : `Старое значение «${target.currentValue}» будет заменено на «${pendingAction.value}».`}
-                </p>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={loading}
-                  onClick={() => setPendingAction(null)}
-                >
-                  Отмена
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={loading}
-                  onClick={() => onSave(pendingAction.value)}
-                >
-                  {loading ? "Сохранение..." : "Подтвердить"}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-[12px] text-[#718096]">
-                {isLesson
-                  ? "Быстрый выбор (РЗ): Н, У, 2–5 или очистка"
-                  : "Быстрый выбор (ДЗ / КТ): 2–5 или очистка"}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {options.map((opt) => {
-                  const selected = target.currentValue === opt;
-                  const isAbsent = opt === "Н";
-                  const isExcused = opt === "У";
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleOptionClick(opt)}
-                      className={
-                        selected
-                          ? "flex size-10 cursor-pointer items-center justify-center rounded-[8px] border-2 border-[#2d5a4c] bg-[#ebf5f0] text-[14px] font-bold text-[#1e6b4d]"
-                          : isAbsent
-                            ? "flex size-10 cursor-pointer items-center justify-center rounded-[8px] border border-[#e53e3e]/30 bg-[#fdf0ed] text-[14px] font-semibold text-[#c0392b] hover:border-[#c0392b]"
-                            : isExcused
-                              ? "flex size-10 cursor-pointer items-center justify-center rounded-[8px] border border-[#ebe8df] bg-[#f3f4f6] text-[14px] font-semibold text-[#4b5563] hover:border-[#4b5563]"
-                              : "flex size-10 cursor-pointer items-center justify-center rounded-[8px] border border-[#ebe8df] bg-white text-[14px] font-semibold text-[#1a202c] hover:border-[#2d5a4c]"
-                      }
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
-                {target.currentValue !== null && (
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleOptionClick(null)}
-                    title="Очистить оценку"
-                    className="flex size-10 cursor-pointer items-center justify-center rounded-[8px] border border-[#e53e3e]/30 bg-[#fdf0ed] text-[#c0392b] hover:border-[#c0392b]"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                )}
-              </div>
-            </div>
+    <AnchoredDropdown
+      open={Boolean(target)}
+      anchorEl={target?.anchorEl ?? null}
+      onClose={onClose}
+      align="left"
+    >
+      {target && (
+        <div className="flex items-center gap-1.5 rounded-[10px] border border-[#ebe8df] bg-white p-2 shadow-[0_8px_24px_rgba(26,32,44,0.12)]">
+          {options.map((opt) => {
+            const selected = target.currentValue === opt;
+            const isAbsent = opt === "Н";
+            const isExcused = opt === "У";
+            return (
+              <button
+                key={opt}
+                type="button"
+                disabled={loading}
+                onClick={() => handleOptionClick(opt)}
+                className={
+                  selected
+                    ? "flex size-9 cursor-pointer items-center justify-center rounded-[8px] border-2 border-[#2d5a4c] bg-[#ebf5f0] text-[14px] font-bold text-[#1e6b4d]"
+                    : isAbsent
+                      ? "flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#e53e3e]/30 bg-[#fdf0ed] text-[14px] font-semibold text-[#c0392b] hover:border-[#c0392b]"
+                      : isExcused
+                        ? "flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#ebe8df] bg-[#f3f4f6] text-[14px] font-semibold text-[#4b5563] hover:border-[#4b5563]"
+                        : "flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#ebe8df] bg-white text-[14px] font-semibold text-[#1a202c] hover:border-[#2d5a4c]"
+                }
+              >
+                {opt}
+              </button>
+            );
+          })}
+          {target.currentValue !== null && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleOptionClick(null)}
+              title="Очистить оценку"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-[8px] border border-[#e53e3e]/30 bg-[#fdf0ed] text-[#c0392b] hover:border-[#c0392b]"
+            >
+              <Trash2 className="size-4" />
+            </button>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+    </AnchoredDropdown>
   );
 }
 
@@ -204,17 +142,26 @@ interface CommentTarget {
 
 export interface StudyGroupJournalTabProps {
   groupId: number;
+  initialSearch?: string;
+  onInitialSearchApplied?: () => void;
+  focusScheduleId?: number | null;
 }
 
 /**
  * Вкладка электронного журнала учебной группы с оценками и комментариями по занятиям.
  */
-export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
+export function StudyGroupJournalTab({
+  groupId,
+  initialSearch,
+  onInitialSearchApplied,
+  focusScheduleId = null,
+}: StudyGroupJournalTabProps) {
   const toast = useToast();
   const queryClient = useQueryClient();
 
   const [subTab, setSubTab] = React.useState<JournalSubTab>("grades");
-  const [search, setSearch] = React.useState("");
+  const [search, setSearch] = React.useState(initialSearch ?? "");
+  const focusedHeaderRef = React.useRef<HTMLTableCellElement | null>(null);
   const [dateRange, setDateRange] = React.useState<DateRangeValue>({
     start: null,
     end: null,
@@ -226,6 +173,11 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
     null,
   );
   const [commentDraft, setCommentDraft] = React.useState("");
+  const [hoveredCell, setHoveredCell] = React.useState<{
+    clientId: number;
+    scheduleId: number;
+    subColKey?: string;
+  } | null>(null);
 
   const dateFrom = dateRange.start ? toIsoDateLocal(dateRange.start) : undefined;
   const dateTo = dateRange.end ? toIsoDateLocal(dateRange.end) : undefined;
@@ -290,17 +242,39 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
   const students: JournalStudentRow[] = journalQuery.data?.students ?? [];
   const isArchived = Boolean(journalQuery.data?.is_archived);
 
+  React.useEffect(() => {
+    if (initialSearch !== undefined) {
+      setSearch(initialSearch);
+      onInitialSearchApplied?.();
+    }
+  }, [initialSearch, onInitialSearchApplied]);
+
+  React.useEffect(() => {
+    if (focusScheduleId && focusedHeaderRef.current) {
+      focusedHeaderRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "center",
+      });
+    }
+  }, [focusScheduleId, lessons.length, subTab]);
+
   const renderGradeCell = (
     val: string | null | undefined,
     kind: "lesson" | "homework" | "checkpoint",
-    onClick: () => void,
+    onClick: (e: React.MouseEvent<HTMLButtonElement>) => void,
+    disabled = false,
   ) => {
+    const isCellDisabled = isArchived || disabled;
     const isN = val === "Н";
     const isU = val === "У";
     let cls =
-      "mx-auto flex size-8 items-center justify-center rounded-[6px] text-[13px] font-semibold transition-colors ";
+      "mx-auto flex size-8 items-center justify-center rounded-[6px] border border-transparent text-[13px] font-semibold transition-colors ";
+    if (!isCellDisabled) {
+      cls += "hover:border-[#2d5a4c] ";
+    }
     if (!val) {
-      cls += "text-[#a0aec0] hover:bg-[#f1efea]";
+      cls += isCellDisabled ? "text-[#cbd5e0]" : "text-[#a0aec0] hover:bg-[#f1efea]";
     } else if (isN) {
       cls += "bg-[#fdf0ed] text-[#c0392b]";
     } else if (isU) {
@@ -316,9 +290,13 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
     return (
       <button
         type="button"
-        disabled={isArchived}
+        disabled={isCellDisabled}
         onClick={onClick}
-        className={isArchived ? `${cls} cursor-default` : `${cls} cursor-pointer`}
+        className={
+          isCellDisabled
+            ? `${cls} cursor-not-allowed opacity-60`
+            : `${cls} cursor-pointer`
+        }
       >
         {val || "—"}
       </button>
@@ -425,18 +403,24 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
               <tr className="border-b border-[#ebe8df] bg-[#faf9f5]">
                 <th
                   rowSpan={3}
-                  className="sticky left-0 z-10 min-w-[200px] border-r border-[#ebe8df] bg-[#faf9f5] px-4 py-2 text-[12px] font-medium text-[#718096]"
+                  className="sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-[#faf9f5] px-4 py-2 text-[12px] font-medium text-[#718096]"
                 >
                   Ученик
                 </th>
                 {lessons.map((lesson) => {
                   const colSpan =
                     1 + lesson.homeworks.length + lesson.checkpoints.length;
+                  const isFocused = focusScheduleId === lesson.schedule_id;
                   return (
                     <th
                       key={lesson.schedule_id}
+                      ref={isFocused ? focusedHeaderRef : undefined}
                       colSpan={colSpan}
-                      className="border-r border-[#ebe8df] px-2 py-1.5 text-center last:border-r-0"
+                      className={
+                        isFocused
+                          ? "border-r border-[#2d5a4c] bg-[#dff0e8] px-2 py-1.5 text-center ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
+                          : "border-r border-[#ebe8df] px-2 py-1.5 text-center last:border-r-0"
+                      }
                     >
                       <div className="text-[12px] font-semibold text-[#1a202c]">
                         Ур. {lesson.lesson_number ?? "—"}
@@ -474,54 +458,123 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                 ))}
               </tr>
               <tr className="border-b border-[#ebe8df] bg-[#faf9f5]">
-                {lessons.map((lesson) => (
-                  <React.Fragment key={lesson.schedule_id}>
-                    <th className="border-r border-[#ebe8df] px-2 py-1 text-center text-[11px] text-[#1e6b4d]">
-                      1
-                    </th>
-                    {lesson.homeworks.map((hw, idx) => (
+                {lessons.map((lesson) => {
+                  const isLessonHovered =
+                    hoveredCell?.scheduleId === lesson.schedule_id &&
+                    hoveredCell?.subColKey === "lesson";
+                  return (
+                    <React.Fragment key={lesson.schedule_id}>
                       <th
-                        key={hw.id}
-                        title={hw.title}
-                        className="border-r border-[#ebe8df] px-2 py-1 text-center text-[11px] text-[#205ca3]"
+                        className={
+                          isLessonHovered
+                            ? "border-r border-[#ebe8df] bg-[#d6ede2] px-2 py-1 text-center text-[11px] font-bold text-[#1e6b4d] shadow-[inset_0_-2px_0_0_#2d5a4c] transition-colors"
+                            : "border-r border-[#ebe8df] bg-[#ebf5f0]/60 px-2 py-1 text-center text-[11px] font-medium text-[#1e6b4d] transition-colors"
+                        }
                       >
-                        {idx + 1}
+                        1
                       </th>
-                    ))}
-                    {lesson.checkpoints.map((cp, idx) => (
-                      <th
-                        key={cp.id}
-                        title={cp.title}
-                        className="border-r border-[#ebe8df] px-2 py-1 text-center text-[11px] text-[#b86b1b] last:border-r-0"
-                      >
-                        {idx + 1}
-                      </th>
-                    ))}
-                  </React.Fragment>
-                ))}
+                      {lesson.homeworks.map((hw, idx) => {
+                        const isHwHovered =
+                          hoveredCell?.scheduleId === lesson.schedule_id &&
+                          hoveredCell?.subColKey === `hw-${hw.id}`;
+                        return (
+                          <th
+                            key={hw.id}
+                            title={hw.title}
+                            className={
+                              isHwHovered
+                                ? "border-r border-[#ebe8df] bg-[#dbe9fa] px-2 py-1 text-center text-[11px] font-bold text-[#205ca3] shadow-[inset_0_-2px_0_0_#2d5a4c] transition-colors"
+                                : "border-r border-[#ebe8df] bg-[#eef4fb]/60 px-2 py-1 text-center text-[11px] font-medium text-[#205ca3] transition-colors"
+                            }
+                          >
+                            {idx + 1}
+                          </th>
+                        );
+                      })}
+                      {lesson.checkpoints.map((cp, idx) => {
+                        const isCpHovered =
+                          hoveredCell?.scheduleId === lesson.schedule_id &&
+                          hoveredCell?.subColKey === `cp-${cp.id}`;
+                        return (
+                          <th
+                            key={cp.id}
+                            title={cp.title}
+                            className={
+                              isCpHovered
+                                ? "border-r border-[#ebe8df] bg-[#fae8d2] px-2 py-1 text-center text-[11px] font-bold text-[#b86b1b] shadow-[inset_0_-2px_0_0_#2d5a4c] transition-colors last:border-r-0"
+                                : "border-r border-[#ebe8df] bg-[#fdf6ed]/60 px-2 py-1 text-center text-[11px] font-medium text-[#b86b1b] transition-colors last:border-r-0"
+                            }
+                          >
+                            {idx + 1}
+                          </th>
+                        );
+                      })}
+                    </React.Fragment>
+                  );
+                })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ebe8df]">
-              {students.map((student) => (
+            <tbody
+              className="divide-y divide-[#ebe8df]"
+              onMouseLeave={() => setHoveredCell(null)}
+            >
+              {students.map((student) => {
+                const isHoveredRow = hoveredCell?.clientId === student.client_id;
+                return (
                 <tr key={student.client_id} className="hover:bg-[#faf9f5]/70">
-                  <td className="sticky left-0 z-10 border-r border-[#ebe8df] bg-white px-4 py-2.5">
-                    <div className="text-[14px] font-medium text-[#1a202c]">
-                      {student.full_name}
+                  <td
+                    className={
+                      isHoveredRow
+                        ? "sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-[#eaf7f0] px-4 py-2.5 shadow-[inset_-2px_0_0_0_#2d5a4c] transition-colors"
+                        : "sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-white px-4 py-2.5 transition-colors"
+                    }
+                  >
+                    <div
+                      className={
+                        isHoveredRow
+                          ? "text-[14px] font-medium text-[#1e6b47]"
+                          : "text-[14px] font-medium text-[#1a202c]"
+                      }
+                    >
+                      <PersonShortName name={student.full_name} />
                     </div>
-                    <div className="text-[12px] text-[#718096]">
+                    <div
+                      className={
+                        isHoveredRow
+                          ? "text-[12px] text-[#1e6b47]"
+                          : "text-[12px] text-[#718096]"
+                      }
+                    >
                       {student.attended_lessons}/{student.total_past_lessons} (
                       {student.attendance_percent}%)
                     </div>
+                    {student.is_access_blocked && (
+                      <div
+                        title={student.access_blocked_reason || undefined}
+                        className="mt-0.5 text-[11px] font-medium text-[#c0392b]"
+                      >
+                        Доступ заблокирован (63-ФЗ/152-ФЗ)
+                      </div>
+                    )}
                   </td>
                   {lessons.map((lesson) => {
                     const cell = student.cells[String(lesson.schedule_id)];
+                    const handleHover = (subColKey: string) =>
+                      setHoveredCell({
+                        clientId: student.client_id,
+                        scheduleId: lesson.schedule_id,
+                        subColKey,
+                      });
                     return (
                       <React.Fragment key={lesson.schedule_id}>
-                        <td className="border-r border-[#ebe8df] p-1 text-center">
+                        <td
+                          onMouseEnter={() => handleHover("lesson")}
+                          className="border-r border-[#ebe8df] p-1 text-center"
+                        >
                           {renderGradeCell(
                             cell?.lesson_grade,
                             "lesson",
-                            () =>
+                            (e) =>
                               setGradeTarget({
                                 scheduleId: lesson.schedule_id,
                                 lessonNumber: lesson.lesson_number,
@@ -530,7 +583,9 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                                 targetType: "lesson",
                                 targetLabel: "РЗ",
                                 currentValue: cell?.lesson_grade ?? null,
+                                anchorEl: e.currentTarget,
                               }),
+                            Boolean(student.is_access_blocked),
                           )}
                         </td>
                         {lesson.homeworks.map((hw, idx) => {
@@ -539,19 +594,25 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                           return (
                             <td
                               key={hw.id}
+                              onMouseEnter={() => handleHover(`hw-${hw.id}`)}
                               className="border-r border-[#ebe8df] p-1 text-center"
                             >
-                              {renderGradeCell(hwVal, "homework", () =>
-                                setGradeTarget({
-                                  scheduleId: lesson.schedule_id,
-                                  lessonNumber: lesson.lesson_number,
-                                  studentId: student.client_id,
-                                  studentName: student.full_name,
-                                  targetType: "homework",
-                                  targetId: hw.id,
-                                  targetLabel: `ДЗ ${idx + 1}`,
-                                  currentValue: hwVal,
-                                }),
+                              {renderGradeCell(
+                                hwVal,
+                                "homework",
+                                (e) =>
+                                  setGradeTarget({
+                                    scheduleId: lesson.schedule_id,
+                                    lessonNumber: lesson.lesson_number,
+                                    studentId: student.client_id,
+                                    studentName: student.full_name,
+                                    targetType: "homework",
+                                    targetId: hw.id,
+                                    targetLabel: `ДЗ ${idx + 1}`,
+                                    currentValue: hwVal,
+                                    anchorEl: e.currentTarget,
+                                  }),
+                                Boolean(student.is_access_blocked),
                               )}
                             </td>
                           );
@@ -562,19 +623,25 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                           return (
                             <td
                               key={cp.id}
+                              onMouseEnter={() => handleHover(`cp-${cp.id}`)}
                               className="border-r border-[#ebe8df] p-1 text-center last:border-r-0"
                             >
-                              {renderGradeCell(cpVal, "checkpoint", () =>
-                                setGradeTarget({
-                                  scheduleId: lesson.schedule_id,
-                                  lessonNumber: lesson.lesson_number,
-                                  studentId: student.client_id,
-                                  studentName: student.full_name,
-                                  targetType: "checkpoint",
-                                  targetId: cp.id,
-                                  targetLabel: `КТ ${idx + 1}`,
-                                  currentValue: cpVal,
-                                }),
+                              {renderGradeCell(
+                                cpVal,
+                                "checkpoint",
+                                (e) =>
+                                  setGradeTarget({
+                                    scheduleId: lesson.schedule_id,
+                                    lessonNumber: lesson.lesson_number,
+                                    studentId: student.client_id,
+                                    studentName: student.full_name,
+                                    targetType: "checkpoint",
+                                    targetId: cp.id,
+                                    targetLabel: `КТ ${idx + 1}`,
+                                    currentValue: cpVal,
+                                    anchorEl: e.currentTarget,
+                                  }),
+                                Boolean(student.is_access_blocked),
                               )}
                             </td>
                           );
@@ -583,7 +650,8 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                     );
                   })}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -593,33 +661,81 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[#ebe8df] bg-[#faf9f5]">
-                <th className="sticky left-0 z-10 min-w-[200px] border-r border-[#ebe8df] bg-[#faf9f5] px-4 py-2.5 text-[12px] font-medium text-[#718096]">
+                <th className="sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-[#faf9f5] px-4 py-2.5 text-[12px] font-medium text-[#718096]">
                   Ученик
                 </th>
-                {lessons.map((lesson) => (
-                  <th
-                    key={lesson.schedule_id}
-                    className="min-w-[210px] border-r border-[#ebe8df] px-3 py-2 text-[12px] font-semibold text-[#1a202c] last:border-r-0"
-                  >
-                    <div>Ур. {lesson.lesson_number ?? "—"}</div>
-                    <div className="text-[11px] font-normal text-[#718096]">
-                      {formatShortDayMonth(lesson.scheduled_start_at)}
-                    </div>
-                  </th>
-                ))}
+                {lessons.map((lesson) => {
+                  const isFocused = focusScheduleId === lesson.schedule_id;
+                  const isHoveredCol = hoveredCell?.scheduleId === lesson.schedule_id;
+                  return (
+                    <th
+                      key={lesson.schedule_id}
+                      ref={isFocused ? focusedHeaderRef : undefined}
+                      className={
+                        isHoveredCol
+                          ? "min-w-[210px] border-r border-[#ebe8df] bg-[#eaf7f0] px-3 py-2 text-[12px] font-semibold text-[#1e6b47] shadow-[inset_0_-2px_0_0_#2d5a4c] transition-colors last:border-r-0"
+                          : isFocused
+                            ? "min-w-[210px] border-r border-[#2d5a4c] bg-[#dff0e8] px-3 py-2 text-[12px] font-semibold text-[#1a202c] ring-2 ring-inset ring-[#2d5a4c] last:border-r-0"
+                            : "min-w-[210px] border-r border-[#ebe8df] px-3 py-2 text-[12px] font-semibold text-[#1a202c] transition-colors last:border-r-0"
+                      }
+                    >
+                      <div>Ур. {lesson.lesson_number ?? "—"}</div>
+                      <div
+                        className={
+                          isHoveredCol
+                            ? "text-[11px] font-medium text-[#1e6b47]"
+                            : "text-[11px] font-normal text-[#718096]"
+                        }
+                      >
+                        {formatShortDayMonth(lesson.scheduled_start_at)}
+                      </div>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ebe8df]">
-              {students.map((student) => (
+            <tbody
+              className="divide-y divide-[#ebe8df]"
+              onMouseLeave={() => setHoveredCell(null)}
+            >
+              {students.map((student) => {
+                const isHoveredRow = hoveredCell?.clientId === student.client_id;
+                return (
                 <tr key={student.client_id} className="hover:bg-[#faf9f5]/70">
-                  <td className="sticky left-0 z-10 border-r border-[#ebe8df] bg-white px-4 py-3">
-                    <div className="text-[14px] font-medium text-[#1a202c]">
-                      {student.full_name}
+                  <td
+                    className={
+                      isHoveredRow
+                        ? "sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-[#eaf7f0] px-4 py-3 shadow-[inset_-2px_0_0_0_#2d5a4c] transition-colors"
+                        : "sticky left-0 z-10 w-px whitespace-nowrap border-r border-[#ebe8df] bg-white px-4 py-3 transition-colors"
+                    }
+                  >
+                    <div
+                      className={
+                        isHoveredRow
+                          ? "text-[14px] font-medium text-[#1e6b47]"
+                          : "text-[14px] font-medium text-[#1a202c]"
+                      }
+                    >
+                      <PersonShortName name={student.full_name} />
                     </div>
-                    <div className="text-[12px] text-[#718096]">
+                    <div
+                      className={
+                        isHoveredRow
+                          ? "text-[12px] text-[#1e6b47]"
+                          : "text-[12px] text-[#718096]"
+                      }
+                    >
                       {student.attended_lessons}/{student.total_past_lessons} (
                       {student.attendance_percent}%)
                     </div>
+                    {student.is_access_blocked && (
+                      <div
+                        title={student.access_blocked_reason || undefined}
+                        className="mt-0.5 text-[11px] font-medium text-[#c0392b]"
+                      >
+                        Доступ заблокирован (63-ФЗ/152-ФЗ)
+                      </div>
+                    )}
                   </td>
                   {lessons.map((lesson) => {
                     const comment =
@@ -627,11 +743,17 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                     return (
                       <td
                         key={lesson.schedule_id}
+                        onMouseEnter={() =>
+                          setHoveredCell({
+                            clientId: student.client_id,
+                            scheduleId: lesson.schedule_id,
+                          })
+                        }
                         className="border-r border-[#ebe8df] p-2 align-top last:border-r-0"
                       >
                         <button
                           type="button"
-                          disabled={isArchived}
+                          disabled={isArchived || Boolean(student.is_access_blocked)}
                           onClick={() => {
                             setCommentDraft(comment);
                             setCommentTarget({
@@ -654,13 +776,14 @@ export function StudyGroupJournalTab({ groupId }: StudyGroupJournalTabProps) {
                     );
                   })}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
 
-      <GradePickerModal
+      <GradePickerDropdown
         target={gradeTarget}
         onClose={() => setGradeTarget(null)}
         loading={saveGradeMutation.isPending}

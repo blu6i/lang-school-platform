@@ -17,6 +17,7 @@ import {
   Input,
   MultiSelectFilterField,
   openStudyGroupEnrollment,
+  PersonShortName,
   RowActionsMenu,
   RowActionsTrigger,
   StatusBadge,
@@ -200,7 +201,7 @@ export function GroupsManagementPage() {
       header: "Возраст",
       render: (row) => (
         <span className="inline-flex items-center rounded-full border border-[#ebe8df] bg-[#faf9f5] px-2.5 py-0.5 text-[12px] font-medium text-[var(--text-primary,#1a202c)]">
-          {row.age_category || row.age_category_name || "—"}
+          {row.age_category_name || row.age_category || "—"}
         </span>
       ),
     },
@@ -219,7 +220,11 @@ export function GroupsManagementPage() {
       render: (row) => (
         <div className="flex flex-col gap-0.5">
           <span className="font-medium text-[var(--text-primary,#1a202c)]">
-            {row.teacher_name || "Не назначен"}
+            {row.teacher_name ? (
+              <PersonShortName name={row.teacher_name} />
+            ) : (
+              "Не назначен"
+            )}
           </span>
           <span className="text-[12px] text-[var(--text-muted,#718096)]">
             {row.classroom_name || "Аудитория не указана"}

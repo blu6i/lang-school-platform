@@ -33,6 +33,7 @@ export function AnchoredDropdown({
     if (!open || !anchorEl) return;
     const rect = anchorEl.getBoundingClientRect();
     const menuHeight = menuRef.current?.offsetHeight ?? 200;
+    const menuWidth = menuRef.current?.offsetWidth ?? 260;
     const gap = 6;
     const openUp =
       rect.bottom + gap + menuHeight > window.innerHeight - 8 &&
@@ -43,15 +44,20 @@ export function AnchoredDropdown({
       : Math.min(window.innerHeight - menuHeight - 8, rect.bottom + gap);
 
     if (align === "right") {
-      setCoords({
-        top,
-        right: Math.max(8, window.innerWidth - rect.right),
-      });
+      const right = Math.max(
+        8,
+        Math.min(
+          window.innerWidth - rect.right,
+          window.innerWidth - menuWidth - 8,
+        ),
+      );
+      setCoords({ top, right });
     } else {
-      setCoords({
-        top,
-        left: Math.max(8, rect.left),
-      });
+      const left = Math.max(
+        8,
+        Math.min(rect.left, window.innerWidth - menuWidth - 8),
+      );
+      setCoords({ top, left });
     }
   }, [open, anchorEl, align]);
 

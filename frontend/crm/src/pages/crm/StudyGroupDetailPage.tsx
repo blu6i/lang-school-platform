@@ -1,17 +1,19 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Archive, ArrowRight, ArrowRightLeft, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowRightLeft, BookOpen, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { StudyGroupJournalTab } from "../../components/StudyGroupJournalTab";
 import { StudyGroupSchedulesTab } from "../../components/StudyGroupSchedulesTab";
 import {
   addGroupMember,
   AnchoredDropdown,
+  ArchiveButton,
   archiveStudyGroup,
   Button,
   closeStudyGroupEnrollment,
   DataTable,
   type DataTableColumn,
+  EntityActionButton,
   extractApiError,
   formatAgeRu,
   formatIsoDateRu,
@@ -23,6 +25,7 @@ import {
   type GroupMemberItem,
   type GroupScheduleSlotItem,
   openStudyGroupEnrollment,
+  PersonShortName,
   removeGroupMember,
   RowActionsMenu,
   RowActionsTrigger,
@@ -56,6 +59,12 @@ export function StudyGroupDetailPage() {
   const [focusScheduleId, setFocusScheduleId] = React.useState<number | null>(
     null,
   );
+  const [journalFocusScheduleId, setJournalFocusScheduleId] = React.useState<
+    number | null
+  >(null);
+  const [journalInitialSearch, setJournalInitialSearch] = React.useState<
+    string | undefined
+  >(undefined);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [enrollmentModalMode, setEnrollmentModalMode] = React.useState<
     "open" | "close" | null
@@ -208,7 +217,7 @@ export function StudyGroupDetailPage() {
           to={`/clients/${row.client_id}`}
           className="font-medium text-[var(--brand-primary,#2d5a4c)] hover:underline"
         >
-          {row.full_name}
+          <PersonShortName name={row.full_name} />
         </Link>
       ),
     },
@@ -245,50 +254,43 @@ export function StudyGroupDetailPage() {
       key: "status",
       header: "Статус",
       render: (row) => (
-        <StatusBadge
-          status={row.is_active ? "active" : "archived"}
-          label={row.is_active ? "Активен" : "Исключён"}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge
+            status={
+              !row.is_active
+                ? "archived"
+                : row.is_access_blocked
+                  ? "error"
+                  : "active"
+            }
+            label={
+              !row.is_active
+                ? "Исключён"
+                : row.is_access_blocked
+                  ? "Доступ заблокирован"
+                  : "Активен"
+            }
+          />
+        </div>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Действия",
+      widthMode: "hug",
+      align: "right",
+      render: (row) => (
+        <RowActionsTrigger
+          onClick={(e) => {
+            e.stopPropagation();
+            setMemberActionsMenu({
+              member: row,
+              anchorEl: e.currentTarget,
+            });
+          }}
         />
       ),
     },
-    ...(isCompleted
-      ? [
-          {
-            key: "certificates",
-            header: "Сертификаты",
-            render: (row: GroupMemberItem) => (
-              <Link
-                to={`/clients/${row.client_id}?tab=certificates&groupId=${groupId}`}
-                onClick={(e) => e.stopPropagation()}
-                className="text-[13px] font-medium text-[var(--brand-primary,#2d5a4c)] hover:underline"
-              >
-                Открыть →
-              </Link>
-            ),
-          },
-        ]
-      : []),
-    ...(canManage && !isArchived && !isCompleted
-      ? [
-          {
-            key: "actions",
-            header: "Действия",
-            widthMode: "hug" as const,
-            align: "right" as const,
-            render: (row: GroupMemberItem) => (
-              <RowActionsTrigger
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMemberActionsMenu({
-                    member: row,
-                    anchorEl: e.currentTarget,
-                  });
-                }}
-              />
-            ),
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -325,32 +327,28 @@ export function StudyGroupDetailPage() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {isAdmin && !isArchived && !isCompleted && (
               isEnrollmentOpen ? (
-                <Button
+                <EntityActionButton
                   variant="danger"
+                  leadingIcon={<Lock className="size-3.5" />}
                   onClick={() => setEnrollmentModalMode("close")}
                 >
-                  <Lock className="h-4 w-4" />
                   Закрыть набор
-                </Button>
+                </EntityActionButton>
               ) : (
-                <Button
-                  variant="outline"
-                  className="border-[#b7dec9] bg-[#ebf5f0] text-[#1e6b4d] hover:bg-[#dcefe5]"
+                <EntityActionButton
+                  variant="success"
+                  leadingIcon={<LockOpen className="size-3.5" />}
                   onClick={() => setEnrollmentModalMode("open")}
                 >
-                  <LockOpen className="h-4 w-4" />
                   Открыть набор
-                </Button>
+                </EntityActionButton>
               )
             )}
             {isAdmin && !isArchived && (
-              <Button variant="outline" onClick={() => setArchiveOpen(true)}>
-                <Archive className="h-4 w-4" />
-                Архивировать
-              </Button>
+              <ArchiveButton onClick={() => setArchiveOpen(true)} />
             )}
           </div>
         </div>
@@ -659,13 +657,24 @@ export function StudyGroupDetailPage() {
           groupId={groupId}
           isArchived={isArchived || isCompleted}
           canManage={canManage}
-          onOpenInJournal={() => setActiveTab("journal")}
+          onOpenInJournal={(scheduleId) => {
+            setJournalInitialSearch("");
+            setJournalFocusScheduleId(scheduleId ?? null);
+            setActiveTab("journal");
+          }}
           focusScheduleId={focusScheduleId}
           onFocusScheduleHandled={() => setFocusScheduleId(null)}
         />
       )}
 
-      {activeTab === "journal" && <StudyGroupJournalTab groupId={groupId} />}
+      {activeTab === "journal" && (
+        <StudyGroupJournalTab
+          groupId={groupId}
+          initialSearch={journalInitialSearch}
+          onInitialSearchApplied={() => setJournalInitialSearch(undefined)}
+          focusScheduleId={journalFocusScheduleId}
+        />
+      )}
 
       <AnchoredDropdown
         open={Boolean(memberActionsMenu)}
@@ -679,10 +688,27 @@ export function StudyGroupDetailPage() {
             onClose={() => setMemberActionsMenu(null)}
             actions={[
               {
+                id: "journal",
+                label: "В журнал",
+                icon: <BookOpen className="h-4 w-4" />,
+                onClick: () => {
+                  const target = memberActionsMenu.member;
+                  setMemberActionsMenu(null);
+                  setJournalFocusScheduleId(null);
+                  setJournalInitialSearch(target.full_name);
+                  setActiveTab("journal");
+                },
+              },
+              {
                 id: "remove",
                 label: "Исключить из группы",
                 icon: <Trash2 className="h-4 w-4" />,
                 variant: "danger",
+                disabled:
+                  !canManage ||
+                  isArchived ||
+                  isCompleted ||
+                  !memberActionsMenu.member.is_active,
                 onClick: () => {
                   const target = memberActionsMenu.member;
                   setMemberActionsMenu(null);
