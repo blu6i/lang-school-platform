@@ -409,7 +409,7 @@ def _build_manager_dashboard() -> dict[str, Any]:
                 "priority_label": "Критично",
                 "title": f"{_format_short_name(member.client.user)} · Доступ заблокирован",
                 "subtitle": member.access_blocked_reason or "Нет подписанных 63-ФЗ/152-ФЗ",
-                "status_label": member.group.code or member.group.name,
+                "status_label": "",
                 "action_label": "Открыть клиента",
                 "action_url": f"/clients/{member.client_id}",
             }
@@ -430,7 +430,7 @@ def _build_manager_dashboard() -> dict[str, Any]:
                     f"{_format_short_name(member.client.user)} · Нет {', '.join(missing)}"
                 ),
                 "subtitle": f"Группа {member.group.code or member.group.name} (старт скоро)",
-                "status_label": "До старта",
+                "status_label": "",
                 "action_label": "Открыть клиента",
                 "action_url": f"/clients/{member.client_id}",
             }
@@ -454,7 +454,7 @@ def _build_manager_dashboard() -> dict[str, Any]:
                 "priority_label": p_lbl,
                 "title": conflict["title"],
                 "subtitle": conflict["subtitle"],
-                "status_label": conflict["group_code"],
+                "status_label": "",
                 "action_label": "Перенести урок",
                 "action_url": f"/groups/{conflict['group_id']}?tab=schedule",
             }
@@ -471,7 +471,7 @@ def _build_manager_dashboard() -> dict[str, Any]:
                 "priority_label": "Срочно",
                 "title": f"{truant['client_name']} · Пропуски {truant['streak']} Н подряд",
                 "subtitle": f"Группа {truant['group_code']} · Требуется звонок клиенту",
-                "status_label": "Прогулы",
+                "status_label": "",
                 "action_label": "Открыть клиента",
                 "action_url": f"/clients/{truant['client_id']}",
             }
@@ -489,7 +489,7 @@ def _build_manager_dashboard() -> dict[str, Any]:
                 "priority_label": "Критично" if is_crit else "Срочно",
                 "title": f"Группа {debt['group_code']} · Выпуск через {debt['days_left']} дн.",
                 "subtitle": f"Отстающих / с долгами: {debt['debtors_count']} чел.",
-                "status_label": "Выпуск",
+                "status_label": "",
                 "action_label": "Открыть группу",
                 "action_url": f"/groups/{debt['group_id']}?tab=journal",
             }

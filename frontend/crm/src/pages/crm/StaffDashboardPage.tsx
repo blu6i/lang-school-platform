@@ -349,10 +349,14 @@ function ManagerDashboardView({
                   }}
                   title={item.title}
                   subtitle={item.subtitle}
-                  rightBadge={{
-                    label: item.status_label,
-                    status: "no_background",
-                  }}
+                  rightBadge={
+                    item.status_label
+                      ? {
+                          label: item.status_label,
+                          status: "no_background",
+                        }
+                      : undefined
+                  }
                   actionLabel={item.action_label}
                   onAction={() => navigate(item.action_url)}
                 />
