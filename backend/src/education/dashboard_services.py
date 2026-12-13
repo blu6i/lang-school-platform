@@ -862,14 +862,17 @@ def _build_director_dashboard() -> dict[str, Any]:
         ):
             continue
         lang_name = grp.language.name if grp.language else "Без языка"
+        lang_key = str(grp.language_id or "none")
         entry = directions_map.setdefault(
-            lang_name,
+            lang_key,
             {
+                "language_id": grp.language_id,
                 "language_name": lang_name,
                 "active_groups": 0,
                 "open_groups": 0,
                 "students_count": 0,
                 "capacity_sum": 0,
+                "action_url": f"/groups?language={grp.language_id}" if grp.language_id else "/groups",
             },
         )
         cnt = members_by_group.get(grp.id, 0)

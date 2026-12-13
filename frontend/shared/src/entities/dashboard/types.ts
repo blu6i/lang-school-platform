@@ -72,6 +72,7 @@ export interface TeacherUnfilledJournalItem {
 
 /** Сводка по направлению (языку) для руководителя. */
 export interface DirectorDirectionItem {
+  language_id: number | null;
   language_name: string;
   active_groups: number;
   open_groups: number;
@@ -79,6 +80,7 @@ export interface DirectorDirectionItem {
   capacity_sum: number;
   fill_percent: number;
   status_label: string;
+  action_url: string;
 }
 
 /** Открытый набор для руководителя. */

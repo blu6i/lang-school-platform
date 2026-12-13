@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Info, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -538,7 +538,7 @@ function DirectorDashboardView({
                     status: dir.fill_percent >= 75 ? "active" : "on_hold",
                   }}
                   actionLabel="К группам"
-                  onAction={() => navigate("/groups")}
+                  onAction={() => navigate(dir.action_url)}
                 />
               ))
             ) : (
@@ -813,7 +813,7 @@ function buildKpiDetails(
     }
     if (kpi.key === "classroom_load") {
       return {
-        description: `Общая наполняемость активных групп: ${kpi.value}. Ниже приведена наполняемость по каждой активной группе.`,
+        description: "Список активных групп с количеством учеников",
         rows: data.active_groups_fill.map((g) => ({
           id: `dir-grp-fill-${g.group_id}`,
           title: `${g.code} · ${g.name}`,
@@ -872,8 +872,10 @@ function buildKpiDetails(
   };
 }
 
+const KPI_MODAL_PAGE_SIZE = 5;
+
 /**
- * Модальное окно с подробной расшифровкой показателя KPI.
+ * Модальное окно с подробной расшифровкой показателя KPI и пагинацией.
  */
 function KpiDetailsModal({
   data,
@@ -885,10 +887,24 @@ function KpiDetailsModal({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
+  const [page, setPage] = useState(1);
   const details = useMemo(
     () => (kpi ? buildKpiDetails(data, kpi) : null),
     [data, kpi],
   );
+
+  useEffect(() => {
+    setPage(1);
+  }, [kpi?.key]);
+
+  const totalRows = details?.rows.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalRows / KPI_MODAL_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedRows = useMemo(() => {
+    if (!details) return [];
+    const start = (currentPage - 1) * KPI_MODAL_PAGE_SIZE;
+    return details.rows.slice(start, start + KPI_MODAL_PAGE_SIZE);
+  }, [details, currentPage]);
 
   return (
     <Dialog open={Boolean(kpi)} onOpenChange={(open) => !open && onClose()}>
@@ -896,22 +912,17 @@ function KpiDetailsModal({
         {kpi && details && (
           <>
             <DialogHeader className="space-y-2 text-left">
-              <div className="flex items-center justify-between gap-4 pr-6">
-                <DialogTitle className="text-[18px] font-semibold text-[#1a202c]">
-                  {kpi.title}
-                </DialogTitle>
-                <span className="rounded-[8px] bg-[#ebf5f0] px-3 py-1 text-[16px] font-bold text-[#26513c]">
-                  {kpi.value}
-                </span>
-              </div>
+              <DialogTitle className="pr-6 text-[18px] font-semibold text-[#1a202c]">
+                {kpi.title} ({totalRows})
+              </DialogTitle>
               <DialogDescription className="text-[13px] text-[#718096]">
                 {details.description}
               </DialogDescription>
             </DialogHeader>
 
-            <div className="mt-4 max-h-[380px] space-y-2.5 overflow-y-auto pr-1">
-              {details.rows.length > 0 ? (
-                details.rows.map((row) => (
+            <div className="mt-4 space-y-2.5">
+              {pagedRows.length > 0 ? (
+                pagedRows.map((row) => (
                   <DashboardActionRow
                     key={row.id}
                     title={row.title}
@@ -930,6 +941,36 @@ function KpiDetailsModal({
                 <EmptyDashboardList message="Нет записей, требующих внимания по этому показателю." />
               )}
             </div>
+
+            {totalPages > 1 && (
+              <div className="mt-4 flex items-center justify-between border-t border-[#ebe8df] pt-3">
+                <span className="text-[12px] text-[#718096]">
+                  Страница {currentPage} из {totalPages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={currentPage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft className="mr-1 size-4" />
+                    Назад
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    Вперёд
+                    <ChevronRight className="ml-1 size-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </>
         )}
       </DialogContent>
