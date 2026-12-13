@@ -234,6 +234,8 @@ export * from "./entities/application/api";
 export * from "./entities/application/types";
 export * from "./entities/certificate/api";
 export * from "./entities/certificate/types";
+export * from "./entities/dashboard/api";
+export * from "./entities/dashboard/types";
 export * from "./entities/dictionaries/api";
 export * from "./entities/dictionaries/types";
 export * from "./entities/group/api";
