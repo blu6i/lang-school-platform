@@ -181,7 +181,7 @@ def test_dashboard_director_returns_directions_open_groups_and_decisions(
     assert len(data["kpis"]) == 4
     assert len(data["directions"]) == 1
     assert len(data["open_groups"]) == 1
-    assert any(d["type_label"] == "Недобор" for d in data["decisions"])
+    assert any(d["type_label"] == "Пустая группа" for d in data["decisions"])
 
 
 def test_dashboard_methodist_returns_risk_groups_and_study_plans(api_client, dashboard_seed):

@@ -29,7 +29,6 @@ from src.users.services import get_missing_required_consents
 
 ABSENCE_STREAK_THRESHOLD = 3
 UPCOMING_GRADUATION_DAYS = 14
-UNDERFILLED_THRESHOLD_RATIO = 0.5
 
 
 def _format_short_name(user: Any) -> str:
@@ -802,28 +801,30 @@ def _build_director_dashboard() -> dict[str, Any]:
         cnt = members_by_group.get(grp.id, 0)
         pct = round((cnt / grp.capacity) * 100) if grp.capacity else 0
         days_until = (grp.start_date - today).days if grp.start_date else None
-        is_underfilled = grp.capacity > 0 and (cnt / grp.capacity) < UNDERFILLED_THRESHOLD_RATIO
-        is_soon = days_until is not None and days_until <= 7
+        is_full = grp.capacity > 0 and cnt >= grp.capacity
+        is_soon_empty = days_until is not None and days_until <= 7 and cnt == 0
 
-        if is_soon and is_underfilled:
-            risk_label, risk_tone = "Риск срыва старта", "danger"
+        if is_full:
+            risk_label, risk_tone = f"Укомплектована ({cnt}/{grp.capacity})", "success"
+        elif is_soon_empty:
+            risk_label, risk_tone = f"Нет учеников (0/{grp.capacity})", "danger"
             decisions.append(
                 {
-                    "id": f"underfill-{grp.id}",
-                    "type_label": "Недобор",
+                    "id": f"empty-start-{grp.id}",
+                    "type_label": "Пустая группа",
                     "tone": "danger",
-                    "title": f"Недобор перед стартом · {grp.code or grp.name} ({cnt}/{grp.capacity})",
+                    "title": f"Нет учеников перед стартом · {grp.code or grp.name} (0/{grp.capacity})",
                     "subtitle": (
-                        f"Старт через {days_until} дн. · Требуется перенос старта или объединение"
+                        f"Старт через {days_until} дн. · Требуется перенос старта или отмена набора"
                     ),
                     "action_label": "Открыть группу",
                     "action_url": f"/groups/{grp.id}",
                 }
             )
-        elif is_underfilled:
-            risk_label, risk_tone = "Идёт донабор", "warning"
         else:
-            risk_label, risk_tone = "Набор в норме", "success"
+            free_seats = max(grp.capacity - cnt, 0)
+            risk_label = f"Свободно {free_seats} из {grp.capacity}"
+            risk_tone = "info"
 
         open_groups.append(
             {
