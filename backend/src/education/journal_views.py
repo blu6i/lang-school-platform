@@ -239,6 +239,8 @@ class GroupJournalView(APIView):
                 {
                     "client_id": member.client_id,
                     "full_name": full_name,
+                    "is_access_blocked": member.is_access_blocked,
+                    "access_blocked_reason": member.access_blocked_reason,
                     "attended_lessons": attended_past,
                     "total_past_lessons": total_past,
                     "attendance_percent": attendance_percent,

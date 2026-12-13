@@ -182,6 +182,8 @@ export interface GroupMemberItem {
   representative_phone: string;
   enrolled_at: string;
   is_active: boolean;
+  is_access_blocked?: boolean;
+  access_blocked_reason?: string;
   status: "active" | "archived";
 }
 
@@ -294,6 +296,8 @@ export interface JournalCellData {
 export interface JournalStudentRow {
   client_id: number;
   full_name: string;
+  is_access_blocked?: boolean;
+  access_blocked_reason?: string;
   attended_lessons: number;
   total_past_lessons: number;
   attendance_percent: number;

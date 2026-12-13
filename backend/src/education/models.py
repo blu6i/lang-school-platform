@@ -314,6 +314,8 @@ class GroupMember(models.Model):
         related_name="group_memberships",
     )
     is_active = models.BooleanField(default=True)
+    is_access_blocked = models.BooleanField(default=False)
+    access_blocked_reason = models.CharField(max_length=255, blank=True, default="")
     enrolled_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -371,6 +373,8 @@ class GroupMembershipAction(models.TextChoices):
     ENROLLED = "enrolled", "Enrolled"
     EXPELLED = "expelled", "Expelled"
     TRANSFERRED = "transferred", "Transferred"
+    BLOCKED = "blocked", "Blocked"
+    UNBLOCKED = "unblocked", "Unblocked"
 
 
 class GroupMembershipAudit(models.Model):

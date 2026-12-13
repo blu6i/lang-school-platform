@@ -254,10 +254,24 @@ export function StudyGroupDetailPage() {
       key: "status",
       header: "Статус",
       render: (row) => (
-        <StatusBadge
-          status={row.is_active ? "active" : "archived"}
-          label={row.is_active ? "Активен" : "Исключён"}
-        />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge
+            status={
+              !row.is_active
+                ? "archived"
+                : row.is_access_blocked
+                  ? "error"
+                  : "active"
+            }
+            label={
+              !row.is_active
+                ? "Исключён"
+                : row.is_access_blocked
+                  ? "Доступ заблокирован"
+                  : "Активен"
+            }
+          />
+        </div>
       ),
     },
     {

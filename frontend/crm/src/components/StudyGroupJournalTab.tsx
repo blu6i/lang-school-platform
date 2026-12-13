@@ -263,13 +263,18 @@ export function StudyGroupJournalTab({
     val: string | null | undefined,
     kind: "lesson" | "homework" | "checkpoint",
     onClick: (e: React.MouseEvent<HTMLButtonElement>) => void,
+    disabled = false,
   ) => {
+    const isCellDisabled = isArchived || disabled;
     const isN = val === "Н";
     const isU = val === "У";
     let cls =
-      "mx-auto flex size-8 items-center justify-center rounded-[6px] border border-transparent text-[13px] font-semibold transition-colors hover:border-[#2d5a4c] ";
+      "mx-auto flex size-8 items-center justify-center rounded-[6px] border border-transparent text-[13px] font-semibold transition-colors ";
+    if (!isCellDisabled) {
+      cls += "hover:border-[#2d5a4c] ";
+    }
     if (!val) {
-      cls += "text-[#a0aec0] hover:bg-[#f1efea]";
+      cls += isCellDisabled ? "text-[#cbd5e0]" : "text-[#a0aec0] hover:bg-[#f1efea]";
     } else if (isN) {
       cls += "bg-[#fdf0ed] text-[#c0392b]";
     } else if (isU) {
@@ -285,9 +290,13 @@ export function StudyGroupJournalTab({
     return (
       <button
         type="button"
-        disabled={isArchived}
+        disabled={isCellDisabled}
         onClick={onClick}
-        className={isArchived ? `${cls} cursor-default` : `${cls} cursor-pointer`}
+        className={
+          isCellDisabled
+            ? `${cls} cursor-not-allowed opacity-60`
+            : `${cls} cursor-pointer`
+        }
       >
         {val || "—"}
       </button>
@@ -539,6 +548,14 @@ export function StudyGroupJournalTab({
                       {student.attended_lessons}/{student.total_past_lessons} (
                       {student.attendance_percent}%)
                     </div>
+                    {student.is_access_blocked && (
+                      <div
+                        title={student.access_blocked_reason || undefined}
+                        className="mt-0.5 text-[11px] font-medium text-[#c0392b]"
+                      >
+                        Доступ заблокирован (63-ФЗ/152-ФЗ)
+                      </div>
+                    )}
                   </td>
                   {lessons.map((lesson) => {
                     const cell = student.cells[String(lesson.schedule_id)];
@@ -568,6 +585,7 @@ export function StudyGroupJournalTab({
                                 currentValue: cell?.lesson_grade ?? null,
                                 anchorEl: e.currentTarget,
                               }),
+                            Boolean(student.is_access_blocked),
                           )}
                         </td>
                         {lesson.homeworks.map((hw, idx) => {
@@ -579,18 +597,22 @@ export function StudyGroupJournalTab({
                               onMouseEnter={() => handleHover(`hw-${hw.id}`)}
                               className="border-r border-[#ebe8df] p-1 text-center"
                             >
-                              {renderGradeCell(hwVal, "homework", (e) =>
-                                setGradeTarget({
-                                  scheduleId: lesson.schedule_id,
-                                  lessonNumber: lesson.lesson_number,
-                                  studentId: student.client_id,
-                                  studentName: student.full_name,
-                                  targetType: "homework",
-                                  targetId: hw.id,
-                                  targetLabel: `ДЗ ${idx + 1}`,
-                                  currentValue: hwVal,
-                                  anchorEl: e.currentTarget,
-                                }),
+                              {renderGradeCell(
+                                hwVal,
+                                "homework",
+                                (e) =>
+                                  setGradeTarget({
+                                    scheduleId: lesson.schedule_id,
+                                    lessonNumber: lesson.lesson_number,
+                                    studentId: student.client_id,
+                                    studentName: student.full_name,
+                                    targetType: "homework",
+                                    targetId: hw.id,
+                                    targetLabel: `ДЗ ${idx + 1}`,
+                                    currentValue: hwVal,
+                                    anchorEl: e.currentTarget,
+                                  }),
+                                Boolean(student.is_access_blocked),
                               )}
                             </td>
                           );
@@ -604,18 +626,22 @@ export function StudyGroupJournalTab({
                               onMouseEnter={() => handleHover(`cp-${cp.id}`)}
                               className="border-r border-[#ebe8df] p-1 text-center last:border-r-0"
                             >
-                              {renderGradeCell(cpVal, "checkpoint", (e) =>
-                                setGradeTarget({
-                                  scheduleId: lesson.schedule_id,
-                                  lessonNumber: lesson.lesson_number,
-                                  studentId: student.client_id,
-                                  studentName: student.full_name,
-                                  targetType: "checkpoint",
-                                  targetId: cp.id,
-                                  targetLabel: `КТ ${idx + 1}`,
-                                  currentValue: cpVal,
-                                  anchorEl: e.currentTarget,
-                                }),
+                              {renderGradeCell(
+                                cpVal,
+                                "checkpoint",
+                                (e) =>
+                                  setGradeTarget({
+                                    scheduleId: lesson.schedule_id,
+                                    lessonNumber: lesson.lesson_number,
+                                    studentId: student.client_id,
+                                    studentName: student.full_name,
+                                    targetType: "checkpoint",
+                                    targetId: cp.id,
+                                    targetLabel: `КТ ${idx + 1}`,
+                                    currentValue: cpVal,
+                                    anchorEl: e.currentTarget,
+                                  }),
+                                Boolean(student.is_access_blocked),
                               )}
                             </td>
                           );
@@ -702,6 +728,14 @@ export function StudyGroupJournalTab({
                       {student.attended_lessons}/{student.total_past_lessons} (
                       {student.attendance_percent}%)
                     </div>
+                    {student.is_access_blocked && (
+                      <div
+                        title={student.access_blocked_reason || undefined}
+                        className="mt-0.5 text-[11px] font-medium text-[#c0392b]"
+                      >
+                        Доступ заблокирован (63-ФЗ/152-ФЗ)
+                      </div>
+                    )}
                   </td>
                   {lessons.map((lesson) => {
                     const comment =
@@ -719,7 +753,7 @@ export function StudyGroupJournalTab({
                       >
                         <button
                           type="button"
-                          disabled={isArchived}
+                          disabled={isArchived || Boolean(student.is_access_blocked)}
                           onClick={() => {
                             setCommentDraft(comment);
                             setCommentTarget({

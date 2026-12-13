@@ -145,7 +145,7 @@ def _collect_client_lesson_rows(
         .filter(client=client)
         .order_by("-is_active", "-enrolled_at", "-id")
     )
-    member_group_ids = [m.group_id for m in memberships]
+    member_group_ids = [m.group_id for m in memberships if not m.is_access_blocked]
     if not member_group_ids:
         empty_kpi = {
             "total_lessons": 0,
@@ -340,12 +340,14 @@ class ClientLearningOverviewView(APIView):
                 "language_name": grp.language.name if grp.language else "",
                 "schedule_summary": grp.schedule_summary,
                 "is_member_active": m.is_active,
+                "is_access_blocked": m.is_access_blocked,
+                "access_blocked_reason": m.access_blocked_reason,
                 "lifecycle_status": grp.lifecycle_status,
                 "has_active_absence": has_absence_today,
                 "attended_count": st["attended"],
                 "total_count": st["total"],
                 "attendance_percent": pct,
-                "lessons": rows_by_group.get(grp.id, []),
+                "lessons": [] if m.is_access_blocked else rows_by_group.get(grp.id, []),
             }
             if m.is_active and grp.lifecycle_status not in (
                 StudyGroupLifecycleStatus.ARCHIVED,
