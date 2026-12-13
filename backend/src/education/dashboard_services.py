@@ -464,7 +464,7 @@ def _build_manager_dashboard() -> dict[str, Any]:
         notifications.append(
             {
                 "id": f"truant-{truant['group_id']}-{truant['client_id']}",
-                "category": "student_risk",
+                "category": "truancy",
                 "priority_rank": 2,
                 "sort_at": now.isoformat(),
                 "priority": "urgent",
@@ -482,7 +482,7 @@ def _build_manager_dashboard() -> dict[str, Any]:
         notifications.append(
             {
                 "id": f"grad-{debt['group_id']}",
-                "category": "student_risk",
+                "category": "graduation",
                 "priority_rank": 1 if is_crit else 2,
                 "sort_at": datetime.combine(debt["end_date"], datetime.min.time()).isoformat(),
                 "priority": "critical" if is_crit else "urgent",
@@ -552,17 +552,24 @@ def _build_manager_dashboard() -> dict[str, Any]:
             },
             {
                 "key": "schedule_conflicts",
-                "title": "Конфликты и ТО",
+                "title": "Конфликты",
                 "value": len(conflicts),
                 "subtitle": "Требуют переноса" if conflicts else "Накладок нет",
                 "tone": "danger" if conflicts else "neutral",
             },
             {
-                "key": "attendance_and_graduation",
-                "title": "Прогулы и выпуск",
-                "value": len(truants) + len(grad_debts),
-                "subtitle": f"Прогулы ≥3 Н: {len(truants)} · Выпуск: {len(grad_debts)}",
-                "tone": "warning" if (truants or grad_debts) else "neutral",
+                "key": "truants",
+                "title": "Прогулы",
+                "value": len(truants),
+                "subtitle": "Пропуски ≥ 3 Н подряд",
+                "tone": "warning" if truants else "neutral",
+            },
+            {
+                "key": "upcoming_graduation",
+                "title": "Скоро выпуск",
+                "value": len(grad_debts),
+                "subtitle": "Группы с долгами до выпуска",
+                "tone": "warning" if grad_debts else "neutral",
             },
         ],
         "notifications": notifications,

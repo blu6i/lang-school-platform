@@ -146,10 +146,11 @@ def test_dashboard_manager_returns_notifications_and_open_groups(api_client, das
     assert resp.status_code == 200
     data = resp.json()
     assert data["role"] == EmployeeRole.MANAGER
-    assert len(data["kpis"]) == 4
+    assert len(data["kpis"]) == 5
     categories = {item["category"] for item in data["notifications"]}
     assert "application" in categories
-    assert "student_risk" in categories
+    assert "truancy" in categories
+    assert "graduation" in categories
     assert len(data["open_groups"]) == 1
     assert data["open_groups"][0]["code"] == "GRP-EN-OPEN"
 

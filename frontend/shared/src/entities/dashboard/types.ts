@@ -14,7 +14,7 @@ export interface DashboardKpiItem {
 /** Элемент очереди уведомлений и задач администратора. */
 export interface ManagerNotificationItem {
   id: string;
-  category: "application" | "consent" | "schedule" | "student_risk";
+  category: "application" | "consent" | "schedule" | "truancy" | "graduation";
   priority_rank: number;
   sort_at: string;
   priority: "critical" | "urgent" | "planned";

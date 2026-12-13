@@ -53,7 +53,9 @@ function KpiGrid({
       ? "grid-cols-1 md:grid-cols-2"
       : items.length === 3
         ? "grid-cols-1 md:grid-cols-3"
-        : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4";
+        : items.length === 5
+          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+          : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4";
 
   return (
     <div className={`grid gap-4 ${colsClass}`}>
@@ -214,7 +216,8 @@ type ManagerCategoryFilter =
   | "application"
   | "consent"
   | "schedule"
-  | "student_risk";
+  | "truancy"
+  | "graduation";
 
 const MANAGER_CATEGORY_CHIPS: Array<{
   key: ManagerCategoryFilter;
@@ -224,7 +227,8 @@ const MANAGER_CATEGORY_CHIPS: Array<{
   { key: "application", label: "Заявки" },
   { key: "consent", label: "Допуск (63/152-ФЗ)" },
   { key: "schedule", label: "Расписание" },
-  { key: "student_risk", label: "Ученики и выпуск" },
+  { key: "truancy", label: "Прогулы" },
+  { key: "graduation", label: "Выпуск" },
 ];
 
 /**
@@ -739,13 +743,15 @@ function buildKpiDetails(
       new_applications: "application",
       consent_risks: "consent",
       schedule_conflicts: "schedule",
-      attendance_and_graduation: "student_risk",
+      truants: "truancy",
+      upcoming_graduation: "graduation",
     };
     const descriptions: Record<string, string> = {
       new_applications: "Заявки в статусах «Новая» и «В работе», ожидающие обработки администратором.",
       consent_risks: "Активные ученики без подписанных 63-ФЗ/152-ФЗ перед стартом группы или с заблокированным доступом.",
       schedule_conflicts: "Плановые занятия на ближайшие 7 дней, попадающие на ТО кабинета или пересечения по времени.",
-      attendance_and_graduation: "Ученики с 3+ неуважительными пропусками подряд и группы за ≤ 14 дней до выпуска с долгами.",
+      truants: "Активные ученики с 3 и более неуважительными пропусками (Н) подряд.",
+      upcoming_graduation: "Группы, завершающиеся в ближайшие 14 дней, где есть ученики с долгами или неудами.",
     };
     const cat = mapCategory[kpi.key];
     return {
