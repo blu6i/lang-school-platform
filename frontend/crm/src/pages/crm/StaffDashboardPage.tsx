@@ -51,37 +51,48 @@ function KpiGrid({
   const colsClass =
     items.length <= 2
       ? "grid-cols-1 md:grid-cols-2"
-      : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4";
+      : items.length === 3
+        ? "grid-cols-1 md:grid-cols-3"
+        : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4";
 
   return (
     <div className={`grid gap-4 ${colsClass}`}>
-      {items.map((kpi) => (
-        <div
-          key={kpi.key}
-          className="rounded-[12px] border border-[#ebe8df] bg-white px-[25px] py-[21px]"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-[13px] font-medium leading-[18px] text-[#718096]">
-              {kpi.title}
+      {items.map((kpi) => {
+        const subtitleColorClass =
+          kpi.subtitle_tone === "success"
+            ? "font-medium text-[#166534]"
+            : kpi.subtitle_tone === "danger"
+              ? "font-medium text-[#b42318]"
+              : "text-[#718096]";
+
+        return (
+          <div
+            key={kpi.key}
+            className="rounded-[12px] border border-[#ebe8df] bg-white px-[25px] py-[21px]"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[13px] font-medium leading-[18px] text-[#718096]">
+                {kpi.title}
+              </p>
+              <button
+                type="button"
+                onClick={() => onInspect(kpi)}
+                title="Подробнее"
+                aria-label={`Подробнее: ${kpi.title}`}
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-[8px] border border-[#ebe8df] bg-[#fdfcfa] text-[#718096] transition-colors hover:border-[#26513c]/40 hover:bg-[#ebf5f0] hover:text-[#26513c]"
+              >
+                <Info className="size-3.5" />
+              </button>
+            </div>
+            <p className="mt-2 text-[28px] font-bold leading-[32px] text-[#1a202c]">
+              {kpi.value}
             </p>
-            <button
-              type="button"
-              onClick={() => onInspect(kpi)}
-              title="Подробнее"
-              aria-label={`Подробнее: ${kpi.title}`}
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded-[8px] border border-[#ebe8df] bg-[#fdfcfa] text-[#718096] transition-colors hover:border-[#26513c]/40 hover:bg-[#ebf5f0] hover:text-[#26513c]"
-            >
-              <Info className="size-3.5" />
-            </button>
+            <p className={`mt-2 text-[12px] leading-[16px] ${subtitleColorClass}`}>
+              {kpi.subtitle}
+            </p>
           </div>
-          <p className="mt-2 text-[28px] font-bold leading-[32px] text-[#1a202c]">
-            {kpi.value}
-          </p>
-          <p className="mt-2 text-[12px] leading-[16px] text-[#718096]">
-            {kpi.subtitle}
-          </p>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -787,47 +798,47 @@ function buildKpiDetails(
   }
 
   if (data.role === "admin") {
-    if (kpi.key === "active_students" || kpi.key === "classroom_load") {
+    if (kpi.key === "active_students") {
       return {
-        description:
-          kpi.key === "active_students"
-            ? "Распределение активных учеников по языковым направлениям."
-            : "Процент занятых мест от максимальной вместимости активных групп по направлениям.",
-        rows: data.directions.map((d) => ({
-          id: `dir-${d.language_name}`,
-          title: `${d.language_name} · ${d.active_groups} активных групп`,
-          subtitle: `Учеников: ${d.students_count} из ${d.capacity_sum} мест · Открытых наборов: ${d.open_groups}`,
-          badge: {
-            label: d.status_label,
-            status: d.fill_percent >= 75 ? "active" : "on_hold",
-          },
-          actionLabel: "К группам",
-          actionUrl: "/groups",
+        description: "Список активных учеников, числящихся в действующих учебных группах.",
+        rows: data.active_students.map((st) => ({
+          id: `dir-st-${st.client_id}`,
+          title: st.full_name,
+          subtitle: `Группы: ${st.groups.join(", ")}`,
+          badge: { label: "Активный", status: "active" as StatusBadgeStatus },
+          actionLabel: "Открыть клиента",
+          actionUrl: st.action_url,
         })),
       };
     }
-    if (kpi.key === "application_conversion") {
+    if (kpi.key === "classroom_load") {
       return {
-        description: "Доля заявок, переведённых в статус «Зачислен/Одобрено» за последние 30 дней, и текущие открытые наборы.",
-        rows: data.open_groups.map((g) => ({
-          id: `dir-open-${g.group_id}`,
-          title: `${g.code} · ${g.language_name}`,
-          subtitle: `Мест занято: ${g.members_count}/${g.capacity} (${g.fill_percent}%)`,
-          badge: { label: g.risk_label, status: toneToBadgeStatus(g.risk_tone) },
-          actionLabel: "Открыть",
+        description: `Общая наполняемость активных групп: ${kpi.value}. Ниже приведена наполняемость по каждой активной группе.`,
+        rows: data.active_groups_fill.map((g) => ({
+          id: `dir-grp-fill-${g.group_id}`,
+          title: `${g.code} · ${g.name}`,
+          subtitle: g.language_name,
+          badge: {
+            label: `${g.fill_percent}% (${g.members_count} из ${g.capacity})`,
+            status: g.fill_percent >= 70 ? "active" : "on_hold",
+          },
+          actionLabel: "Открыть группу",
           actionUrl: g.action_url,
         })),
       };
     }
     return {
-      description: "Критические ситуации, требующие вмешательства руководителя (пустые группы перед стартом, выпуски без сертификатов).",
-      rows: data.decisions.map((d) => ({
-        id: d.id,
-        title: d.title,
-        subtitle: d.subtitle,
-        badge: { label: d.type_label, status: toneToBadgeStatus(d.tone) },
-        actionLabel: d.action_label,
-        actionUrl: d.action_url,
+      description: "Заявки за последние 30 дней и их текущий статус обработки.",
+      rows: data.conversion_applications.map((app) => ({
+        id: `dir-app-${app.application_id}`,
+        title: `Заявка #${app.application_id} · ${app.applicant_name}`,
+        subtitle: `Группа: ${app.group_code}`,
+        badge: {
+          label: app.status_label,
+          status: toneToBadgeStatus(app.tone),
+        },
+        actionLabel: "Открыть заявку",
+        actionUrl: app.action_url,
       })),
     };
   }

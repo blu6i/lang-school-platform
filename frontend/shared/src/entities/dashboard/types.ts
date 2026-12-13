@@ -7,6 +7,7 @@ export interface DashboardKpiItem {
   title: string;
   value: number | string;
   subtitle: string;
+  subtitle_tone?: DashboardTone;
   tone: DashboardTone;
 }
 
@@ -153,12 +154,46 @@ export interface TeacherDashboardPayload {
   unfilled_journals: TeacherUnfilledJournalItem[];
 }
 
+/** Активный ученик в списке расшифровки KPI руководителя. */
+export interface DirectorActiveStudentItem {
+  client_id: number;
+  full_name: string;
+  groups: string[];
+  action_url: string;
+}
+
+/** Наполненность активной группы в расшифровке KPI руководителя. */
+export interface DirectorGroupFillItem {
+  group_id: number;
+  code: string;
+  name: string;
+  language_name: string;
+  members_count: number;
+  capacity: number;
+  fill_percent: number;
+  action_url: string;
+}
+
+/** Заявка за последние 30 дней в расшифровке конверсии заявок. */
+export interface DirectorConversionApplicationItem {
+  application_id: number;
+  applicant_name: string;
+  group_code: string;
+  status: string;
+  status_label: string;
+  tone: DashboardTone;
+  action_url: string;
+}
+
 export interface DirectorDashboardPayload {
   role: "admin";
   kpis: DashboardKpiItem[];
   directions: DirectorDirectionItem[];
   open_groups: DirectorOpenGroupItem[];
   decisions: DirectorDecisionItem[];
+  active_students: DirectorActiveStudentItem[];
+  active_groups_fill: DirectorGroupFillItem[];
+  conversion_applications: DirectorConversionApplicationItem[];
 }
 
 export interface MethodistDashboardPayload {

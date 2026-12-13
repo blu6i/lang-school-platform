@@ -17,6 +17,8 @@ from src.education.models import (
     CheckpointGrade,
     ElectronicJournal,
     GroupMember,
+    GroupMembershipAction,
+    GroupMembershipAudit,
     LessonGrade,
     Schedule,
     ScheduleStatus,
@@ -732,24 +734,124 @@ def _build_director_dashboard() -> dict[str, Any]:
     ]
     completed_groups = [g for g in groups if g.lifecycle_status == StudyGroupLifecycleStatus.COMPLETED]
 
+    active_group_ids = {g.id for g in active_groups}
     members_by_group: dict[int, int] = defaultdict(int)
     active_student_ids: set[int] = set()
     recent_student_ids: set[int] = set()
-    for member in GroupMember.objects.filter(is_active=True, group_id__in=[g.id for g in groups]):
+    active_students_map: dict[int, dict[str, Any]] = {}
+    for member in GroupMember.objects.select_related("client__user", "group").filter(
+        is_active=True, group_id__in=[g.id for g in groups]
+    ):
         members_by_group[member.group_id] += 1
-        if any(g.id == member.group_id for g in active_groups):
+        if member.group_id in active_group_ids:
             active_student_ids.add(member.client_id)
             if member.enrolled_at >= month_ago:
                 recent_student_ids.add(member.client_id)
+            st_entry = active_students_map.setdefault(
+                member.client_id,
+                {
+                    "client_id": member.client_id,
+                    "full_name": _format_short_name(member.client.user),
+                    "groups": [],
+                    "action_url": f"/clients/{member.client_id}",
+                },
+            )
+            st_entry["groups"].append(member.group.code or member.group.name)
+
+    expelled_last_30 = (
+        GroupMembershipAudit.objects.filter(
+            action_type=GroupMembershipAction.EXPELLED,
+            created_at__gte=month_ago,
+        )
+        .values("group_member__client_id")
+        .distinct()
+        .count()
+    )
+    students_delta = len(recent_student_ids) - expelled_last_30
+    delta_prefix = "+" if students_delta > 0 else ""
+    delta_tone = "success" if students_delta > 0 else ("danger" if students_delta < 0 else "neutral")
+
+    active_students_list = sorted(
+        active_students_map.values(),
+        key=lambda item: item["full_name"],
+    )
 
     total_capacity = sum(g.capacity for g in active_groups)
     total_enrolled = sum(members_by_group.get(g.id, 0) for g in active_groups)
     fill_percent = round((total_enrolled / total_capacity) * 100) if total_capacity else 0
 
-    apps_last_30 = GroupApplication.objects.filter(submitted_at__gte=month_ago)
-    total_apps_30 = apps_last_30.count()
-    approved_apps_30 = apps_last_30.filter(current_status=ApplicationStatus.APPROVED).count()
+    active_groups_fill = [
+        {
+            "group_id": grp.id,
+            "code": grp.code or grp.name,
+            "name": grp.name,
+            "language_name": grp.language.name if grp.language else "—",
+            "members_count": members_by_group.get(grp.id, 0),
+            "capacity": grp.capacity,
+            "fill_percent": (
+                round((members_by_group.get(grp.id, 0) / grp.capacity) * 100)
+                if grp.capacity
+                else 0
+            ),
+            "action_url": f"/groups/{grp.id}",
+        }
+        for grp in sorted(active_groups, key=lambda x: x.name)
+    ]
+
+    apps_last_30 = list(
+        GroupApplication.objects.select_related(
+            "client_applicant__user",
+            "target_client_child__user",
+            "guest_applicant",
+            "target_group",
+        )
+        .filter(submitted_at__gte=month_ago)
+        .order_by("-submitted_at", "-id")
+    )
+    total_apps_30 = len(apps_last_30)
+    approved_apps_30 = sum(
+        1 for app in apps_last_30 if app.current_status == ApplicationStatus.APPROVED
+    )
     conversion_percent = round((approved_apps_30 / total_apps_30) * 100) if total_apps_30 else 0
+
+    app_status_meta: dict[str, tuple[str, str]] = {
+        ApplicationStatus.NEW: ("Новая", "info"),
+        ApplicationStatus.IN_REVIEW: ("В работе", "warning"),
+        ApplicationStatus.ON_HOLD: ("На удержании", "warning"),
+        ApplicationStatus.APPROVED: ("Одобрена", "success"),
+        ApplicationStatus.REJECTED: ("Отклонена", "danger"),
+        ApplicationStatus.CANCELED: ("Отменена", "neutral"),
+    }
+    conversion_applications = []
+    for app in apps_last_30[:50]:
+        client_obj = app.target_client_child or app.client_applicant
+        applicant_name = (
+            _format_short_name(client_obj.user)
+            if client_obj
+            else (
+                f"{app.guest_applicant.last_name} {app.guest_applicant.first_name}".strip()
+                if app.guest_applicant_id
+                else f"Заявка #{app.id}"
+            )
+        )
+        status_label, status_tone = app_status_meta.get(
+            app.current_status, (app.current_status, "neutral")
+        )
+        conversion_applications.append(
+            {
+                "application_id": app.id,
+                "applicant_name": applicant_name,
+                "group_code": (
+                    app.target_group.code or app.target_group.name
+                    if app.target_group_id
+                    else "Группа не выбрана"
+                ),
+                "status": app.current_status,
+                "status_label": status_label,
+                "tone": status_tone,
+                "action_url": f"/applications/{app.id}",
+            }
+        )
 
     # Направления
     directions_map: dict[str, dict[str, Any]] = {}
@@ -880,7 +982,8 @@ def _build_director_dashboard() -> dict[str, Any]:
                 "key": "active_students",
                 "title": "Активные ученики",
                 "value": len(active_student_ids),
-                "subtitle": f"+{len(recent_student_ids)} за 30 дней",
+                "subtitle": f"{delta_prefix}{students_delta} за 30 дней",
+                "subtitle_tone": delta_tone,
                 "tone": "info",
             },
             {
@@ -897,17 +1000,13 @@ def _build_director_dashboard() -> dict[str, Any]:
                 "subtitle": f"За последние 30 дней ({approved_apps_30}/{total_apps_30})",
                 "tone": "info",
             },
-            {
-                "key": "needs_decision",
-                "title": "Требуют решения",
-                "value": len(decisions),
-                "subtitle": "Недобор, выпуск и исключения",
-                "tone": "danger" if decisions else "neutral",
-            },
         ],
         "directions": directions,
         "open_groups": open_groups,
         "decisions": decisions,
+        "active_students": active_students_list,
+        "active_groups_fill": active_groups_fill,
+        "conversion_applications": conversion_applications,
     }
 
 

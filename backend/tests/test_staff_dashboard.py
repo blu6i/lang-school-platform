@@ -178,9 +178,12 @@ def test_dashboard_director_returns_directions_open_groups_and_decisions(
     assert resp.status_code == 200
     data = resp.json()
     assert data["role"] == EmployeeRole.ADMIN
-    assert len(data["kpis"]) == 4
+    assert len(data["kpis"]) == 3
     assert len(data["directions"]) == 1
     assert len(data["open_groups"]) == 1
+    assert len(data["active_students"]) == 1
+    assert len(data["active_groups_fill"]) == 1
+    assert len(data["conversion_applications"]) == 1
     assert any(d["type_label"] == "Пустая группа" for d in data["decisions"])
 
 
