@@ -73,7 +73,10 @@ function KpiGrid({
             className="rounded-[12px] border border-[#ebe8df] bg-white px-[25px] py-[21px]"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[13px] font-medium leading-[18px] text-[#718096]">
+              <p
+                title={kpi.title}
+                className="truncate text-[13px] font-medium leading-[18px] text-[#718096]"
+              >
                 {kpi.title}
               </p>
               <button
@@ -89,7 +92,10 @@ function KpiGrid({
             <p className="mt-2 text-[28px] font-bold leading-[32px] text-[#1a202c]">
               {kpi.value}
             </p>
-            <p className={`mt-2 text-[12px] leading-[16px] ${subtitleColorClass}`}>
+            <p
+              title={kpi.subtitle}
+              className={`mt-2 truncate text-[12px] leading-[16px] ${subtitleColorClass}`}
+            >
               {kpi.subtitle}
             </p>
           </div>
@@ -169,10 +175,16 @@ function DashboardActionRow({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-medium text-[#1a202c]">
+          <p
+            title={title}
+            className="truncate text-[14px] font-medium text-[#1a202c]"
+          >
             {title}
           </p>
-          <p className="mt-0.5 truncate text-[12px] text-[#718096]">
+          <p
+            title={subtitle}
+            className="mt-0.5 truncate text-[12px] text-[#718096]"
+          >
             {subtitle}
           </p>
         </div>
