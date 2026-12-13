@@ -223,6 +223,95 @@ function EmptyDashboardList({ message }: { message: string }) {
   );
 }
 
+const DASHBOARD_LIST_PAGE_SIZE = 5;
+
+/**
+ * Разбивает список элементов на страницы для отображения в таблицах и модалках.
+ */
+function paginateItems<T>(
+  items: T[],
+  page: number,
+  pageSize = DASHBOARD_LIST_PAGE_SIZE,
+): { items: T[]; currentPage: number; totalPages: number; totalItems: number } {
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const currentPage = Math.min(Math.max(1, page), totalPages);
+  const start = (currentPage - 1) * pageSize;
+  return {
+    items: items.slice(start, start + pageSize),
+    currentPage,
+    totalPages,
+    totalItems,
+  };
+}
+
+/**
+ * Панель пагинации, оформленная единообразно со списками сущностей (`DataTable`).
+ */
+function DashboardPagination({
+  page,
+  totalPages,
+  shownCount,
+  totalItems,
+  onPageChange,
+}: {
+  page: number;
+  totalPages: number;
+  shownCount: number;
+  totalItems: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  if (totalItems === 0) {
+    return null;
+  }
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle,#ebe8df)] pt-3 text-[13px] text-[var(--text-secondary,#4a5568)]">
+      <span>
+        Показано {shownCount} из {totalItems}
+      </span>
+      <div className="flex items-center gap-1.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="size-8 px-0"
+          aria-label="Предыдущая страница"
+          disabled={page <= 1}
+          onClick={() => onPageChange(page - 1)}
+        >
+          <ChevronLeft className="size-4" />
+        </Button>
+        {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => onPageChange(p)}
+            className={
+              p === page
+                ? "inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--brand-primary,#2d5a4c)] text-[13px] font-medium text-[var(--text-on-dark,#f7fafc)] transition-colors"
+                : "inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] text-[13px] font-medium text-[var(--text-secondary,#4a5568)] transition-colors hover:bg-[var(--surface-hover,#f1efea)]"
+            }
+          >
+            {p}
+          </button>
+        ))}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="size-8 px-0"
+          aria-label="Следующая страница"
+          disabled={page >= totalPages}
+          onClick={() => onPageChange(page + 1)}
+        >
+          <ChevronRight className="size-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 type ManagerCategoryFilter =
   | "all"
   | "application"
@@ -257,6 +346,11 @@ function ManagerDashboardView({
   const [tab, setTab] = useState<"notifications" | "open_groups">("notifications");
   const [category, setCategory] = useState<ManagerCategoryFilter>("all");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, category, search]);
 
   const q = search.trim().toLowerCase();
 
@@ -287,6 +381,17 @@ function ManagerDashboardView({
         grp.language_name.toLowerCase().includes(q),
     );
   }, [data.open_groups, q]);
+
+  const pagedNotifications = useMemo(
+    () => paginateItems(filteredNotifications, page),
+    [filteredNotifications, page],
+  );
+  const pagedOpenGroups = useMemo(
+    () => paginateItems(filteredOpenGroups, page),
+    [filteredOpenGroups, page],
+  );
+  const activePagination =
+    tab === "notifications" ? pagedNotifications : pagedOpenGroups;
 
   const priorityToStatus = (
     priority: "critical" | "urgent" | "planned",
@@ -355,8 +460,8 @@ function ManagerDashboardView({
 
         <div className="mt-4 space-y-2.5">
           {tab === "notifications" ? (
-            filteredNotifications.length > 0 ? (
-              filteredNotifications.map((item) => (
+            pagedNotifications.items.length > 0 ? (
+              pagedNotifications.items.map((item) => (
                 <DashboardActionRow
                   key={item.id}
                   leftBadge={{
@@ -385,8 +490,8 @@ function ManagerDashboardView({
             ) : (
               <EmptyDashboardList message="Нет уведомлений по выбранным фильтрам." />
             )
-          ) : filteredOpenGroups.length > 0 ? (
-            filteredOpenGroups.map((grp) => {
+          ) : pagedOpenGroups.items.length > 0 ? (
+            pagedOpenGroups.items.map((grp) => {
               const startBadge =
                 grp.days_until_start === null
                   ? "Без даты"
@@ -421,6 +526,14 @@ function ManagerDashboardView({
             <EmptyDashboardList message="Нет открытых наборов в группы." />
           )}
         </div>
+
+        <DashboardPagination
+          page={activePagination.currentPage}
+          totalPages={activePagination.totalPages}
+          shownCount={activePagination.items.length}
+          totalItems={activePagination.totalItems}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );
@@ -438,6 +551,21 @@ function TeacherDashboardView({
 }) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<"today" | "unfilled">("today");
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab]);
+
+  const pagedToday = useMemo(
+    () => paginateItems(data.today_lessons, page),
+    [data.today_lessons, page],
+  );
+  const pagedUnfilled = useMemo(
+    () => paginateItems(data.unfilled_journals, page),
+    [data.unfilled_journals, page],
+  );
+  const activePagination = tab === "today" ? pagedToday : pagedUnfilled;
 
   return (
     <div className="space-y-5">
@@ -461,8 +589,8 @@ function TeacherDashboardView({
 
         <div className="mt-4 space-y-2.5">
           {tab === "today" ? (
-            data.today_lessons.length > 0 ? (
-              data.today_lessons.map((lesson) => {
+            pagedToday.items.length > 0 ? (
+              pagedToday.items.map((lesson) => {
                 const blockedHint =
                   lesson.blocked_students_count > 0
                     ? ` · Недопуск 63/152-ФЗ: ${lesson.blocked_students_count}`
@@ -487,8 +615,8 @@ function TeacherDashboardView({
             ) : (
               <EmptyDashboardList message="На сегодня занятий нет." />
             )
-          ) : data.unfilled_journals.length > 0 ? (
-            data.unfilled_journals.map((item) => (
+          ) : pagedUnfilled.items.length > 0 ? (
+            pagedUnfilled.items.map((item) => (
               <DashboardActionRow
                 key={item.schedule_id}
                 leftBadge={{
@@ -505,6 +633,14 @@ function TeacherDashboardView({
             <EmptyDashboardList message="Все журналы заполнены вовремя." />
           )}
         </div>
+
+        <DashboardPagination
+          page={activePagination.currentPage}
+          totalPages={activePagination.totalPages}
+          shownCount={activePagination.items.length}
+          totalItems={activePagination.totalItems}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );
@@ -524,6 +660,30 @@ function DirectorDashboardView({
   const [tab, setTab] = useState<"directions" | "open_groups" | "decisions">(
     "directions",
   );
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab]);
+
+  const pagedDirections = useMemo(
+    () => paginateItems(data.directions, page),
+    [data.directions, page],
+  );
+  const pagedOpenGroups = useMemo(
+    () => paginateItems(data.open_groups, page),
+    [data.open_groups, page],
+  );
+  const pagedDecisions = useMemo(
+    () => paginateItems(data.decisions, page),
+    [data.decisions, page],
+  );
+  const activePagination =
+    tab === "directions"
+      ? pagedDirections
+      : tab === "open_groups"
+        ? pagedOpenGroups
+        : pagedDecisions;
 
   return (
     <div className="space-y-5">
@@ -552,8 +712,8 @@ function DirectorDashboardView({
 
         <div className="mt-4 space-y-2.5">
           {tab === "directions" ? (
-            data.directions.length > 0 ? (
-              data.directions.map((dir) => (
+            pagedDirections.items.length > 0 ? (
+              pagedDirections.items.map((dir) => (
                 <DashboardActionRow
                   key={dir.language_name}
                   title={`${dir.language_name} · Активных групп: ${dir.active_groups}`}
@@ -570,8 +730,8 @@ function DirectorDashboardView({
               <EmptyDashboardList message="Нет активных направлений обучения." />
             )
           ) : tab === "open_groups" ? (
-            data.open_groups.length > 0 ? (
-              data.open_groups.map((grp) => (
+            pagedOpenGroups.items.length > 0 ? (
+              pagedOpenGroups.items.map((grp) => (
                 <DashboardActionRow
                   key={grp.group_id}
                   title={`${grp.code} · ${grp.language_name}`}
@@ -587,8 +747,8 @@ function DirectorDashboardView({
             ) : (
               <EmptyDashboardList message="Открытых наборов сейчас нет." />
             )
-          ) : data.decisions.length > 0 ? (
-            data.decisions.map((dec) => (
+          ) : pagedDecisions.items.length > 0 ? (
+            pagedDecisions.items.map((dec) => (
               <DashboardActionRow
                 key={dec.id}
                 leftBadge={{
@@ -605,6 +765,14 @@ function DirectorDashboardView({
             <EmptyDashboardList message="Исключений, требующих решения руководителя, нет." />
           )}
         </div>
+
+        <DashboardPagination
+          page={activePagination.currentPage}
+          totalPages={activePagination.totalPages}
+          shownCount={activePagination.items.length}
+          totalItems={activePagination.totalItems}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );
@@ -624,6 +792,11 @@ function MethodistDashboardView({
   const [tab, setTab] = useState<"risk_groups" | "study_plans">("risk_groups");
   const [search, setSearch] = useState("");
   const [languageFilter, setLanguageFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, search, languageFilter]);
 
   const languageOptions = useMemo(
     () => [
@@ -653,6 +826,17 @@ function MethodistDashboardView({
       );
     });
   }, [data.risk_groups, languageFilter, search]);
+
+  const pagedRiskGroups = useMemo(
+    () => paginateItems(filteredRiskGroups, page),
+    [filteredRiskGroups, page],
+  );
+  const pagedStudyPlans = useMemo(
+    () => paginateItems(data.study_plans, page),
+    [data.study_plans, page],
+  );
+  const activePagination =
+    tab === "risk_groups" ? pagedRiskGroups : pagedStudyPlans;
 
   return (
     <div className="space-y-5">
@@ -699,8 +883,8 @@ function MethodistDashboardView({
 
         <div className="mt-4 space-y-2.5">
           {tab === "risk_groups" ? (
-            filteredRiskGroups.length > 0 ? (
-              filteredRiskGroups.map((grp) => (
+            pagedRiskGroups.items.length > 0 ? (
+              pagedRiskGroups.items.map((grp) => (
                 <DashboardActionRow
                   key={grp.group_id}
                   title={`${grp.code} · Преподаватель: ${grp.teacher_name}`}
@@ -716,8 +900,8 @@ function MethodistDashboardView({
             ) : (
               <EmptyDashboardList message="Групп в зоне риска не найдено." />
             )
-          ) : data.study_plans.length > 0 ? (
-            data.study_plans.map((plan) => (
+          ) : pagedStudyPlans.items.length > 0 ? (
+            pagedStudyPlans.items.map((plan) => (
               <DashboardActionRow
                 key={plan.study_plan_id}
                 title={`${plan.name} · [${plan.code}]`}
@@ -734,6 +918,14 @@ function MethodistDashboardView({
             <EmptyDashboardList message="Учебные планы не найдены." />
           )}
         </div>
+
+        <DashboardPagination
+          page={activePagination.currentPage}
+          totalPages={activePagination.totalPages}
+          shownCount={activePagination.items.length}
+          totalItems={activePagination.totalItems}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );
@@ -969,35 +1161,13 @@ function KpiDetailsModal({
               )}
             </div>
 
-            {totalPages > 1 && (
-              <div className="mt-4 flex items-center justify-between border-t border-[#ebe8df] pt-3">
-                <span className="text-[12px] text-[#718096]">
-                  Страница {currentPage} из {totalPages}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={currentPage <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    <ChevronLeft className="mr-1 size-4" />
-                    Назад
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={currentPage >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  >
-                    Вперёд
-                    <ChevronRight className="ml-1 size-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
+            <DashboardPagination
+              page={currentPage}
+              totalPages={totalPages}
+              shownCount={pagedRows.length}
+              totalItems={totalRows}
+              onPageChange={setPage}
+            />
           </>
         )}
       </DialogContent>
