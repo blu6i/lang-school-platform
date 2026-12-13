@@ -369,7 +369,12 @@ function ManagerDashboardView({
                     item.status_label
                       ? {
                           label: item.status_label,
-                          status: "no_background",
+                          status:
+                            item.category === "application"
+                              ? item.status === "new"
+                                ? "new"
+                                : "in_progress"
+                              : "no_background",
                         }
                       : undefined
                   }
@@ -762,7 +767,7 @@ function buildKpiDetails(
       new_applications: "Заявки в статусах «Новая» и «В работе», ожидающие обработки администратором.",
       consent_risks: "Активные ученики без подписанных 63-ФЗ/152-ФЗ перед стартом группы или с заблокированным доступом.",
       schedule_conflicts: "Плановые занятия на ближайшие 7 дней, попадающие на ТО кабинета или пересечения по времени.",
-      truants: "Активные ученики с 3 и более неуважительными пропусками (Н) подряд.",
+      truants: "Активные ученики с 3 и более неуважительными пропусками подряд.",
       upcoming_graduation: "Группы, завершающиеся в ближайшие 14 дней, где есть ученики с долгами или неудами.",
     };
     const cat = mapCategory[kpi.key];

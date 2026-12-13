@@ -33,6 +33,26 @@ ABSENCE_STREAK_THRESHOLD = 3
 UPCOMING_GRADUATION_DAYS = 14
 
 
+def _format_missing_consents_text(missing: list[str]) -> str:
+    """Форматирует список неподписанных документов в человекочитаемое сообщение.
+
+    Args:
+        missing: Список отсутствующих обязательных согласий.
+
+    Returns:
+        Строка с понятным описанием неподписанного договора или согласия.
+    """
+    has_pdn = any("152-ФЗ" in item for item in missing)
+    has_edu = any("63-ФЗ" in item for item in missing)
+    if has_pdn and has_edu:
+        return "Не подписаны договор на обучение (63-ФЗ) и согласие на обработку ПДн (152-ФЗ)"
+    if has_edu:
+        return "Не подписан договор на обучение (63-ФЗ)"
+    if has_pdn:
+        return "Не подписано согласие на обработку ПДн (152-ФЗ)"
+    return f"Не подписаны: {', '.join(missing)}"
+
+
 def _format_short_name(user: Any) -> str:
     """Форматирует ФИО пользователя в формат `Фамилия И. О.`.
 
@@ -387,10 +407,11 @@ def _build_manager_dashboard() -> dict[str, Any]:
                     if app.target_group_id
                     else "Ожидает первичной обработки"
                 ),
+                "status": app.current_status,
                 "status_label": (
                     "Новая" if app.current_status == ApplicationStatus.NEW else "В работе"
                 ),
-                "action_label": "Взять в работу",
+                "action_label": "К заявке",
                 "action_url": f"/applications/{app.id}",
             }
         )
@@ -424,7 +445,8 @@ def _build_manager_dashboard() -> dict[str, Any]:
                 "priority": "urgent",
                 "priority_label": "Срочно",
                 "title": (
-                    f"{_format_short_name(member.client.user)} · Нет {', '.join(missing)}"
+                    f"{_format_short_name(member.client.user)} · "
+                    f"{_format_missing_consents_text(missing)}"
                 ),
                 "subtitle": f"Группа {member.group.code or member.group.name} (старт скоро)",
                 "status_label": "",
@@ -466,7 +488,7 @@ def _build_manager_dashboard() -> dict[str, Any]:
                 "sort_at": now.isoformat(),
                 "priority": "urgent",
                 "priority_label": "Срочно",
-                "title": f"{truant['client_name']} · Пропуски {truant['streak']} Н подряд",
+                "title": f"{truant['client_name']} · Пропуски {truant['streak']} подряд",
                 "subtitle": f"Группа {truant['group_code']} · Требуется звонок клиенту",
                 "status_label": "",
                 "action_label": "Открыть клиента",
@@ -558,7 +580,7 @@ def _build_manager_dashboard() -> dict[str, Any]:
                 "key": "truants",
                 "title": "Прогулы",
                 "value": len(truants),
-                "subtitle": "Пропуски ≥ 3 Н подряд",
+                "subtitle": "Пропуски ≥ 3 подряд",
                 "tone": "warning" if truants else "neutral",
             },
             {

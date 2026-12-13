@@ -21,6 +21,7 @@ export interface ManagerNotificationItem {
   priority_label: string;
   title: string;
   subtitle: string;
+  status?: string;
   status_label: string;
   action_label: string;
   action_url: string;
