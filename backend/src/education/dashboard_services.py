@@ -894,7 +894,7 @@ def _build_director_dashboard() -> dict[str, Any]:
                 "status_label": (
                     f"Заполняемость {pct}%"
                     if item["active_groups"]
-                    else f"Набор в {item['open_groups']} гр."
+                    else "Идёт набор"
                 ),
             }
         )

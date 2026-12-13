@@ -531,11 +531,14 @@ function DirectorDashboardView({
               data.directions.map((dir) => (
                 <DashboardActionRow
                   key={dir.language_name}
-                  title={`${dir.language_name} · ${dir.active_groups} активных групп`}
-                  subtitle={`Учеников: ${dir.students_count} · Открыто наборов: ${dir.open_groups}`}
+                  title={dir.language_name}
+                  subtitle={`Активных групп: ${dir.active_groups} · Учеников: ${dir.students_count} · Открыто наборов: ${dir.open_groups}`}
                   rightBadge={{
                     label: dir.status_label,
-                    status: dir.fill_percent >= 75 ? "active" : "on_hold",
+                    status:
+                      dir.active_groups > 0 && dir.fill_percent >= 70
+                        ? "active"
+                        : "open_set",
                   }}
                   actionLabel="К группам"
                   onAction={() => navigate(dir.action_url)}
