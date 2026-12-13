@@ -854,6 +854,7 @@ def _build_director_dashboard() -> dict[str, Any]:
         )
 
     # Направления
+    conflict_group_ids = {c["group_id"] for c in _detect_schedule_conflicts(today)}
     directions_map: dict[str, dict[str, Any]] = {}
     for grp in groups:
         if grp.lifecycle_status not in (
@@ -872,30 +873,52 @@ def _build_director_dashboard() -> dict[str, Any]:
                 "open_groups": 0,
                 "students_count": 0,
                 "capacity_sum": 0,
+                "has_conflict": False,
+                "has_empty_soon": False,
+                "has_no_teacher": False,
                 "action_url": f"/groups?language={grp.language_id}" if grp.language_id else "/groups",
             },
         )
         cnt = members_by_group.get(grp.id, 0)
+        if grp.id in conflict_group_ids:
+            entry["has_conflict"] = True
+        if grp.default_teacher_id is None:
+            entry["has_no_teacher"] = True
         if grp.lifecycle_status == StudyGroupLifecycleStatus.ACTIVE:
             entry["active_groups"] += 1
             entry["students_count"] += cnt
             entry["capacity_sum"] += grp.capacity
         else:
             entry["open_groups"] += 1
+            days_until = (grp.start_date - today).days if grp.start_date else None
+            if days_until is not None and days_until <= 7 and cnt == 0:
+                entry["has_empty_soon"] = True
 
     directions: list[dict[str, Any]] = []
     for item in sorted(directions_map.values(), key=lambda x: x["students_count"], reverse=True):
         cap = item["capacity_sum"]
         pct = round((item["students_count"] / cap) * 100) if cap else 0
+        if item["has_empty_soon"]:
+            d_label, d_tone = "Нет учеников к старту", "danger"
+        elif item["has_conflict"]:
+            d_label, d_tone = "Конфликт / ТО", "warning"
+        elif item["has_no_teacher"]:
+            d_label, d_tone = "Нет преподавателя", "warning"
+        else:
+            d_label, d_tone = "Стабильно", "success"
+
         directions.append(
             {
-                **item,
+                "language_id": item["language_id"],
+                "language_name": item["language_name"],
+                "active_groups": item["active_groups"],
+                "open_groups": item["open_groups"],
+                "students_count": item["students_count"],
+                "capacity_sum": item["capacity_sum"],
                 "fill_percent": pct,
-                "status_label": (
-                    f"Заполняемость {pct}%"
-                    if item["active_groups"]
-                    else "Идёт набор"
-                ),
+                "status_label": d_label,
+                "status_tone": d_tone,
+                "action_url": item["action_url"],
             }
         )
 

@@ -80,6 +80,7 @@ export interface DirectorDirectionItem {
   capacity_sum: number;
   fill_percent: number;
   status_label: string;
+  status_tone: DashboardTone;
   action_url: string;
 }
 
