@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Info, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -7,11 +7,17 @@ import {
   Button,
   type DashboardKpiItem,
   type DashboardTone,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   type DirectorDashboardPayload,
   fetchStaffDashboard,
   Input,
   type ManagerDashboardPayload,
   type MethodistDashboardPayload,
+  type StaffDashboardResponse,
   StatusBadge,
   type StatusBadgeStatus,
   type TeacherDashboardPayload,
@@ -35,7 +41,13 @@ function toneToBadgeStatus(tone: DashboardTone): StatusBadgeStatus {
 /**
  * Сетка карточек KPI (2 широкие или 4 компактные в зависимости от количества).
  */
-function KpiGrid({ items }: { items: DashboardKpiItem[] }) {
+function KpiGrid({
+  items,
+  onInspect,
+}: {
+  items: DashboardKpiItem[];
+  onInspect: (kpi: DashboardKpiItem) => void;
+}) {
   const colsClass =
     items.length <= 2
       ? "grid-cols-1 md:grid-cols-2"
@@ -48,9 +60,20 @@ function KpiGrid({ items }: { items: DashboardKpiItem[] }) {
           key={kpi.key}
           className="rounded-[12px] border border-[#ebe8df] bg-white px-[25px] py-[21px]"
         >
-          <p className="text-[13px] font-medium leading-[18px] text-[#718096]">
-            {kpi.title}
-          </p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-[13px] font-medium leading-[18px] text-[#718096]">
+              {kpi.title}
+            </p>
+            <button
+              type="button"
+              onClick={() => onInspect(kpi)}
+              title="Подробнее"
+              aria-label={`Подробнее: ${kpi.title}`}
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-[8px] border border-[#ebe8df] bg-[#fdfcfa] text-[#718096] transition-colors hover:border-[#26513c]/40 hover:bg-[#ebf5f0] hover:text-[#26513c]"
+            >
+              <Info className="size-3.5" />
+            </button>
+          </div>
           <p className="mt-2 text-[28px] font-bold leading-[32px] text-[#1a202c]">
             {kpi.value}
           </p>
@@ -196,7 +219,13 @@ const MANAGER_CATEGORY_CHIPS: Array<{
 /**
  * Представление рабочего стола администратора (`manager`).
  */
-function ManagerDashboardView({ data }: { data: ManagerDashboardPayload }) {
+function ManagerDashboardView({
+  data,
+  onInspectKpi,
+}: {
+  data: ManagerDashboardPayload;
+  onInspectKpi: (kpi: DashboardKpiItem) => void;
+}) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<"notifications" | "open_groups">("notifications");
   const [category, setCategory] = useState<ManagerCategoryFilter>("all");
@@ -242,7 +271,7 @@ function ManagerDashboardView({ data }: { data: ManagerDashboardPayload }) {
 
   return (
     <div className="space-y-5">
-      <KpiGrid items={data.kpis} />
+      <KpiGrid items={data.kpis} onInspect={onInspectKpi} />
 
       <div className="rounded-[12px] border border-[#ebe8df] bg-white p-5">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -364,13 +393,19 @@ function ManagerDashboardView({ data }: { data: ManagerDashboardPayload }) {
 /**
  * Представление рабочего стола преподавателя (`teacher`).
  */
-function TeacherDashboardView({ data }: { data: TeacherDashboardPayload }) {
+function TeacherDashboardView({
+  data,
+  onInspectKpi,
+}: {
+  data: TeacherDashboardPayload;
+  onInspectKpi: (kpi: DashboardKpiItem) => void;
+}) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<"today" | "unfilled">("today");
 
   return (
     <div className="space-y-5">
-      <KpiGrid items={data.kpis} />
+      <KpiGrid items={data.kpis} onInspect={onInspectKpi} />
 
       <div className="rounded-[12px] border border-[#ebe8df] bg-white p-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -442,7 +477,13 @@ function TeacherDashboardView({ data }: { data: TeacherDashboardPayload }) {
 /**
  * Представление рабочего стола руководителя (`admin`).
  */
-function DirectorDashboardView({ data }: { data: DirectorDashboardPayload }) {
+function DirectorDashboardView({
+  data,
+  onInspectKpi,
+}: {
+  data: DirectorDashboardPayload;
+  onInspectKpi: (kpi: DashboardKpiItem) => void;
+}) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<"directions" | "open_groups" | "decisions">(
     "directions",
@@ -450,7 +491,7 @@ function DirectorDashboardView({ data }: { data: DirectorDashboardPayload }) {
 
   return (
     <div className="space-y-5">
-      <KpiGrid items={data.kpis} />
+      <KpiGrid items={data.kpis} onInspect={onInspectKpi} />
 
       <div className="rounded-[12px] border border-[#ebe8df] bg-white p-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -536,7 +577,13 @@ function DirectorDashboardView({ data }: { data: DirectorDashboardPayload }) {
 /**
  * Представление рабочего стола методиста (`methodist`).
  */
-function MethodistDashboardView({ data }: { data: MethodistDashboardPayload }) {
+function MethodistDashboardView({
+  data,
+  onInspectKpi,
+}: {
+  data: MethodistDashboardPayload;
+  onInspectKpi: (kpi: DashboardKpiItem) => void;
+}) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<"risk_groups" | "study_plans">("risk_groups");
   const [search, setSearch] = useState("");
@@ -573,7 +620,7 @@ function MethodistDashboardView({ data }: { data: MethodistDashboardPayload }) {
 
   return (
     <div className="space-y-5">
-      <KpiGrid items={data.kpis} />
+      <KpiGrid items={data.kpis} onInspect={onInspectKpi} />
 
       <div className="rounded-[12px] border border-[#ebe8df] bg-white p-5">
         <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
@@ -656,6 +703,229 @@ function MethodistDashboardView({ data }: { data: MethodistDashboardPayload }) {
   );
 }
 
+interface KpiDetailRow {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge?: { label: string; status: StatusBadgeStatus };
+  actionLabel?: string;
+  actionUrl?: string;
+}
+
+/**
+ * Формирует подробную расшифровку для модального окна выбранного KPI-дашборда.
+ */
+function buildKpiDetails(
+  data: StaffDashboardResponse,
+  kpi: DashboardKpiItem,
+): { description: string; rows: KpiDetailRow[] } {
+  if (data.role === "manager") {
+    const mapCategory: Record<string, string> = {
+      new_applications: "application",
+      consent_risks: "consent",
+      schedule_conflicts: "schedule",
+      attendance_and_graduation: "student_risk",
+    };
+    const descriptions: Record<string, string> = {
+      new_applications: "Заявки в статусах «Новая» и «В работе», ожидающие обработки администратором.",
+      consent_risks: "Активные ученики без подписанных 63-ФЗ/152-ФЗ перед стартом группы или с заблокированным доступом.",
+      schedule_conflicts: "Плановые занятия на ближайшие 7 дней, попадающие на ТО кабинета или пересечения по времени.",
+      attendance_and_graduation: "Ученики с 3+ неуважительными пропусками подряд и группы за ≤ 14 дней до выпуска с долгами.",
+    };
+    const cat = mapCategory[kpi.key];
+    return {
+      description: descriptions[kpi.key] ?? kpi.subtitle,
+      rows: data.notifications
+        .filter((n) => n.category === cat)
+        .map((n) => ({
+          id: n.id,
+          title: n.title,
+          subtitle: n.subtitle,
+          badge: {
+            label: n.priority_label,
+            status:
+              n.priority === "critical"
+                ? "error"
+                : n.priority === "urgent"
+                  ? "on_hold"
+                  : "open_set",
+          },
+          actionLabel: n.action_label,
+          actionUrl: n.action_url,
+        })),
+    };
+  }
+
+  if (data.role === "teacher") {
+    if (kpi.key === "lessons_today") {
+      return {
+        description: "Все не отменённые занятия преподавателя на текущий день в хронологическом порядке.",
+        rows: data.today_lessons.map((l) => ({
+          id: `t-lesson-${l.schedule_id}`,
+          title: `${l.time_range} · ${l.group_code}`,
+          subtitle: `${l.classroom_name} · ${l.topic}`,
+          badge: { label: l.status_label, status: toneToBadgeStatus(l.status_tone) },
+          actionLabel: "В журнал",
+          actionUrl: l.action_url,
+        })),
+      };
+    }
+    return {
+      description: "Прошедшие и сегодняшние уроки за последние 14 дней, где не всем допущенным ученикам выставлены оценки.",
+      rows: data.unfilled_journals.map((j) => ({
+        id: `t-unfilled-${j.schedule_id}`,
+        title: `${j.group_code} · ${j.date_label} (${j.time_range})`,
+        subtitle: `Заполнено оценок: ${j.filled_count} из ${j.total_count}`,
+        badge: {
+          label: j.is_today ? "До 00:00" : "Просрочено",
+          status: j.is_today ? "on_hold" : "error",
+        },
+        actionLabel: "В журнал",
+        actionUrl: j.action_url,
+      })),
+    };
+  }
+
+  if (data.role === "admin") {
+    if (kpi.key === "active_students" || kpi.key === "classroom_load") {
+      return {
+        description:
+          kpi.key === "active_students"
+            ? "Распределение активных учеников по языковым направлениям."
+            : "Процент занятых мест от максимальной вместимости активных групп по направлениям.",
+        rows: data.directions.map((d) => ({
+          id: `dir-${d.language_name}`,
+          title: `${d.language_name} · ${d.active_groups} активных групп`,
+          subtitle: `Учеников: ${d.students_count} из ${d.capacity_sum} мест · Открытых наборов: ${d.open_groups}`,
+          badge: {
+            label: d.status_label,
+            status: d.fill_percent >= 75 ? "active" : "on_hold",
+          },
+          actionLabel: "К группам",
+          actionUrl: "/groups",
+        })),
+      };
+    }
+    if (kpi.key === "application_conversion") {
+      return {
+        description: "Доля заявок, переведённых в статус «Зачислен/Одобрено» за последние 30 дней, и текущие открытые наборы.",
+        rows: data.open_groups.map((g) => ({
+          id: `dir-open-${g.group_id}`,
+          title: `${g.code} · ${g.language_name}`,
+          subtitle: `Мест занято: ${g.members_count}/${g.capacity} (${g.fill_percent}%)`,
+          badge: { label: g.risk_label, status: toneToBadgeStatus(g.risk_tone) },
+          actionLabel: "Открыть",
+          actionUrl: g.action_url,
+        })),
+      };
+    }
+    return {
+      description: "Критические ситуации, требующие вмешательства руководителя (пустые группы перед стартом, выпуски без сертификатов).",
+      rows: data.decisions.map((d) => ({
+        id: d.id,
+        title: d.title,
+        subtitle: d.subtitle,
+        badge: { label: d.type_label, status: toneToBadgeStatus(d.tone) },
+        actionLabel: d.action_label,
+        actionUrl: d.action_url,
+      })),
+    };
+  }
+
+  // methodist
+  if (kpi.key === "study_plans_attention") {
+    return {
+      description: "Учебные планы, которые неактивны или содержат менее 4 уроков в программе.",
+      rows: data.study_plans
+        .filter((p) => p.needs_attention)
+        .map((p) => ({
+          id: `mp-${p.study_plan_id}`,
+          title: `${p.name} · [${p.code}]`,
+          subtitle: `${p.language_name} · Уроков: ${p.lessons_count} · Групп: ${p.groups_count}`,
+          badge: { label: p.status_label, status: toneToBadgeStatus(p.tone) },
+          actionLabel: "Редактировать",
+          actionUrl: p.action_url,
+        })),
+    };
+  }
+  return {
+    description: "Активные группы со средним баллом ниже 3.5 или долей неуважительных пропусков от 25%.",
+    rows: data.risk_groups.map((g) => ({
+      id: `mr-${g.group_id}`,
+      title: `${g.code} · ${g.teacher_name}`,
+      subtitle: `${g.language_name} · ${g.study_plan_name}`,
+      badge: { label: g.reason_label, status: toneToBadgeStatus(g.tone) },
+      actionLabel: "Открыть журнал",
+      actionUrl: g.action_url,
+    })),
+  };
+}
+
+/**
+ * Модальное окно с подробной расшифровкой показателя KPI.
+ */
+function KpiDetailsModal({
+  data,
+  kpi,
+  onClose,
+}: {
+  data: StaffDashboardResponse;
+  kpi: DashboardKpiItem | null;
+  onClose: () => void;
+}) {
+  const navigate = useNavigate();
+  const details = useMemo(
+    () => (kpi ? buildKpiDetails(data, kpi) : null),
+    [data, kpi],
+  );
+
+  return (
+    <Dialog open={Boolean(kpi)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-[700px] rounded-[16px] border border-[#ebe8df] bg-white p-6">
+        {kpi && details && (
+          <>
+            <DialogHeader className="space-y-2 text-left">
+              <div className="flex items-center justify-between gap-4 pr-6">
+                <DialogTitle className="text-[18px] font-semibold text-[#1a202c]">
+                  {kpi.title}
+                </DialogTitle>
+                <span className="rounded-[8px] bg-[#ebf5f0] px-3 py-1 text-[16px] font-bold text-[#26513c]">
+                  {kpi.value}
+                </span>
+              </div>
+              <DialogDescription className="text-[13px] text-[#718096]">
+                {details.description}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="mt-4 max-h-[380px] space-y-2.5 overflow-y-auto pr-1">
+              {details.rows.length > 0 ? (
+                details.rows.map((row) => (
+                  <DashboardActionRow
+                    key={row.id}
+                    title={row.title}
+                    subtitle={row.subtitle}
+                    rightBadge={row.badge}
+                    actionLabel={row.actionLabel ?? "Открыть"}
+                    onAction={() => {
+                      onClose();
+                      if (row.actionUrl) {
+                        navigate(row.actionUrl);
+                      }
+                    }}
+                  />
+                ))
+              ) : (
+                <EmptyDashboardList message="Нет записей, требующих внимания по этому показателю." />
+              )}
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * Главная страница рабочего стола сотрудника CRM, адаптируемая под роль пользователя.
  */
@@ -664,6 +934,7 @@ export function StaffDashboardPage() {
     queryKey: ["staff-dashboard"],
     queryFn: fetchStaffDashboard,
   });
+  const [selectedKpi, setSelectedKpi] = useState<DashboardKpiItem | null>(null);
 
   return (
     <div className="space-y-5">
@@ -690,10 +961,26 @@ export function StaffDashboardPage() {
         </div>
       )}
 
-      {data?.role === "manager" && <ManagerDashboardView data={data} />}
-      {data?.role === "teacher" && <TeacherDashboardView data={data} />}
-      {data?.role === "admin" && <DirectorDashboardView data={data} />}
-      {data?.role === "methodist" && <MethodistDashboardView data={data} />}
+      {data?.role === "manager" && (
+        <ManagerDashboardView data={data} onInspectKpi={setSelectedKpi} />
+      )}
+      {data?.role === "teacher" && (
+        <TeacherDashboardView data={data} onInspectKpi={setSelectedKpi} />
+      )}
+      {data?.role === "admin" && (
+        <DirectorDashboardView data={data} onInspectKpi={setSelectedKpi} />
+      )}
+      {data?.role === "methodist" && (
+        <MethodistDashboardView data={data} onInspectKpi={setSelectedKpi} />
+      )}
+
+      {data && (
+        <KpiDetailsModal
+          data={data}
+          kpi={selectedKpi}
+          onClose={() => setSelectedKpi(null)}
+        />
+      )}
     </div>
   );
 }
