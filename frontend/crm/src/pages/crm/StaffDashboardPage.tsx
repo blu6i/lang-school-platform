@@ -528,28 +528,19 @@ function DirectorDashboardView({
         <div className="mt-4 space-y-2.5">
           {tab === "directions" ? (
             data.directions.length > 0 ? (
-              data.directions.map((dir) => {
-                const subtitleText =
-                  dir.active_groups > 0
-                    ? `Учеников: ${dir.students_count} · Заполняемость ${dir.fill_percent}%${
-                        dir.open_groups > 0 ? ` · Открыто наборов: ${dir.open_groups}` : ""
-                      }`
-                    : `Открыто наборов: ${dir.open_groups}`;
-
-                return (
-                  <DashboardActionRow
-                    key={dir.language_name}
-                    title={`${dir.language_name} · Активных групп: ${dir.active_groups}`}
-                    subtitle={subtitleText}
-                    rightBadge={{
-                      label: dir.status_label,
-                      status: toneToBadgeStatus(dir.status_tone),
-                    }}
-                    actionLabel="К группам"
-                    onAction={() => navigate(dir.action_url)}
-                  />
-                );
-              })
+              data.directions.map((dir) => (
+                <DashboardActionRow
+                  key={dir.language_name}
+                  title={`${dir.language_name} · Активных групп: ${dir.active_groups}`}
+                  subtitle={`Учеников: ${dir.students_count} · Заполняемость ${dir.fill_percent}% · Открыто наборов: ${dir.open_groups}`}
+                  rightBadge={{
+                    label: dir.status_label,
+                    status: toneToBadgeStatus(dir.status_tone),
+                  }}
+                  actionLabel="К группам"
+                  onAction={() => navigate(dir.action_url)}
+                />
+              ))
             ) : (
               <EmptyDashboardList message="Нет активных направлений обучения." />
             )
