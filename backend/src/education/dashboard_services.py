@@ -324,11 +324,8 @@ def _build_manager_dashboard() -> dict[str, Any]:
         .order_by("submitted_at", "id")
     )
     new_apps_count = sum(1 for app in open_apps if app.current_status == ApplicationStatus.NEW)
-    new_today_count = sum(
-        1
-        for app in open_apps
-        if app.current_status == ApplicationStatus.NEW
-        and timezone.localdate(app.submitted_at) == today
+    in_review_apps_count = sum(
+        1 for app in open_apps if app.current_status == ApplicationStatus.IN_REVIEW
     )
 
     # 2. Допуск (63-ФЗ / 152-ФЗ)
@@ -362,7 +359,7 @@ def _build_manager_dashboard() -> dict[str, Any]:
 
     notifications: list[dict[str, Any]] = []
 
-    for app in open_apps[:15]:
+    for app in open_apps:
         hours_wait = (now - app.submitted_at).total_seconds() / 3600
         is_critical = app.current_status == ApplicationStatus.NEW and hours_wait >= 2
         priority_rank = 1 if is_critical else 2
@@ -536,9 +533,9 @@ def _build_manager_dashboard() -> dict[str, Any]:
         "kpis": [
             {
                 "key": "new_applications",
-                "title": "Новые заявки",
-                "value": new_apps_count,
-                "subtitle": f"+{new_today_count} за сегодня",
+                "title": "Активные заявки",
+                "value": len(open_apps),
+                "subtitle": f"Новых: {new_apps_count} · В работе: {in_review_apps_count}",
                 "tone": "info",
             },
             {
