@@ -24,6 +24,11 @@ from src.users.models import (
     PersonContact,
     User,
 )
+from src.users.pdn_revocation_services import (
+    apply_pdn_matrix_cleanup,
+    build_consent_audit_meta,
+    collect_cascade_contract_types,
+)
 
 
 class ClientServiceError(Exception):
@@ -672,6 +677,9 @@ def revoke_client_consent(
     """
     Отзывает активные согласия клиента по указанному типу договора (152-ФЗ).
 
+    При отзыве `pdn` каскадно отзывает `marketing` и `certificate_publication`,
+    затем применяет матрицу правовых оснований (частичная очистка или полная анонимизация).
+
     Args:
         client_profile (ClientProfile): Клиент-инициатор отзыва.
         contract_type (str): Тип документа (`pdn`, `marketing`, `education`).
@@ -686,31 +694,34 @@ def revoke_client_consent(
     now = timezone.now()
     target_subject = subject_client or client_profile
     revoked_records: list[ContractConsentAudit] = []
+    types_to_revoke = collect_cascade_contract_types(contract_type)
 
     with transaction.atomic():
+        # Блокируем профиль субъекта для защиты от гонок при конкурентном отзыве.
+        ClientProfile.objects.select_for_update().get(pk=target_subject.pk)
         active_audits = list(
             ContractConsentAudit.objects.select_related("contract", "document")
             .filter(
                 contract__subject_client=target_subject,
-                contract__contract_type=contract_type,
+                contract__contract_type__in=types_to_revoke,
                 action_type=ConsentActionType.GRANTED,
                 revoked_at__isnull=True,
             )
             .order_by("-performed_at", "-id")
         )
-        if not active_audits:
+        active_contracts = ClientContract.objects.filter(
+            subject_client=target_subject,
+            contract_type__in=types_to_revoke,
+            status=ContractStatus.ACTIVE,
+        )
+        if not active_audits and not active_contracts.exists():
+            apply_pdn_matrix_cleanup(target_subject)
             return []
 
-        resolved_identifier = (
-            sign_identifier.strip()
-            or client_profile.user.primary_phone
-            or client_profile.user.email
-            or f"client#{client_profile.pk}"
-        )
-        user_agent = str(request.META.get("HTTP_USER_AGENT", "")) if request else ""
+        audit_meta = build_consent_audit_meta(client_profile, sign_identifier, request)
         hashed_ip = hash_request_ip(request)
 
-        touched_contract_ids: set[int] = set()
+        touched_contract_ids: set[int] = set(active_contracts.values_list("id", flat=True))
         for audit in active_audits:
             audit.revoked_at = now
             audit.save(update_fields=["revoked_at"])
@@ -723,18 +734,21 @@ def revoke_client_consent(
                     performed_at=now,
                     revoked_at=now,
                     sign_method=sign_method,
-                    sign_identifier=resolved_identifier,
+                    sign_identifier=audit_meta["sign_identifier"],
                     hash_ip=hashed_ip,
-                    user_agent=user_agent,
+                    user_agent=audit_meta["user_agent"],
                     document_version=audit.document_version,
                 )
             )
 
-        ClientContract.objects.filter(pk__in=touched_contract_ids).update(
-            status=ContractStatus.TERMINATED,
-            valid_to=now,
-        )
+        if touched_contract_ids:
+            ClientContract.objects.filter(pk__in=touched_contract_ids).update(
+                status=ContractStatus.TERMINATED,
+                valid_to=now,
+            )
+
         sync_client_group_access_by_consents(target_subject)
+        apply_pdn_matrix_cleanup(target_subject)
 
     return revoked_records
 

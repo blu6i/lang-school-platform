@@ -240,6 +240,9 @@ class ClientProfile(TimestampedModel):
     )
     case_number = models.CharField(max_length=32, unique=True, blank=True)
     notes = models.TextField(blank=True)
+    email_hash = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    anonymized_at = models.DateTimeField(null=True, blank=True)
+    purge_after = models.DateTimeField(null=True, blank=True, db_index=True)
 
     class Meta:
         db_table = "client_profiles"
@@ -424,6 +427,50 @@ class ContractConsentAudit(models.Model):
     def __str__(self) -> str:
         """Возвращает запись аудита согласия по договору."""
         return f"ContractConsent({self.contract_id}, {self.action_type})"
+
+
+class PersonalDataCategory(models.Model):
+    """Справочник категорий персональных данных (`personal_data_categories`)."""
+
+    code = models.CharField(max_length=64, unique=True)
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "personal_data_categories"
+        ordering = ("id",)
+
+    def __str__(self) -> str:
+        """Возвращает код и название категории персональных данных."""
+        return f"{self.name} ({self.code})"
+
+
+class LegalBasisDataCategory(models.Model):
+    """Связь категории ПДн с типом договора/согласия и целью обработки."""
+
+    category = models.ForeignKey(
+        PersonalDataCategory,
+        on_delete=models.CASCADE,
+        related_name="legal_bases",
+    )
+    contract_type = models.CharField(
+        max_length=32,
+        choices=ContractType.choices,
+    )
+    purpose = models.CharField(max_length=255)
+
+    class Meta:
+        db_table = "legal_basis_data_categories"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["category", "contract_type"],
+                name="uq_legal_basis_data_category",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Возвращает категорию ПДн, правовое основание и цель обработки."""
+        return f"{self.category.code} -> {self.contract_type}: {self.purpose}"
 
 
 class EmployeeProfile(TimestampedModel):
