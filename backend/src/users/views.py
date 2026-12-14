@@ -14,6 +14,7 @@ from src.core.pagination import StandardResultsSetPagination
 from src.core.permissions import IsManager, IsStudent
 from src.education.models import GroupMember
 from src.users.models import (
+    AccountRecoveryRequest,
     ClientContract,
     ClientProfile,
     ClientRelationship,
@@ -23,11 +24,17 @@ from src.users.models import (
     LegalDocumentVersion,
 )
 from src.users.pdn_revocation_services import (
+    approve_account_recovery_request,
+    create_account_recovery_request,
     get_active_legal_bases,
+    reject_account_recovery_request,
     restore_anonymized_client_by_email,
 )
 from src.users.serializers import (
+    AccountRecoveryRequestCreateSerializer,
+    AccountRecoveryRequestSerializer,
     AddChildToParentSerializer,
+    ApproveRecoveryRequestSerializer,
     ClientConsentActionSerializer,
     ClientContractSerializer,
     ClientDetailSerializer,
@@ -42,6 +49,7 @@ from src.users.serializers import (
     CreateClientSerializer,
     LegalDocumentVersionSerializer,
     MyCertificatePublicationActionSerializer,
+    RejectRecoveryRequestSerializer,
     RestoreAnonymizedAccountSerializer,
     UserSerializer,
 )
@@ -821,3 +829,135 @@ class RestoreAnonymizedAccountView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class AccountRecoveryRequestListCreateView(APIView):
+    """Подача заявки на восстановление с портала (POST) и список заявок в CRM (GET)."""
+
+    def get_permissions(self):
+        """Разрешает анонимную подачу заявки, но просмотр списка — только менеджеру CRM."""
+        if self.request.method == "POST":
+            return [AllowAny()]
+        return [IsManager()]
+
+    def get_authenticators(self):
+        """Отключает JWT-аутентификацию для публичной формы подачи заявки."""
+        if getattr(self, "request", None) and self.request.method == "POST":
+            return []
+        return super().get_authenticators()
+
+    def get_throttles(self):
+        """Ограничивает частоту анонимной подачи заявок по IP."""
+        if self.request.method == "POST":
+            return [AuthIPRateThrottle()]
+        return super().get_throttles()
+
+    def get(self, request: Request) -> Response:
+        """Возвращает пагинированный список заявок на восстановление аккаунта в CRM.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+
+        Returns:
+            Response: Страница со списком заявок на восстановление.
+        """
+        queryset = AccountRecoveryRequest.objects.select_related(
+            "matched_client__user",
+            "reviewed_by",
+        ).order_by("-created_at", "-id")
+        status_filter = request.query_params.get("status", "").strip()
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(queryset, request)
+        serializer = AccountRecoveryRequestSerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+    def post(self, request: Request) -> Response:
+        """Создаёт заявку клиента на восстановление архивного аккаунта.
+
+        Args:
+            request (Request): Публичный HTTP-запрос с анкетой восстановления.
+
+        Returns:
+            Response: Идентификатор и статус созданной заявки (201).
+        """
+        serializer = AccountRecoveryRequestCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        created = create_account_recovery_request(
+            last_name=data["last_name"],
+            first_name=data["first_name"],
+            middle_name=data.get("middle_name", ""),
+            last_email=data.get("last_email", ""),
+            last_phone=data.get("last_phone", ""),
+            contact=data["contact"],
+            comment=data.get("comment", ""),
+        )
+        return Response(
+            {"id": created.id, "status": created.status},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ApproveAccountRecoveryRequestView(APIView):
+    """Одобрение заявки на восстановление аккаунта сотрудником CRM."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """Восстанавливает профиль клиента и закрывает заявку со статусом `approved`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор `AccountRecoveryRequest`.
+
+        Returns:
+            Response: Обновлённая заявка на восстановление (200).
+        """
+        recovery_request = get_object_or_404(AccountRecoveryRequest, pk=pk)
+        serializer = ApproveRecoveryRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        updated = approve_account_recovery_request(
+            recovery_request,
+            actor_user=request.user,
+            client_id=data.get("client_id"),
+            email=data.get("email", ""),
+            first_name=data.get("first_name", ""),
+            last_name=data.get("last_name", ""),
+            middle_name=data.get("middle_name", ""),
+            primary_phone=data.get("primary_phone"),
+            review_note=data.get("review_note", ""),
+        )
+        return Response(AccountRecoveryRequestSerializer(updated).data, status=status.HTTP_200_OK)
+
+
+class RejectAccountRecoveryRequestView(APIView):
+    """Отклонение заявки на восстановление аккаунта сотрудником CRM."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """Отклоняет заявку на восстановление со статусом `rejected`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор `AccountRecoveryRequest`.
+
+        Returns:
+            Response: Обновлённая заявка на восстановление (200).
+        """
+        recovery_request = get_object_or_404(AccountRecoveryRequest, pk=pk)
+        serializer = RejectRecoveryRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        updated = reject_account_recovery_request(
+            recovery_request,
+            actor_user=request.user,
+            review_note=serializer.validated_data.get("review_note", ""),
+        )
+        return Response(AccountRecoveryRequestSerializer(updated).data, status=status.HTTP_200_OK)

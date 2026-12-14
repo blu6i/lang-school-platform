@@ -172,6 +172,11 @@ class StaffDetailUpdateView(APIView):
             Response: Обновлённые данные сотрудника (200) или ошибка (400).
         """
         employee = get_object_or_404(EmployeeProfile.objects.select_related("user"), pk=pk)
+        if not employee.is_active:
+            return Response(
+                {"detail": "Нельзя изменять данные сотрудника в архиве."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         serializer = StaffUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

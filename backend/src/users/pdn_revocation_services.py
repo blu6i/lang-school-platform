@@ -21,6 +21,7 @@ from src.education.models import (
     GroupMembershipAudit,
 )
 from src.users.models import (
+    AccountRecoveryRequest,
     ClientContract,
     ClientLifecycleStatus,
     ClientProfile,
@@ -32,6 +33,7 @@ from src.users.models import (
     EmployeeProfile,
     LegalBasisDataCategory,
     PersonContact,
+    RecoveryRequestStatus,
     User,
 )
 
@@ -464,3 +466,230 @@ def purge_expired_anonymized_clients(now: datetime | None = None) -> int:
             purge_after__lte=cutoff,
         )
         return expired_qs.update(email_hash="", purge_after=None)
+
+
+def create_account_recovery_request(
+    *,
+    last_name: str,
+    first_name: str,
+    middle_name: str = "",
+    last_email: str = "",
+    last_phone: str = "",
+    contact: str,
+    comment: str = "",
+) -> AccountRecoveryRequest:
+    """Создаёт заявку на восстановление аккаунта и при возможности связывает её с профилем.
+
+    Args:
+        last_name: Фамилия клиента из анкеты.
+        first_name: Имя клиента из анкеты.
+        middle_name: Отчество клиента (необязательно).
+        last_email: Последний известный email для поиска по `email_hash`.
+        last_phone: Последний известный телефон.
+        contact: Контактный телефон или email для связи.
+        comment: Комментарий клиента (например, причина смены контактов).
+
+    Returns:
+        Созданная заявка `AccountRecoveryRequest`.
+    """
+    normalized_last_email = last_email.strip().lower()
+    matched_client: ClientProfile | None = None
+    now = timezone.now()
+
+    if normalized_last_email:
+        target_hash = compute_email_hash(normalized_last_email)
+        candidate = (
+            ClientProfile.objects.filter(
+                email_hash=target_hash,
+                anonymized_at__isnull=False,
+            )
+            .order_by("-anonymized_at")
+            .first()
+        )
+        if candidate is not None and (
+            candidate.purge_after is None or candidate.purge_after > now
+        ):
+            matched_client = candidate
+
+    return AccountRecoveryRequest.objects.create(
+        matched_client=matched_client,
+        last_name=last_name.strip(),
+        first_name=first_name.strip(),
+        middle_name=middle_name.strip(),
+        last_email=normalized_last_email,
+        last_phone=last_phone.strip(),
+        contact=contact.strip(),
+        comment=comment.strip(),
+    )
+
+
+def approve_account_recovery_request(
+    recovery_request: AccountRecoveryRequest,
+    *,
+    actor_user: User,
+    client_id: int | None = None,
+    email: str = "",
+    first_name: str = "",
+    last_name: str = "",
+    middle_name: str = "",
+    primary_phone: str | None = None,
+    review_note: str = "",
+) -> AccountRecoveryRequest:
+    """Одобряет заявку на восстановление, разблокирует профиль клиента и снимает `purge_after`.
+
+    Args:
+        recovery_request: Обрабатываемая заявка на восстановление.
+        actor_user: Сотрудник CRM, подтвердивший восстановление.
+        client_id: Явный ID профиля клиента (если выбран сотрудником вручную).
+        email: Email для восстановления входа (по умолчанию из заявки/профиля).
+        first_name: Имя клиента для восстановления.
+        last_name: Фамилия клиента для восстановления.
+        middle_name: Отчество клиента для восстановления.
+        primary_phone: Телефон клиента для восстановления.
+        review_note: Комментарий сотрудника CRM.
+
+    Returns:
+        Обновлённая заявка `AccountRecoveryRequest` со статусом `approved`.
+    """
+    now = timezone.now()
+    with transaction.atomic():
+        locked_req = AccountRecoveryRequest.objects.select_for_update().get(
+            pk=recovery_request.pk
+        )
+        if locked_req.status != RecoveryRequestStatus.PENDING:
+            raise ValidationError({"detail": "Заявка на восстановление уже обработана."})
+
+        resolved_client_id = client_id or locked_req.matched_client_id
+        if not resolved_client_id:
+            raise ValidationError(
+                {"client_id": "Не найден профиль клиента. Укажите ID клиента вручную."}
+            )
+
+        profile = (
+            ClientProfile.objects.select_for_update()
+            .select_related("user")
+            .filter(pk=resolved_client_id)
+            .first()
+        )
+        if profile is None:
+            raise ValidationError({"client_id": "Профиль клиента не найден."})
+
+        if (
+            profile.anonymized_at is not None
+            and profile.purge_after is not None
+            and profile.purge_after <= now
+        ):
+            raise ValidationError(
+                {"detail": "Срок хранения обезличенных данных (180 дней) уже истёк."}
+            )
+
+        user = profile.user
+        resolved_email = (
+            email.strip().lower()
+            or locked_req.last_email.strip().lower()
+            or (user.email or "").strip().lower()
+        )
+        if (
+            resolved_email
+            and User.objects.select_for_update()
+            .filter(email__iexact=resolved_email)
+            .exclude(pk=user.pk)
+            .exists()
+        ):
+            raise ValidationError({"email": "Пользователь с таким email уже существует."})
+
+        resolved_phone = (
+            primary_phone.strip()
+            if primary_phone
+            else (locked_req.last_phone.strip() or user.primary_phone)
+        )
+        if (
+            resolved_phone
+            and User.objects.select_for_update()
+            .filter(primary_phone=resolved_phone)
+            .exclude(pk=user.pk)
+            .exists()
+        ):
+            raise ValidationError(
+                {"primary_phone": "Пользователь с таким телефоном уже существует."}
+            )
+
+        if resolved_email:
+            user.email = resolved_email
+            user.username = resolved_email
+        user.is_active = True
+        if first_name.strip() or profile.anonymized_at is not None:
+            user.first_name = first_name.strip() or locked_req.first_name
+        if last_name.strip() or profile.anonymized_at is not None:
+            user.last_name = last_name.strip() or locked_req.last_name
+        if middle_name.strip() or profile.anonymized_at is not None:
+            user.middle_name = middle_name.strip() or locked_req.middle_name
+        if resolved_phone is not None:
+            user.primary_phone = resolved_phone or None
+        user.save()
+
+        profile.lifecycle_status = ClientLifecycleStatus.ACTIVE
+        profile.anonymized_at = None
+        profile.purge_after = None
+        profile.email_hash = ""
+        profile.save(
+            update_fields=[
+                "lifecycle_status",
+                "anonymized_at",
+                "purge_after",
+                "email_hash",
+            ]
+        )
+
+        locked_req.matched_client = profile
+        locked_req.status = RecoveryRequestStatus.APPROVED
+        locked_req.reviewed_by = actor_user
+        locked_req.reviewed_at = now
+        locked_req.review_note = review_note.strip()
+        locked_req.save(
+            update_fields=[
+                "matched_client",
+                "status",
+                "reviewed_by",
+                "reviewed_at",
+                "review_note",
+            ]
+        )
+        return locked_req
+
+
+def reject_account_recovery_request(
+    recovery_request: AccountRecoveryRequest,
+    *,
+    actor_user: User,
+    review_note: str = "",
+) -> AccountRecoveryRequest:
+    """Отклоняет заявку на восстановление аккаунта в CRM.
+
+    Args:
+        recovery_request: Обрабатываемая заявка на восстановление.
+        actor_user: Сотрудник CRM, отклонивший заявку.
+        review_note: Причина отклонения.
+
+    Returns:
+        Обновлённая заявка `AccountRecoveryRequest` со статусом `rejected`.
+    """
+    with transaction.atomic():
+        locked_req = AccountRecoveryRequest.objects.select_for_update().get(
+            pk=recovery_request.pk
+        )
+        if locked_req.status != RecoveryRequestStatus.PENDING:
+            raise ValidationError({"detail": "Заявка на восстановление уже обработана."})
+        locked_req.status = RecoveryRequestStatus.REJECTED
+        locked_req.reviewed_by = actor_user
+        locked_req.reviewed_at = timezone.now()
+        locked_req.review_note = review_note.strip()
+        locked_req.save(
+            update_fields=[
+                "status",
+                "reviewed_by",
+                "reviewed_at",
+                "review_note",
+            ]
+        )
+        return locked_req

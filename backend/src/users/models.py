@@ -602,3 +602,53 @@ class EmployeeInviteToken(models.Model):
     def __str__(self) -> str:
         """Возвращает строковое представление токена приглашения сотрудника."""
         return f"Invite({self.employee_id}, expires={self.expires_at:%d.%m.%Y %H:%M})"
+
+
+class RecoveryRequestStatus(models.TextChoices):
+    """Статус заявки клиента на восстановление архивного/обезличенного аккаунта."""
+
+    PENDING = "pending", "Ожидает рассмотрения"
+    APPROVED = "approved", "Восстановлен"
+    REJECTED = "rejected", "Отклонён"
+
+
+class AccountRecoveryRequest(models.Model):
+    """Заявка клиента на восстановление аккаунта из клиентского портала."""
+
+    matched_client = models.ForeignKey(
+        ClientProfile,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="recovery_requests",
+    )
+    last_name = models.CharField(max_length=48)
+    first_name = models.CharField(max_length=48)
+    middle_name = models.CharField(max_length=64, blank=True, default="")
+    last_email = models.EmailField(blank=True, default="")
+    last_phone = models.CharField(max_length=32, blank=True, default="")
+    contact = models.CharField(max_length=255)
+    comment = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=16,
+        choices=RecoveryRequestStatus.choices,
+        default=RecoveryRequestStatus.PENDING,
+    )
+    reviewed_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="reviewed_recovery_requests",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "account_recovery_requests"
+        ordering = ("-created_at", "-id")
+
+    def __str__(self) -> str:
+        """Возвращает ФИО и статус заявки на восстановление."""
+        return f"RecoveryRequest({self.last_name} {self.first_name}, {self.status})"

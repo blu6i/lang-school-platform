@@ -300,8 +300,12 @@ def update_client_profile(
         ClientProfile: Обновлённый профиль клиента.
 
     Raises:
+        ClientServiceError: Если профиль клиента находится в архиве.
         DuplicateClientError: Если указанный email или телефон заняты другим пользователем.
     """
+    if client_profile.lifecycle_status == ClientLifecycleStatus.ARCHIVED:
+        raise ClientServiceError("Нельзя изменять данные клиента в архиве.")
+
     user = client_profile.user
     with transaction.atomic():
         if "email" in validated_data:

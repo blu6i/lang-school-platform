@@ -313,3 +313,131 @@ def test_expired_anonymized_profile_is_permanently_purged(user_factory):
         format="json",
     )
     assert resp.status_code == 404
+
+
+@pytest.mark.django_db
+def test_archived_client_and_staff_cannot_be_edited(user_factory):
+    """Архивный клиент и деактивированный сотрудник запрещены к редактированию через API."""
+    admin = _create_staff(user_factory, EmployeeRole.ADMIN)
+    target_staff = _create_staff(user_factory, EmployeeRole.TEACHER)
+    target_staff.is_active = False
+    target_staff.save(update_fields=["is_active"])
+
+    client = _create_client(
+        user_factory,
+        email=f"locked_{uuid4().hex[:6]}@example.com",
+        first_name="Ольга",
+        last_name="Белова",
+    )
+    archive_and_revoke_client_profile(client)
+
+    api = APIClient()
+    api.force_authenticate(user=admin.user)
+
+    client_patch = api.patch(
+        f"/api/users/clients/{client.id}/",
+        {"first_name": "НовоеИмя"},
+        format="json",
+    )
+    assert client_patch.status_code == 400
+
+    staff_patch = api.patch(
+        f"/api/users/staff/{target_staff.id}/",
+        {
+            "first_name": "НовоеИмя",
+            "last_name": "НоваяФамилия",
+            "email": f"new_{uuid4().hex[:6]}@example.com",
+            "role": EmployeeRole.TEACHER,
+        },
+        format="json",
+    )
+    assert staff_patch.status_code == 400
+
+
+@pytest.mark.django_db
+def test_recovery_request_submit_and_crm_approve_reject_workflow(user_factory):
+    """Клиент подаёт заявку на восстановление, а сотрудник CRM подтверждает или отклоняет."""
+    original_email = f"portal_rec_{uuid4().hex[:6]}@example.com"
+    client = _create_client(
+        user_factory,
+        email=original_email,
+        first_name="Елена",
+        last_name="Морозова",
+    )
+    confirm_client_consent(
+        client,
+        contract_type=ContractType.PDN,
+        sign_method=ConsentSignMethod.SMS_CODE,
+    )
+    archive_and_revoke_client_profile(client)
+
+    anon = APIClient()
+    submit_resp = anon.post(
+        "/api/users/recovery-requests/",
+        {
+            "last_name": "Морозова",
+            "first_name": "Елена",
+            "middle_name": "Сергеевна",
+            "last_email": original_email,
+            "last_phone": "",
+            "contact": "+79165550148",
+            "comment": "Сменился номер телефона",
+        },
+        format="json",
+    )
+    assert submit_resp.status_code == 201
+    req_id = submit_resp.data["id"]
+
+    # Аноним и преподаватель не имеют доступа к списку/подтверждению заявок в CRM.
+    assert anon.get("/api/users/recovery-requests/").status_code == 401
+    teacher = _create_staff(user_factory, EmployeeRole.TEACHER)
+    teacher_api = APIClient()
+    teacher_api.force_authenticate(user=teacher.user)
+    assert teacher_api.get("/api/users/recovery-requests/").status_code == 403
+    assert teacher_api.post(f"/api/users/recovery-requests/{req_id}/approve/", {}, format="json").status_code == 403
+
+    manager = _create_staff(user_factory, EmployeeRole.MANAGER)
+    crm_api = APIClient()
+    crm_api.force_authenticate(user=manager.user)
+
+    list_resp = crm_api.get("/api/users/recovery-requests/")
+    assert list_resp.status_code == 200
+    assert list_resp.data["results"][0]["matched_client_id"] == client.id
+
+    approve_resp = crm_api.post(
+        f"/api/users/recovery-requests/{req_id}/approve/",
+        {
+            "email": original_email,
+            "primary_phone": "+79165550148",
+            "review_note": "Личность подтверждена",
+        },
+        format="json",
+    )
+    assert approve_resp.status_code == 200
+    assert approve_resp.data["status"] == "approved"
+
+    client.refresh_from_db()
+    assert client.lifecycle_status == ClientLifecycleStatus.ACTIVE
+    assert client.anonymized_at is None
+    assert client.purge_after is None
+    assert client.user.email == original_email
+    assert client.user.is_active is True
+
+    # Отклонённая заявка также фиксирует статус и рецензента.
+    second_resp = anon.post(
+        "/api/users/recovery-requests/",
+        {
+            "last_name": "Неизвестный",
+            "first_name": "Тест",
+            "contact": "test@example.com",
+        },
+        format="json",
+    )
+    assert second_resp.status_code == 201
+    reject_resp = crm_api.post(
+        f"/api/users/recovery-requests/{second_resp.data['id']}/reject/",
+        {"review_note": "Данные не подтверждены"},
+        format="json",
+    )
+    assert reject_resp.status_code == 200
+    assert reject_resp.data["status"] == "rejected"
