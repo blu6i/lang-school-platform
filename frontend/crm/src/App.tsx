@@ -31,6 +31,7 @@ import { ClientsListPage } from "./pages/crm/ClientsListPage";
 import { GroupsManagementPage } from "./pages/crm/GroupsManagementPage";
 import { ScheduleOverviewPage } from "./pages/crm/ScheduleOverviewPage";
 import { StaffAndDictionariesPage } from "./pages/crm/StaffAndDictionariesPage";
+import { StaffDashboardPage } from "./pages/crm/StaffDashboardPage";
 import { StaffManagementPage } from "./pages/crm/StaffManagementPage";
 import { StudyGroupCreatePage } from "./pages/crm/StudyGroupCreatePage";
 import { StudyGroupDetailPage } from "./pages/crm/StudyGroupDetailPage";
@@ -40,7 +41,6 @@ import { StudyPlansListPage } from "./pages/crm/StudyPlansListPage";
 import { TeacherCreatePage } from "./pages/crm/TeacherCreatePage";
 import { TeacherDetailPage } from "./pages/crm/TeacherDetailPage";
 import { TeachersListPage } from "./pages/crm/TeachersListPage";
-import { WelcomePage } from "./pages/crm/WelcomePage";
 
 const queryClient = new QueryClient();
 
@@ -100,7 +100,7 @@ function CrmAppShell() {
   return (
     <CrmLayout>
       <Routes>
-        <Route path="/" element={<WelcomePage />} />
+        <Route path="/" element={<StaffDashboardPage />} />
         <Route path="/schedule" element={allCrmRoute(<ScheduleOverviewPage />)} />
         <Route
           path="/applications"

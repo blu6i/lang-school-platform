@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Eye, Lock, LockOpen, Plus } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AnchoredDropdown,
   archiveStudyGroup,
@@ -40,6 +40,7 @@ type GroupStatusTab = "all" | "open_set" | "active" | "completed" | "archived";
 /** Страница управления учебными группами с фильтрами по языку, уровню и статусу. */
 export function GroupsManagementPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const toast = useToast();
   const { hasRole } = useAuth();
@@ -54,7 +55,10 @@ export function GroupsManagementPage() {
   const [statusTab, setStatusTab] = React.useState<GroupStatusTab>("all");
   const [search, setSearch] = React.useState("");
   const [filterOpen, setFilterOpen] = React.useState(false);
-  const [languageFilters, setLanguageFilters] = React.useState<string[]>([]);
+  const [languageFilters, setLanguageFilters] = React.useState<string[]>(() => {
+    const raw = searchParams.get("language");
+    return raw ? raw.split(",").filter(Boolean) : [];
+  });
   const [levelFilters, setLevelFilters] = React.useState<string[]>([]);
   const [ageFilters, setAgeFilters] = React.useState<string[]>([]);
   const [teacherFilter, setTeacherFilter] = React.useState("");

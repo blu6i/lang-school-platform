@@ -17,6 +17,7 @@ from src.education.client_learning_views import (
     ClientPlannedAbsenceCreateView,
     ClientPlannedAbsenceRevokeView,
 )
+from src.education.dashboard_views import StaffDashboardView
 from src.education.group_schedule_views import (
     GroupEligibleClientsView,
     GroupMemberDeleteView,
@@ -55,6 +56,7 @@ from src.education.views import (
 )
 
 urlpatterns = [
+    path("dashboard/", StaffDashboardView.as_view(), name="staff-dashboard"),
     path("groups/", StudyGroupListCreateView.as_view(), name="study-group-list"),
     path("groups/next-code/", StudyGroupNextCodeView.as_view(), name="study-group-next-code"),
     path(
