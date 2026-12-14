@@ -79,7 +79,7 @@ function CrmAppShell() {
   }
 
   if (!isAuthenticated) {
-    return <AuthFlow title="Вход в систему CRM" />;
+    return <AuthFlow title="Вход в систему CRM" showAccountRecovery={false} />;
   }
 
   const directorRoute = (element: ReactElement) =>

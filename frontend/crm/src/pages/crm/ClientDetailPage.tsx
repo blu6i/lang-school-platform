@@ -385,7 +385,10 @@ export function ClientDetailPage() {
                 Персональные и контактные данные
               </h2>
               {!isEditing && (
-                <EditEntityButton onClick={() => setIsEditing(true)} />
+                <EditEntityButton
+                  disabled={client.lifecycle_status === "archived"}
+                  onClick={() => setIsEditing(true)}
+                />
               )}
             </div>
 

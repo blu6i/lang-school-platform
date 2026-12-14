@@ -298,3 +298,110 @@ export async function revokeMyPdn(payload?: {
   );
   return data;
 }
+
+/** Статус заявки на восстановление аккаунта. */
+export type AccountRecoveryRequestStatus = "pending" | "approved" | "rejected";
+
+/** Заявка клиента на восстановление аккаунта из архива. */
+export interface AccountRecoveryRequest {
+  id: number;
+  matched_client_id: number | null;
+  matched_client_anonymized: boolean;
+  matched_client_purge_after: string | null;
+  last_name: string;
+  first_name: string;
+  middle_name: string;
+  last_email: string;
+  last_phone: string;
+  contact: string;
+  comment: string;
+  status: AccountRecoveryRequestStatus;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  review_note: string;
+  created_at: string;
+}
+
+/** Полезная нагрузка для подачи заявки на восстановление аккаунта с портала клиента. */
+export interface AccountRecoveryRequestCreatePayload {
+  last_name: string;
+  first_name: string;
+  middle_name?: string;
+  last_email?: string;
+  last_phone?: string;
+  contact: string;
+  comment?: string;
+}
+
+/**
+ * Отправляет заявку клиента на восстановление архивного аккаунта.
+ *
+ * @param payload Данные анкеты восстановления с экрана входа клиентского портала.
+ */
+export async function submitAccountRecoveryRequest(
+  payload: AccountRecoveryRequestCreatePayload,
+): Promise<{ id: number; status: AccountRecoveryRequestStatus }> {
+  const { data } = await apiClient.post<{
+    id: number;
+    status: AccountRecoveryRequestStatus;
+  }>("/users/recovery-requests/", payload);
+  return data;
+}
+
+/**
+ * Загружает список заявок на восстановление аккаунтов для CRM.
+ *
+ * @param params Параметры фильтрации и пагинации.
+ */
+export async function getAccountRecoveryRequests(params?: {
+  status?: AccountRecoveryRequestStatus;
+  page?: number;
+}): Promise<PaginatedResponse<AccountRecoveryRequest>> {
+  const { data } = await apiClient.get<PaginatedResponse<AccountRecoveryRequest>>(
+    "/users/recovery-requests/",
+    { params },
+  );
+  return data;
+}
+
+/**
+ * Подтверждает заявку на восстановление аккаунта и разблокирует профиль клиента.
+ *
+ * @param id Идентификатор заявки на восстановление.
+ * @param payload Уточнённые данные клиента для восстановления.
+ */
+export async function approveAccountRecoveryRequest(
+  id: number,
+  payload: {
+    client_id?: number | null;
+    email?: string;
+    first_name?: string;
+    last_name?: string;
+    middle_name?: string;
+    primary_phone?: string | null;
+    review_note?: string;
+  },
+): Promise<AccountRecoveryRequest> {
+  const { data } = await apiClient.post<AccountRecoveryRequest>(
+    `/users/recovery-requests/${id}/approve/`,
+    payload,
+  );
+  return data;
+}
+
+/**
+ * Отклоняет заявку на восстановление аккаунта в CRM.
+ *
+ * @param id Идентификатор заявки на восстановление.
+ * @param reviewNote Причина отклонения.
+ */
+export async function rejectAccountRecoveryRequest(
+  id: number,
+  reviewNote?: string,
+): Promise<AccountRecoveryRequest> {
+  const { data } = await apiClient.post<AccountRecoveryRequest>(
+    `/users/recovery-requests/${id}/reject/`,
+    { review_note: reviewNote ?? "" },
+  );
+  return data;
+}

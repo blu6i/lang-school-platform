@@ -385,6 +385,7 @@ export function StaffManagementPage() {
                 id: "edit",
                 label: "Редактировать данные / роль",
                 icon: <Edit3 className="size-4" />,
+                disabled: actionsMenu.member.account_status === "deactivated",
                 onClick: () => {
                   const m = actionsMenu.member;
                   setActionsMenu(null);

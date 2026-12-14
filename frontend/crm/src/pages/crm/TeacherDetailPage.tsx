@@ -435,7 +435,10 @@ export function TeacherDetailPage() {
                 Персональные и контактные данные
               </h2>
               {canManage && !editingPersonal && (
-                <EditEntityButton onClick={startEditingPersonal} />
+                <EditEntityButton
+                  disabled={teacher.status === "archived"}
+                  onClick={startEditingPersonal}
+                />
               )}
             </div>
 

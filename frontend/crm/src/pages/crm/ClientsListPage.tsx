@@ -11,27 +11,34 @@ import {
 import { useNavigate } from "react-router-dom";
 
 import {
+  type AccountRecoveryRequest,
   AnchoredDropdown,
+  approveAccountRecoveryRequest,
   archiveClient,
   Button,
   type ClientGroupMembership,
   type ClientLifecycleStatus,
   type ClientListItem,
+  ConfirmDialog,
   ContactInfo,
   DataTable,
   type DataTableColumn,
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FilterChip,
+  getAccountRecoveryRequests,
   getClientGroups,
   getClientLifecycleBadge,
   getClients,
   IconButton,
+  Input,
   MultiSelectFilterField,
   PersonShortName,
   PropertyItem,
+  rejectAccountRecoveryRequest,
   RowActionsMenu,
   RowActionsTrigger,
   StatusBadge,
@@ -45,10 +52,24 @@ export function ClientsListPage() {
   const queryClient = useQueryClient();
 
   const [page, setPage] = React.useState(1);
+  const [viewMode, setViewMode] = React.useState<"clients" | "recovery">("clients");
   const [search, setSearch] = React.useState("");
   const [statusTab, setStatusTab] = React.useState<"all" | ClientLifecycleStatus>(
     "all",
   );
+  const [archiveTarget, setArchiveTarget] = React.useState<ClientListItem | null>(
+    null,
+  );
+  const [recoveryTarget, setRecoveryTarget] =
+    React.useState<AccountRecoveryRequest | null>(null);
+  const [recClientId, setRecClientId] = React.useState("");
+  const [recEmail, setRecEmail] = React.useState("");
+  const [recLastName, setRecLastName] = React.useState("");
+  const [recFirstName, setRecFirstName] = React.useState("");
+  const [recMiddleName, setRecMiddleName] = React.useState("");
+  const [recPhone, setRecPhone] = React.useState("");
+  const [recNote, setRecNote] = React.useState("");
+  const [recError, setRecError] = React.useState<string | null>(null);
 
   // Filters
   const [filterOpen, setFilterOpen] = React.useState(false);
@@ -114,9 +135,64 @@ export function ClientsListPage() {
     mutationFn: (id: number) => archiveClient(id),
     onSuccess: () => {
       setActionsMenu(null);
+      setArchiveTarget(null);
       void queryClient.invalidateQueries({ queryKey: ["users", "clients"] });
     },
   });
+
+  const recoveryQuery = useQuery({
+    queryKey: ["users", "recovery-requests"],
+    queryFn: () => getAccountRecoveryRequests(),
+  });
+
+  const approveRecoveryMutation = useMutation({
+    mutationFn: () => {
+      if (!recoveryTarget) {
+        throw new Error("Не выбрана заявка");
+      }
+      const parsedId = recClientId.trim() ? Number(recClientId.trim()) : null;
+      return approveAccountRecoveryRequest(recoveryTarget.id, {
+        client_id: parsedId && Number.isFinite(parsedId) ? parsedId : null,
+        email: recEmail.trim(),
+        last_name: recLastName.trim(),
+        first_name: recFirstName.trim(),
+        middle_name: recMiddleName.trim(),
+        primary_phone: recPhone.trim() || null,
+        review_note: recNote.trim(),
+      });
+    },
+    onSuccess: () => {
+      setRecoveryTarget(null);
+      setRecError(null);
+      void queryClient.invalidateQueries({ queryKey: ["users", "recovery-requests"] });
+      void queryClient.invalidateQueries({ queryKey: ["users", "clients"] });
+    },
+    onError: () => {
+      setRecError("Не удалось восстановить профиль. Проверьте ID клиента, email и телефон.");
+    },
+  });
+
+  const rejectRecoveryMutation = useMutation({
+    mutationFn: (id: number) => rejectAccountRecoveryRequest(id, "Отклонено сотрудником CRM"),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["users", "recovery-requests"] });
+    },
+  });
+
+  const recoveryItems = recoveryQuery.data?.results ?? [];
+  const pendingRecoveryCount = recoveryItems.filter((r) => r.status === "pending").length;
+
+  const openRecoveryModal = (req: AccountRecoveryRequest) => {
+    setRecoveryTarget(req);
+    setRecClientId(req.matched_client_id ? String(req.matched_client_id) : "");
+    setRecEmail(req.last_email || (req.contact.includes("@") ? req.contact : ""));
+    setRecLastName(req.last_name);
+    setRecFirstName(req.first_name);
+    setRecMiddleName(req.middle_name);
+    setRecPhone(req.last_phone || (!req.contact.includes("@") ? req.contact : ""));
+    setRecNote("");
+    setRecError(null);
+  };
 
   const items = clientsQuery.data?.results ?? [];
   const totalCount = clientsQuery.data?.count ?? 0;
@@ -266,7 +342,117 @@ export function ClientsListPage() {
         </Button>
       </div>
 
-      <DataTable
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setViewMode("clients")}
+          className={
+            viewMode === "clients"
+              ? "cursor-pointer rounded-[8px] bg-[#2d5a4c] px-4 py-2 text-[13px] font-medium text-white"
+              : "cursor-pointer rounded-[8px] border border-[#d9d5ca] bg-white px-4 py-2 text-[13px] font-medium text-[#4a5568] hover:text-[#1a202c]"
+          }
+        >
+          Реестр клиентов
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode("recovery")}
+          className={
+            viewMode === "recovery"
+              ? "cursor-pointer rounded-[8px] bg-[#2d5a4c] px-4 py-2 text-[13px] font-medium text-white"
+              : "cursor-pointer rounded-[8px] border border-[#d9d5ca] bg-white px-4 py-2 text-[13px] font-medium text-[#4a5568] hover:text-[#1a202c]"
+          }
+        >
+          Заявки на восстановление
+          {pendingRecoveryCount > 0 ? ` (${pendingRecoveryCount})` : ""}
+        </button>
+      </div>
+
+      {viewMode === "recovery" ? (
+        <div className="space-y-3 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-white p-6">
+          {recoveryQuery.isLoading ? (
+            <p className="text-[14px] text-[var(--text-muted,#718096)]">
+              Загрузка заявок на восстановление...
+            </p>
+          ) : recoveryItems.length === 0 ? (
+            <p className="text-[14px] text-[var(--text-muted,#718096)]">
+              Заявок на восстановление аккаунта пока нет.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {recoveryItems.map((req) => (
+                <div
+                  key={req.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-[#ebe8df] bg-[#faf9f5] p-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[15px] font-semibold text-[#1a202c]">
+                        {[req.last_name, req.first_name, req.middle_name]
+                          .filter(Boolean)
+                          .join(" ")}
+                      </span>
+                      <StatusBadge
+                        status={
+                          req.status === "approved"
+                            ? "active"
+                            : req.status === "rejected"
+                              ? "rejected"
+                              : "in_progress"
+                        }
+                        label={
+                          req.status === "approved"
+                            ? "Восстановлен"
+                            : req.status === "rejected"
+                              ? "Отклонён"
+                              : "Ожидает решения"
+                        }
+                      />
+                      {req.matched_client_id && (
+                        <span className="text-[12px] text-[#2d5a4c]">
+                          Найден профиль #{req.matched_client_id}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[13px] text-[#4a5568]">
+                      Контакт для связи: <strong>{req.contact}</strong>
+                      {req.last_email ? ` · Прошлая почта: ${req.last_email}` : ""}
+                      {req.last_phone ? ` · Прошлый тел.: ${req.last_phone}` : ""}
+                    </p>
+                    {req.comment && (
+                      <p className="text-[13px] text-[#718096]">
+                        Комментарий: {req.comment}
+                      </p>
+                    )}
+                  </div>
+
+                  {req.status === "pending" && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={rejectRecoveryMutation.isPending}
+                        onClick={() => rejectRecoveryMutation.mutate(req.id)}
+                      >
+                        Отклонить
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => openRecoveryModal(req)}
+                      >
+                        Восстановить
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <DataTable
         data={items}
         columns={columns}
         getRowKey={(row) => String(row.id)}
@@ -493,6 +679,7 @@ export function ClientsListPage() {
                 id: "edit",
                 label: "Редактировать данные",
                 icon: <Edit3 className="size-4" />,
+                disabled: actionsMenu.client.lifecycle_status === "archived",
                 onClick: () => {
                   const id = actionsMenu.client.id;
                   setActionsMenu(null);
@@ -524,12 +711,113 @@ export function ClientsListPage() {
                 icon: <Archive className="size-4" />,
                 variant: "danger",
                 disabled: actionsMenu.client.lifecycle_status === "archived",
-                onClick: () => archiveMutation.mutate(actionsMenu.client.id),
+                onClick: () => {
+                  setArchiveTarget(actionsMenu.client);
+                  setActionsMenu(null);
+                },
               },
             ]}
           />
         )}
       </AnchoredDropdown>
+        </>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        onOpenChange={(open) => {
+          if (!open) setArchiveTarget(null);
+        }}
+        title="Архивировать клиента?"
+        description="При переводе клиента в архив все его активные документы (договор об обучении, согласие на обработку ПДн, согласие на рассылку и публикацию ФИО в сертификатах) будут автоматически отозваны, а персональные данные обезличены."
+        warningTitle="Обезличивание и восстановление"
+        warningDescription="Доступ к личному кабинету будет заблокирован. Обезличенные данные хранятся 180 дней (восстановление возможно через заявку), после чего уничтожаются безвозвратно."
+        confirmLabel="Архивировать и отозвать документы"
+        confirmVariant="danger"
+        loading={archiveMutation.isPending}
+        onConfirm={() => {
+          if (archiveTarget) {
+            archiveMutation.mutate(archiveTarget.id);
+          }
+        }}
+      />
+
+      <Dialog
+        open={Boolean(recoveryTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRecoveryTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-lg rounded-[16px] bg-white p-6">
+          <DialogHeader>
+            <DialogTitle className="text-[18px] font-bold text-[#1a202c]">
+              Восстановление клиента
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <Input
+              label="ID профиля клиента"
+              value={recClientId}
+              onChange={(e) => setRecClientId(e.target.value)}
+              placeholder="Автоматически по email или укажите ID"
+            />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Input
+                label="Фамилия"
+                value={recLastName}
+                onChange={(e) => setRecLastName(e.target.value)}
+              />
+              <Input
+                label="Имя"
+                value={recFirstName}
+                onChange={(e) => setRecFirstName(e.target.value)}
+              />
+              <Input
+                label="Отчество"
+                value={recMiddleName}
+                onChange={(e) => setRecMiddleName(e.target.value)}
+              />
+            </div>
+            <Input
+              label="Email для входа"
+              fieldType="email"
+              value={recEmail}
+              onChange={(e) => setRecEmail(e.target.value)}
+            />
+            <Input
+              label="Телефон"
+              value={recPhone}
+              onChange={(e) => setRecPhone(e.target.value)}
+              placeholder="+79991234567"
+            />
+            <Input
+              label="Комментарий сотрудника"
+              value={recNote}
+              onChange={(e) => setRecNote(e.target.value)}
+            />
+            {recError && (
+              <p className="text-[13px] text-[#c0392b]">{recError}</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setRecoveryTarget(null)}
+            >
+              Отмена
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={approveRecoveryMutation.isPending}
+              onClick={() => approveRecoveryMutation.mutate()}
+            >
+              Восстановить аккаунт
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <CreatePlannedAbsenceModal
         open={Boolean(absenceTarget)}
