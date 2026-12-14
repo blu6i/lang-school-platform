@@ -1,0 +1,24 @@
+# Настройки jail для fail2ban (/etc/fail2ban/jail.d/lang-school.local)
+
+[sshd]
+enabled = true
+maxretry = 5
+findtime = 10m
+bantime = 1h
+
+[nginx-auth-abuse]
+enabled = true
+port = http,https
+filter = nginx-auth-abuse
+logpath = /var/log/nginx/access.log
+maxretry = 12
+findtime = 5m
+bantime = 30m
+
+[nginx-botsearch]
+enabled = true
+port = http,https
+logpath = /var/log/nginx/access.log
+maxretry = 10
+findtime = 5m
+bantime = 2h
