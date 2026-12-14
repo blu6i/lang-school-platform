@@ -152,7 +152,8 @@ def test_marketing_consent_does_not_mark_pdn_confirmed_and_revoke_works(
         format="json",
     )
     assert revoke_resp.status_code == 200
-    assert len(revoke_resp.json()) == 2
+    # 2 аудита ПДн + 1 каскадный отзыв маркетинга
+    assert len(revoke_resp.json()) == 3
     assert revoke_resp.json()[0]["action_type"] == ConsentActionType.REVOKED
 
     detail_after_revoke = crm.get(f"/api/users/clients/{student.pk}/").json()

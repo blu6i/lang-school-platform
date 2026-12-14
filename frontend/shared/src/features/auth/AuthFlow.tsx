@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { submitAccountRecoveryRequest } from "../../entities/user/api";
 import { figmaIcons } from "../../shared/assets/icons";
 import { extractApiError } from "../../shared/lib/apiError";
 import { useAuth } from "./useAuth";
@@ -17,6 +18,8 @@ type ResetMethod = "phone" | "email";
 export interface AuthFlowProps {
   /** Заголовок карточки входа (например: «Вход в систему CRM» или «Вход в личный аккаунт»). */
   title?: string;
+  /** Показывать ли ссылку «Восстановить аккаунт» (только для клиентского портала). */
+  showAccountRecovery?: boolean;
   /** Колбэк после успешной авторизации. */
   onSuccess?: () => void;
 }
@@ -56,7 +59,11 @@ function FieldError({ message }: FieldErrorProps) {
 }
 
 /** Многошаговый сценарий авторизации, восстановления пароля и восстановления аккаунта. */
-export function AuthFlow({ title = "Вход в систему CRM", onSuccess }: AuthFlowProps) {
+export function AuthFlow({
+  title = "Вход в систему CRM",
+  showAccountRecovery = true,
+  onSuccess,
+}: AuthFlowProps) {
   const { login } = useAuth();
 
   const [screen, setScreen] = useState<AuthScreen>("login");
@@ -89,6 +96,9 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
   const [recoveryLastEmail, setRecoveryLastEmail] = useState("");
   const [recoveryLastPhoneDigits, setRecoveryLastPhoneDigits] = useState("");
   const [recoveryContact, setRecoveryContact] = useState("");
+  const [recoveryComment, setRecoveryComment] = useState("");
+  const [recoverySubmitting, setRecoverySubmitting] = useState(false);
+  const [recoverySubmitError, setRecoverySubmitError] = useState<string | null>(null);
   const [recoveryErrors, setRecoveryErrors] = useState<{
     lastName?: string;
     firstName?: string;
@@ -165,8 +175,9 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
     setScreen("login");
   };
 
-  const handleRecoverySubmit = (e: FormEvent) => {
+  const handleRecoverySubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setRecoverySubmitError(null);
     const nextErrors: typeof recoveryErrors = {};
     if (!recoveryLastName.trim()) nextErrors.lastName = "Введите фамилию";
     if (!recoveryFirstName.trim()) nextErrors.firstName = "Введите имя";
@@ -176,7 +187,26 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
       return;
     }
     setRecoveryErrors({});
-    setScreen("account-recovery-sent");
+    setRecoverySubmitting(true);
+    try {
+      await submitAccountRecoveryRequest({
+        last_name: recoveryLastName.trim(),
+        first_name: recoveryFirstName.trim(),
+        middle_name: recoveryMiddleName.trim(),
+        last_email: recoveryLastEmail.trim(),
+        last_phone:
+          recoveryLastPhoneDigits.length === 10 ? `+7${recoveryLastPhoneDigits}` : "",
+        contact: recoveryContact.trim(),
+        comment: recoveryComment.trim(),
+      });
+      setScreen("account-recovery-sent");
+    } catch (err) {
+      setRecoverySubmitError(
+        extractApiError(err, "Не удалось отправить заявку. Попробуйте позже."),
+      );
+    } finally {
+      setRecoverySubmitting(false);
+    }
   };
 
   const backToLogin = () => {
@@ -356,18 +386,21 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
             {isSubmitting ? "Вход..." : "Войти"}
           </button>
 
-          <div className="flex w-full justify-center">
-            <button
-              type="button"
+          {showAccountRecovery && (
+            <div className="flex w-full justify-center">
+              <button
+                type="button"
                 onClick={() => {
                   resetLoginErrors();
-                  setGeneralError("Восстановление аккаунта пока недоступно. Обратитесь к администратору.");
+                  setRecoverySubmitError(null);
+                  setScreen("account-recovery");
                 }}
-              className="flex h-[32px] cursor-pointer items-center justify-center rounded-[8px] px-[8px] text-[13px] font-medium leading-[18px] text-[#2d5a4c] hover:underline"
-            >
-              Восстановить аккаунт
-            </button>
-          </div>
+                className="flex h-[32px] cursor-pointer items-center justify-center rounded-[8px] px-[8px] text-[13px] font-medium leading-[18px] text-[#2d5a4c] hover:underline"
+              >
+                Восстановить аккаунт
+              </button>
+            </div>
+          )}
         </form>
       )}
 
@@ -677,11 +710,34 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
             <FieldError message={recoveryErrors.contact} />
           </div>
 
+          <div className="flex flex-col gap-[6px]">
+            <label className="text-[13px] font-medium leading-[18px] text-[#4a5568]">
+              Комментарий
+            </label>
+            <textarea
+              value={recoveryComment}
+              onChange={(e) => setRecoveryComment(e.target.value)}
+              placeholder="Сменился номер телефона"
+              rows={3}
+              className="min-h-[96px] w-full resize-none rounded-[8px] border border-[#d9d5ca] bg-white px-[12px] py-[10px] text-[14px] leading-[20px] text-[#1a202c] placeholder:text-[#718096] focus:border-2 focus:border-[#2d5a4c] focus:outline-none"
+            />
+          </div>
+
+          {recoverySubmitError && (
+            <div className="flex w-full items-center gap-[8px] rounded-[8px] border border-[#f5c6cb] bg-[#fdf0ed] px-[12px] py-[10px]">
+              <img src={figmaIcons.alert} alt="" className="size-[16px] shrink-0" />
+              <p className="text-[13px] font-medium leading-[18px] text-[#c0392b]">
+                {recoverySubmitError}
+              </p>
+            </div>
+          )}
+
           <button
             type="submit"
-            className="flex h-[44px] w-full cursor-pointer items-center justify-center rounded-[8px] bg-[#2d5a4c] px-[20px] text-[14px] font-medium leading-[20px] text-[#f7fafc] hover:opacity-95"
+            disabled={recoverySubmitting}
+            className="flex h-[44px] w-full cursor-pointer items-center justify-center rounded-[8px] bg-[#2d5a4c] px-[20px] text-[14px] font-medium leading-[20px] text-[#f7fafc] hover:opacity-95 disabled:opacity-60"
           >
-            Отправить заявку
+            {recoverySubmitting ? "Отправка..." : "Отправить"}
           </button>
 
           <div className="flex w-full justify-center">
@@ -707,8 +763,8 @@ export function AuthFlow({ title = "Вход в систему CRM", onSuccess }
               Заявка отправлена
             </h1>
             <p className="text-[14px] leading-[20px] text-[#4a5568]">
-              Мы получили данные для восстановления аккаунта. Администратор свяжется с вами по
-              указанному контакту.
+              Мы получили данные для восстановления аккаунта. Специалист свяжется с вами в
+              ближайшее время.
             </p>
           </div>
           <button

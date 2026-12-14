@@ -9,10 +9,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from src.authn.throttles import AuthIPRateThrottle
 from src.core.pagination import StandardResultsSetPagination
 from src.core.permissions import IsManager, IsStudent
 from src.education.models import GroupMember
 from src.users.models import (
+    AccountRecoveryRequest,
     ClientContract,
     ClientProfile,
     ClientRelationship,
@@ -21,8 +23,18 @@ from src.users.models import (
     ContractType,
     LegalDocumentVersion,
 )
+from src.users.pdn_revocation_services import (
+    approve_account_recovery_request,
+    create_account_recovery_request,
+    get_active_legal_bases,
+    reject_account_recovery_request,
+    restore_anonymized_client_by_email,
+)
 from src.users.serializers import (
+    AccountRecoveryRequestCreateSerializer,
+    AccountRecoveryRequestSerializer,
     AddChildToParentSerializer,
+    ApproveRecoveryRequestSerializer,
     ClientConsentActionSerializer,
     ClientContractSerializer,
     ClientDetailSerializer,
@@ -30,19 +42,22 @@ from src.users.serializers import (
     ClientListItemSerializer,
     ClientProfileSerializer,
     ClientRevokeConsentSerializer,
+    ClientSelfRevokePdnSerializer,
     ClientUpdateSerializer,
     ConfirmPdnSerializer,
     ContractConsentAuditSerializer,
     CreateClientSerializer,
     LegalDocumentVersionSerializer,
     MyCertificatePublicationActionSerializer,
+    RejectRecoveryRequestSerializer,
+    RestoreAnonymizedAccountSerializer,
     UserSerializer,
 )
 from src.users.services import (
     ClientServiceError,
     DuplicateClientError,
     PersonInput,
-    archive_client_profile,
+    archive_and_revoke_client_profile,
     can_show_certificate_public_name,
     confirm_client_consent,
     confirm_client_pdn,
@@ -345,7 +360,11 @@ class ClientArchiveView(APIView):
             ClientProfile.objects.select_related("user"),
             pk=pk,
         )
-        archived = archive_client_profile(client_profile)
+        archived = archive_and_revoke_client_profile(
+            client_profile,
+            actor_user=request.user,
+            request=request,
+        )
         return Response(ClientProfileSerializer(archived).data, status=status.HTTP_200_OK)
 
 
@@ -713,3 +732,232 @@ class MyCertificatePublicationView(APIView):
             )
 
         return Response(_serialize_certificate_publication_subjects(actor_client))
+
+
+class ClientSelfRevokePdnView(APIView):
+    """Самостоятельный отзыв согласия на обработку ПДн клиентом или родителем."""
+
+    permission_classes = (IsStudent,)
+
+    def post(self, request: Request) -> Response:
+        """Отзывает согласие на обработку ПДн для самого клиента или его ребёнка.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос клиентского портала.
+
+        Returns:
+            Response: Сводка по отозванным записям, статусу обезличивания и активным основаниям.
+        """
+        actor_client: ClientProfile = request.user.client_profile
+        serializer = ClientSelfRevokePdnSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        subject_id = data.get("subject_client_id") or actor_client.id
+        subject = get_object_or_404(
+            ClientProfile.objects.select_related("user"),
+            pk=subject_id,
+        )
+        is_own = subject.id == actor_client.id
+        is_child = ClientRelationship.objects.filter(
+            parent_client=actor_client,
+            child_client=subject,
+        ).exists()
+        if not (is_own or is_child):
+            return Response(
+                {"detail": "Нет прав на отзыв согласия указанного клиента."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        revoked = revoke_client_consent(
+            actor_client,
+            contract_type=ContractType.PDN,
+            subject_client=subject,
+            sign_method=data["sign_method"],
+            request=request,
+        )
+        subject.refresh_from_db()
+        return Response(
+            {
+                "revoked_count": len(revoked),
+                "anonymized": subject.anonymized_at is not None,
+                "active_legal_bases": sorted(get_active_legal_bases(subject)),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class RestoreAnonymizedAccountView(APIView):
+    """Восстановление обезличенного профиля клиента по email в течение 180 дней."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+    throttle_classes = (AuthIPRateThrottle,)
+
+    def post(self, request: Request) -> Response:
+        """Ищет обезличенный профиль по хэшу email и восстанавливает доступ.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с email и новыми данными клиента.
+
+        Returns:
+            Response: Идентификатор восстановленного профиля либо 404 при отсутствии/истечении срока.
+        """
+        serializer = RestoreAnonymizedAccountSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        restored = restore_anonymized_client_by_email(
+            email=data["email"],
+            first_name=data.get("first_name", ""),
+            last_name=data.get("last_name", ""),
+            middle_name=data.get("middle_name", ""),
+            primary_phone=data.get("primary_phone"),
+            password=data.get("password") or None,
+        )
+        if restored is None:
+            return Response(
+                {"detail": "Обезличенный профиль не найден или срок восстановления истёк."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(
+            {
+                "restored": True,
+                "client_id": restored.id,
+                "lifecycle_status": restored.lifecycle_status,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class AccountRecoveryRequestListCreateView(APIView):
+    """Подача заявки на восстановление с портала (POST) и список заявок в CRM (GET)."""
+
+    def get_permissions(self):
+        """Разрешает анонимную подачу заявки, но просмотр списка — только менеджеру CRM."""
+        if self.request.method == "POST":
+            return [AllowAny()]
+        return [IsManager()]
+
+    def get_authenticators(self):
+        """Отключает JWT-аутентификацию для публичной формы подачи заявки."""
+        if getattr(self, "request", None) and self.request.method == "POST":
+            return []
+        return super().get_authenticators()
+
+    def get_throttles(self):
+        """Ограничивает частоту анонимной подачи заявок по IP."""
+        if self.request.method == "POST":
+            return [AuthIPRateThrottle()]
+        return super().get_throttles()
+
+    def get(self, request: Request) -> Response:
+        """Возвращает пагинированный список заявок на восстановление аккаунта в CRM.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+
+        Returns:
+            Response: Страница со списком заявок на восстановление.
+        """
+        queryset = AccountRecoveryRequest.objects.select_related(
+            "matched_client__user",
+            "reviewed_by",
+        ).order_by("-created_at", "-id")
+        status_filter = request.query_params.get("status", "").strip()
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(queryset, request)
+        serializer = AccountRecoveryRequestSerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+    def post(self, request: Request) -> Response:
+        """Создаёт заявку клиента на восстановление архивного аккаунта.
+
+        Args:
+            request (Request): Публичный HTTP-запрос с анкетой восстановления.
+
+        Returns:
+            Response: Идентификатор и статус созданной заявки (201).
+        """
+        serializer = AccountRecoveryRequestCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        created = create_account_recovery_request(
+            last_name=data["last_name"],
+            first_name=data["first_name"],
+            middle_name=data.get("middle_name", ""),
+            last_email=data.get("last_email", ""),
+            last_phone=data.get("last_phone", ""),
+            contact=data["contact"],
+            comment=data.get("comment", ""),
+        )
+        return Response(
+            {"id": created.id, "status": created.status},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ApproveAccountRecoveryRequestView(APIView):
+    """Одобрение заявки на восстановление аккаунта сотрудником CRM."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """Восстанавливает профиль клиента и закрывает заявку со статусом `approved`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор `AccountRecoveryRequest`.
+
+        Returns:
+            Response: Обновлённая заявка на восстановление (200).
+        """
+        recovery_request = get_object_or_404(AccountRecoveryRequest, pk=pk)
+        serializer = ApproveRecoveryRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        updated = approve_account_recovery_request(
+            recovery_request,
+            actor_user=request.user,
+            client_id=data.get("client_id"),
+            email=data.get("email", ""),
+            first_name=data.get("first_name", ""),
+            last_name=data.get("last_name", ""),
+            middle_name=data.get("middle_name", ""),
+            primary_phone=data.get("primary_phone"),
+            review_note=data.get("review_note", ""),
+        )
+        return Response(AccountRecoveryRequestSerializer(updated).data, status=status.HTTP_200_OK)
+
+
+class RejectAccountRecoveryRequestView(APIView):
+    """Отклонение заявки на восстановление аккаунта сотрудником CRM."""
+
+    permission_classes = (IsManager,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        """Отклоняет заявку на восстановление со статусом `rejected`.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос менеджера CRM.
+            pk (int): Идентификатор `AccountRecoveryRequest`.
+
+        Returns:
+            Response: Обновлённая заявка на восстановление (200).
+        """
+        recovery_request = get_object_or_404(AccountRecoveryRequest, pk=pk)
+        serializer = RejectRecoveryRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        updated = reject_account_recovery_request(
+            recovery_request,
+            actor_user=request.user,
+            review_note=serializer.validated_data.get("review_note", ""),
+        )
+        return Response(AccountRecoveryRequestSerializer(updated).data, status=status.HTTP_200_OK)

@@ -5,6 +5,7 @@ from src.core.validators import validate_russian_phone
 from src.dictionaries.models import RelationType
 from src.education.models import GroupMember
 from src.users.models import (
+    AccountRecoveryRequest,
     ClientContract,
     ClientLifecycleStatus,
     ClientProfile,
@@ -667,3 +668,143 @@ class AddChildToParentSerializer(serializers.Serializer):
         queryset=RelationType.objects.filter(is_active=True),
     )
     application_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+
+
+class ClientSelfRevokePdnSerializer(serializers.Serializer):
+    """Сериализатор самостоятельного отзыва согласия на обработку ПДн клиентом."""
+
+    subject_client_id = serializers.IntegerField(
+        min_value=1,
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+    sign_method = serializers.ChoiceField(
+        choices=ConsentSignMethod.choices,
+        default=ConsentSignMethod.SMS_CODE,
+    )
+
+
+class RestoreAnonymizedAccountSerializer(serializers.Serializer):
+    """Сериализатор восстановления обезличенного профиля клиента по email."""
+
+    email = serializers.EmailField()
+    first_name = serializers.CharField(max_length=48, required=False, allow_blank=True, default="")
+    last_name = serializers.CharField(max_length=48, required=False, allow_blank=True, default="")
+    middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    primary_phone = serializers.CharField(
+        max_length=32,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        default=None,
+        validators=[validate_russian_phone],
+    )
+    password = serializers.CharField(
+        min_length=8,
+        max_length=128,
+        required=False,
+        allow_blank=True,
+        default="",
+        write_only=True,
+    )
+
+
+class AccountRecoveryRequestCreateSerializer(serializers.Serializer):
+    """Сериализатор создания заявки на восстановление аккаунта с клиентского портала."""
+
+    last_name = serializers.CharField(max_length=48)
+    first_name = serializers.CharField(max_length=48)
+    middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    last_email = serializers.EmailField(required=False, allow_blank=True, default="")
+    last_phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
+    contact = serializers.CharField(max_length=255)
+    comment = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class AccountRecoveryRequestSerializer(serializers.ModelSerializer):
+    """Сериализатор заявки на восстановление аккаунта для списка в CRM."""
+
+    matched_client_id = serializers.IntegerField(read_only=True)
+    matched_client_anonymized = serializers.SerializerMethodField()
+    matched_client_purge_after = serializers.DateTimeField(
+        source="matched_client.purge_after",
+        read_only=True,
+        allow_null=True,
+    )
+    reviewed_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AccountRecoveryRequest
+        fields = (
+            "id",
+            "matched_client_id",
+            "matched_client_anonymized",
+            "matched_client_purge_after",
+            "last_name",
+            "first_name",
+            "middle_name",
+            "last_email",
+            "last_phone",
+            "contact",
+            "comment",
+            "status",
+            "reviewed_by_name",
+            "reviewed_at",
+            "review_note",
+            "created_at",
+        )
+
+    def get_matched_client_anonymized(self, obj: AccountRecoveryRequest) -> bool:
+        """Возвращает True, если связанный профиль клиента обезличен.
+
+        Args:
+            obj (AccountRecoveryRequest): Экземпляр заявки на восстановление.
+
+        Returns:
+            bool: Признак обезличенного профиля клиента.
+        """
+        return bool(obj.matched_client and obj.matched_client.anonymized_at is not None)
+
+    def get_reviewed_by_name(self, obj: AccountRecoveryRequest) -> str | None:
+        """Возвращает ФИО сотрудника CRM, обработавшего заявку.
+
+        Args:
+            obj (AccountRecoveryRequest): Экземпляр заявки на восстановление.
+
+        Returns:
+            str | None: ФИО сотрудника или `None`, если заявка ещё не обработана.
+        """
+        if not obj.reviewed_by:
+            return None
+        parts = [
+            obj.reviewed_by.last_name,
+            obj.reviewed_by.first_name,
+            obj.reviewed_by.middle_name,
+        ]
+        return " ".join(p for p in parts if p) or obj.reviewed_by.email
+
+
+class ApproveRecoveryRequestSerializer(serializers.Serializer):
+    """Сериализатор подтверждения заявки на восстановление аккаунта сотрудником CRM."""
+
+    client_id = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
+    first_name = serializers.CharField(max_length=48, required=False, allow_blank=True, default="")
+    last_name = serializers.CharField(max_length=48, required=False, allow_blank=True, default="")
+    middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    primary_phone = serializers.CharField(
+        max_length=32,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        default=None,
+        validators=[validate_russian_phone],
+    )
+    review_note = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class RejectRecoveryRequestSerializer(serializers.Serializer):
+    """Сериализатор отклонения заявки на восстановление аккаунта сотрудником CRM."""
+
+    review_note = serializers.CharField(required=False, allow_blank=True, default="")

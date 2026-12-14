@@ -21,6 +21,7 @@ import {
   type ClientContract,
   cn,
   confirmClientConsent,
+  ConfirmDialog,
   type ContractType,
   Dialog,
   DialogContent,
@@ -167,6 +168,7 @@ export function ClientDetailPage() {
   const [phoneError, setPhoneError] = React.useState<string | null>(null);
   const [email, setEmail] = React.useState("");
   const [notes, setNotes] = React.useState("");
+  const [archiveConfirmOpen, setArchiveConfirmOpen] = React.useState(false);
 
   const clientQuery = useQuery({
     queryKey: ["users", "client", clientId],
@@ -278,8 +280,12 @@ export function ClientDetailPage() {
   const archiveMutation = useMutation({
     mutationFn: () => archiveClient(clientId),
     onSuccess: () => {
+      setArchiveConfirmOpen(false);
       void queryClient.invalidateQueries({
         queryKey: ["users", "client", clientId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["users", "client-contracts", clientId],
       });
       void queryClient.invalidateQueries({
         queryKey: ["users", "clients"],
@@ -339,7 +345,7 @@ export function ClientDetailPage() {
           <ArchiveButton
             disabled={client.lifecycle_status === "archived"}
             loading={archiveMutation.isPending}
-            onClick={() => archiveMutation.mutate()}
+            onClick={() => setArchiveConfirmOpen(true)}
           />
         </div>
       </div>
@@ -379,7 +385,10 @@ export function ClientDetailPage() {
                 Персональные и контактные данные
               </h2>
               {!isEditing && (
-                <EditEntityButton onClick={() => setIsEditing(true)} />
+                <EditEntityButton
+                  disabled={client.lifecycle_status === "archived"}
+                  onClick={() => setIsEditing(true)}
+                />
               )}
             </div>
 
@@ -1050,6 +1059,19 @@ export function ClientDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={archiveConfirmOpen}
+        onOpenChange={setArchiveConfirmOpen}
+        title="Архивировать клиента?"
+        description="При переводе клиента в архив все его активные документы (договор об обучении, согласие на обработку ПДн, согласие на рассылку и публикацию ФИО в сертификатах) будут автоматически отозваны, а персональные данные обезличены."
+        warningTitle="Обезличивание и восстановление"
+        warningDescription="Доступ к личному кабинету будет заблокирован. Обезличенные данные хранятся 180 дней (восстановление возможно по email), после чего уничтожаются безвозвратно."
+        confirmLabel="Архивировать и отозвать документы"
+        confirmVariant="danger"
+        loading={archiveMutation.isPending}
+        onConfirm={() => archiveMutation.mutate()}
+      />
     </div>
   );
 }

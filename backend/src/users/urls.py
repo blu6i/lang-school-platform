@@ -19,6 +19,8 @@ from src.users.teacher_views import (
     TeacherStatusView,
 )
 from src.users.views import (
+    AccountRecoveryRequestListCreateView,
+    ApproveAccountRecoveryRequestView,
     ClientArchiveView,
     ClientChildrenCreateView,
     ClientConfirmConsentView,
@@ -28,13 +30,37 @@ from src.users.views import (
     ClientGroupsView,
     ClientListCreateView,
     ClientRevokeConsentView,
+    ClientSelfRevokePdnView,
     CurrentUserView,
     LegalDocumentListView,
     MyCertificatePublicationView,
+    RejectAccountRecoveryRequestView,
+    RestoreAnonymizedAccountView,
 )
 
 urlpatterns = [
     path("me/", CurrentUserView.as_view(), name="current-user"),
+    path("me/revoke-pdn/", ClientSelfRevokePdnView.as_view(), name="client-self-revoke-pdn"),
+    path(
+        "restore-anonymized/",
+        RestoreAnonymizedAccountView.as_view(),
+        name="restore-anonymized-account",
+    ),
+    path(
+        "recovery-requests/",
+        AccountRecoveryRequestListCreateView.as_view(),
+        name="recovery-request-list-create",
+    ),
+    path(
+        "recovery-requests/<int:pk>/approve/",
+        ApproveAccountRecoveryRequestView.as_view(),
+        name="recovery-request-approve",
+    ),
+    path(
+        "recovery-requests/<int:pk>/reject/",
+        RejectAccountRecoveryRequestView.as_view(),
+        name="recovery-request-reject",
+    ),
     path("legal-documents/", LegalDocumentListView.as_view(), name="legal-document-list"),
     path("clients/", ClientListCreateView.as_view(), name="client-list-create"),
     path("clients/<int:pk>/", ClientDetailView.as_view(), name="client-detail"),

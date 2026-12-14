@@ -240,6 +240,9 @@ class ClientProfile(TimestampedModel):
     )
     case_number = models.CharField(max_length=32, unique=True, blank=True)
     notes = models.TextField(blank=True)
+    email_hash = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    anonymized_at = models.DateTimeField(null=True, blank=True)
+    purge_after = models.DateTimeField(null=True, blank=True, db_index=True)
 
     class Meta:
         db_table = "client_profiles"
@@ -426,6 +429,50 @@ class ContractConsentAudit(models.Model):
         return f"ContractConsent({self.contract_id}, {self.action_type})"
 
 
+class PersonalDataCategory(models.Model):
+    """Справочник категорий персональных данных (`personal_data_categories`)."""
+
+    code = models.CharField(max_length=64, unique=True)
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "personal_data_categories"
+        ordering = ("id",)
+
+    def __str__(self) -> str:
+        """Возвращает код и название категории персональных данных."""
+        return f"{self.name} ({self.code})"
+
+
+class LegalBasisDataCategory(models.Model):
+    """Связь категории ПДн с типом договора/согласия и целью обработки."""
+
+    category = models.ForeignKey(
+        PersonalDataCategory,
+        on_delete=models.CASCADE,
+        related_name="legal_bases",
+    )
+    contract_type = models.CharField(
+        max_length=32,
+        choices=ContractType.choices,
+    )
+    purpose = models.CharField(max_length=255)
+
+    class Meta:
+        db_table = "legal_basis_data_categories"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["category", "contract_type"],
+                name="uq_legal_basis_data_category",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Возвращает категорию ПДн, правовое основание и цель обработки."""
+        return f"{self.category.code} -> {self.contract_type}: {self.purpose}"
+
+
 class EmployeeProfile(TimestampedModel):
     """Профиль сотрудника (Admin, Manager, Methodist, Teacher), связанный 1-к-1 с пользователем."""
 
@@ -555,3 +602,53 @@ class EmployeeInviteToken(models.Model):
     def __str__(self) -> str:
         """Возвращает строковое представление токена приглашения сотрудника."""
         return f"Invite({self.employee_id}, expires={self.expires_at:%d.%m.%Y %H:%M})"
+
+
+class RecoveryRequestStatus(models.TextChoices):
+    """Статус заявки клиента на восстановление архивного/обезличенного аккаунта."""
+
+    PENDING = "pending", "Ожидает рассмотрения"
+    APPROVED = "approved", "Восстановлен"
+    REJECTED = "rejected", "Отклонён"
+
+
+class AccountRecoveryRequest(models.Model):
+    """Заявка клиента на восстановление аккаунта из клиентского портала."""
+
+    matched_client = models.ForeignKey(
+        ClientProfile,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="recovery_requests",
+    )
+    last_name = models.CharField(max_length=48)
+    first_name = models.CharField(max_length=48)
+    middle_name = models.CharField(max_length=64, blank=True, default="")
+    last_email = models.EmailField(blank=True, default="")
+    last_phone = models.CharField(max_length=32, blank=True, default="")
+    contact = models.CharField(max_length=255)
+    comment = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=16,
+        choices=RecoveryRequestStatus.choices,
+        default=RecoveryRequestStatus.PENDING,
+    )
+    reviewed_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="reviewed_recovery_requests",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "account_recovery_requests"
+        ordering = ("-created_at", "-id")
+
+    def __str__(self) -> str:
+        """Возвращает ФИО и статус заявки на восстановление."""
+        return f"RecoveryRequest({self.last_name} {self.first_name}, {self.status})"
