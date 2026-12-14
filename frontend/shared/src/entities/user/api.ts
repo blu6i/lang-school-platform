@@ -275,3 +275,26 @@ export async function updateMyCertificatePublication(
   );
   return data;
 }
+
+/** Результат самостоятельного отзыва согласия на обработку ПДн. */
+export interface SelfRevokePdnResult {
+  revoked_count: number;
+  anonymized: boolean;
+  active_legal_bases: string[];
+}
+
+/**
+ * Самостоятельно отзывает согласие клиента (или его ребёнка) на обработку ПДн (152-ФЗ).
+ *
+ * @param payload Необязательный идентификатор субъекта и способ подписания.
+ */
+export async function revokeMyPdn(payload?: {
+  subject_client_id?: number;
+  sign_method?: string;
+}): Promise<SelfRevokePdnResult> {
+  const { data } = await apiClient.post<SelfRevokePdnResult>(
+    "/users/me/revoke-pdn/",
+    payload ?? {},
+  );
+  return data;
+}
