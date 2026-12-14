@@ -2,6 +2,7 @@
 from django.core.management.base import BaseCommand
 
 from src.authn.services import cleanup_expired
+from src.users.pdn_revocation_services import purge_expired_anonymized_clients
 
 
 class Command(BaseCommand):
@@ -33,9 +34,11 @@ class Command(BaseCommand):
         """
         batch_size = int(options["batch_size"])
         revoked_count, outstanding_count = cleanup_expired(batch_size=batch_size)
+        purged_profiles = purge_expired_anonymized_clients()
         self.stdout.write(
             self.style.SUCCESS(
-                f"Deleted {revoked_count} expired RevokedToken rows and "
-                f"{outstanding_count} expired OutstandingToken rows."
+                f"Deleted {revoked_count} expired RevokedToken rows, "
+                f"{outstanding_count} expired OutstandingToken rows, and "
+                f"purged {purged_profiles} expired anonymized client profiles."
             )
         )

@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from src.admissions.models import GroupApplication
 from src.authn.models import UserSession
@@ -31,6 +32,7 @@ from src.users.models import (
     EmployeeProfile,
     LegalBasisDataCategory,
     PersonContact,
+    User,
 )
 
 if TYPE_CHECKING:
@@ -345,3 +347,120 @@ def collect_cascade_contract_types(contract_type: str) -> list[str]:
             ContractType.CERTIFICATE_PUBLICATION,
         ]
     return [contract_type]
+
+
+def restore_anonymized_client_by_email(
+    *,
+    email: str,
+    first_name: str = "",
+    last_name: str = "",
+    middle_name: str = "",
+    primary_phone: str | None = None,
+    password: str | None = None,
+) -> ClientProfile | None:
+    """Восстанавливает обезличенный профиль клиента по HMAC-хэшу email в течение 180 дней.
+
+    Args:
+        email: Email-адрес клиента для сопоставления с `email_hash`.
+        first_name: Новое имя пользователя (если передано).
+        last_name: Новая фамилия пользователя (если передана).
+        middle_name: Новое отчество пользователя (если передано).
+        primary_phone: Новый основной телефон (если передан).
+        password: Новый пароль для входа в личный кабинет (если передан).
+
+    Returns:
+        Восстановленный профиль клиента или `None`, если запись не найдена либо срок истёк.
+    """
+    normalized_email = email.strip().lower()
+    if not normalized_email:
+        return None
+
+    target_hash = compute_email_hash(normalized_email)
+    now = timezone.now()
+
+    with transaction.atomic():
+        if User.objects.select_for_update().filter(email=normalized_email).exists():
+            raise ValidationError({"email": "Пользователь с таким email уже существует."})
+
+        profile = (
+            ClientProfile.objects.select_for_update()
+            .select_related("user")
+            .filter(
+                email_hash=target_hash,
+                anonymized_at__isnull=False,
+            )
+            .order_by("-anonymized_at")
+            .first()
+        )
+        if profile is None:
+            return None
+
+        # Если 180-дневный срок хранения истёк, но фоновая очистка ещё не успела запуститься,
+        # восстановление запрещено, а хэш очищается как истёкший.
+        if profile.purge_after is not None and profile.purge_after <= now:
+            profile.email_hash = ""
+            profile.purge_after = None
+            profile.save(update_fields=["email_hash", "purge_after"])
+            return None
+
+        user = profile.user
+        normalized_phone = primary_phone.strip() if primary_phone else None
+        if (
+            normalized_phone
+            and User.objects.select_for_update()
+            .filter(primary_phone=normalized_phone)
+            .exclude(pk=user.pk)
+            .exists()
+        ):
+            raise ValidationError(
+                {"primary_phone": "Пользователь с таким телефоном уже существует."}
+            )
+
+        user.email = normalized_email
+        user.username = normalized_email
+        user.is_active = True
+        if first_name.strip():
+            user.first_name = first_name.strip()
+        if last_name.strip():
+            user.last_name = last_name.strip()
+        if middle_name.strip():
+            user.middle_name = middle_name.strip()
+        if normalized_phone:
+            user.primary_phone = normalized_phone
+        if password:
+            user.set_password(password)
+        user.save()
+
+        # Очищаем purge_after, чтобы регламентная очистка не уничтожила восстановленный профиль.
+        profile.lifecycle_status = ClientLifecycleStatus.ACTIVE
+        profile.anonymized_at = None
+        profile.purge_after = None
+        profile.email_hash = ""
+        profile.save(
+            update_fields=[
+                "lifecycle_status",
+                "anonymized_at",
+                "purge_after",
+                "email_hash",
+            ]
+        )
+        return profile
+
+
+def purge_expired_anonymized_clients(now: datetime | None = None) -> int:
+    """Окончательно очищает `email_hash` и `purge_after` у профилей старше 180 дней.
+
+    Args:
+        now: Опорная метка времени (по умолчанию текущее время).
+
+    Returns:
+        Количество окончательно очищенных обезличенных профилей.
+    """
+    cutoff = now or timezone.now()
+    with transaction.atomic():
+        expired_qs = ClientProfile.objects.select_for_update().filter(
+            anonymized_at__isnull=False,
+            purge_after__isnull=False,
+            purge_after__lte=cutoff,
+        )
+        return expired_qs.update(email_hash="", purge_after=None)

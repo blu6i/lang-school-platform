@@ -28,13 +28,21 @@ from src.users.views import (
     ClientGroupsView,
     ClientListCreateView,
     ClientRevokeConsentView,
+    ClientSelfRevokePdnView,
     CurrentUserView,
     LegalDocumentListView,
     MyCertificatePublicationView,
+    RestoreAnonymizedAccountView,
 )
 
 urlpatterns = [
     path("me/", CurrentUserView.as_view(), name="current-user"),
+    path("me/revoke-pdn/", ClientSelfRevokePdnView.as_view(), name="client-self-revoke-pdn"),
+    path(
+        "restore-anonymized/",
+        RestoreAnonymizedAccountView.as_view(),
+        name="restore-anonymized-account",
+    ),
     path("legal-documents/", LegalDocumentListView.as_view(), name="legal-document-list"),
     path("clients/", ClientListCreateView.as_view(), name="client-list-create"),
     path("clients/<int:pk>/", ClientDetailView.as_view(), name="client-detail"),

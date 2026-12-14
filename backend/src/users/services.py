@@ -473,6 +473,8 @@ def can_show_certificate_public_name(client_profile: ClientProfile) -> bool:
     Returns:
         bool: True, если ФИО можно показывать на публичной странице проверки.
     """
+    if client_profile.anonymized_at is not None:
+        return False
     return has_active_consent(client_profile, ContractType.PDN) and has_active_consent(
         client_profile, ContractType.CERTIFICATE_PUBLICATION
     )
@@ -767,6 +769,68 @@ def archive_client_profile(client_profile: ClientProfile) -> ClientProfile:
         client_profile.lifecycle_status = ClientLifecycleStatus.ARCHIVED
         client_profile.save(update_fields=["lifecycle_status"])
     return client_profile
+
+
+def archive_and_revoke_client_profile(
+    client_profile: ClientProfile,
+    *,
+    actor_user: User | None = None,
+    request: Request | None = None,
+) -> ClientProfile:
+    """
+    Отзывает все активные документы клиента, обезличивает ПДн и архивирует профиль.
+
+    Args:
+        client_profile (ClientProfile): Архивируемый профиль клиента.
+        actor_user (User | None): Сотрудник CRM, инициировавший архивацию.
+        request (Request | None): HTTP-запрос для аудита отзыва согласий.
+
+    Returns:
+        ClientProfile: Обновлённый и обезличенный архивный профиль клиента.
+    """
+    now = timezone.now()
+    sign_identifier = f"crm_archive:{actor_user.pk}" if actor_user else "crm_archive:system"
+    contract_types = (
+        ContractType.EDUCATION,
+        ContractType.PDN,
+        ContractType.MARKETING,
+        ContractType.CERTIFICATE_PUBLICATION,
+    )
+
+    with transaction.atomic():
+        locked = (
+            ClientProfile.objects.select_for_update()
+            .select_related("user")
+            .get(pk=client_profile.pk)
+        )
+        for ct in contract_types:
+            revoke_client_consent(
+                locked,
+                contract_type=ct,
+                subject_client=locked,
+                sign_method=ConsentSignMethod.PAPER,
+                sign_identifier=sign_identifier,
+                request=request,
+            )
+
+        # Закрываем возможные активные договоры без записей аудита, чтобы не осталось оснований.
+        ClientContract.objects.filter(
+            client=locked,
+            status=ContractStatus.ACTIVE,
+        ).update(
+            status=ContractStatus.TERMINATED,
+            valid_to=now,
+        )
+
+        sync_client_group_access_by_consents(locked)
+        apply_pdn_matrix_cleanup(locked)
+
+        locked.refresh_from_db()
+        if locked.lifecycle_status != ClientLifecycleStatus.ARCHIVED:
+            locked.lifecycle_status = ClientLifecycleStatus.ARCHIVED
+            locked.save(update_fields=["lifecycle_status"])
+
+    return locked
 
 
 def create_child_for_existing_parent(

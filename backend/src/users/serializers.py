@@ -667,3 +667,43 @@ class AddChildToParentSerializer(serializers.Serializer):
         queryset=RelationType.objects.filter(is_active=True),
     )
     application_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+
+
+class ClientSelfRevokePdnSerializer(serializers.Serializer):
+    """Сериализатор самостоятельного отзыва согласия на обработку ПДн клиентом."""
+
+    subject_client_id = serializers.IntegerField(
+        min_value=1,
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+    sign_method = serializers.ChoiceField(
+        choices=ConsentSignMethod.choices,
+        default=ConsentSignMethod.SMS_CODE,
+    )
+
+
+class RestoreAnonymizedAccountSerializer(serializers.Serializer):
+    """Сериализатор восстановления обезличенного профиля клиента по email."""
+
+    email = serializers.EmailField()
+    first_name = serializers.CharField(max_length=48, required=False, allow_blank=True, default="")
+    last_name = serializers.CharField(max_length=48, required=False, allow_blank=True, default="")
+    middle_name = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    primary_phone = serializers.CharField(
+        max_length=32,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        default=None,
+        validators=[validate_russian_phone],
+    )
+    password = serializers.CharField(
+        min_length=8,
+        max_length=128,
+        required=False,
+        allow_blank=True,
+        default="",
+        write_only=True,
+    )

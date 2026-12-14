@@ -9,6 +9,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from src.authn.throttles import AuthIPRateThrottle
 from src.core.pagination import StandardResultsSetPagination
 from src.core.permissions import IsManager, IsStudent
 from src.education.models import GroupMember
@@ -21,6 +22,10 @@ from src.users.models import (
     ContractType,
     LegalDocumentVersion,
 )
+from src.users.pdn_revocation_services import (
+    get_active_legal_bases,
+    restore_anonymized_client_by_email,
+)
 from src.users.serializers import (
     AddChildToParentSerializer,
     ClientConsentActionSerializer,
@@ -30,19 +35,21 @@ from src.users.serializers import (
     ClientListItemSerializer,
     ClientProfileSerializer,
     ClientRevokeConsentSerializer,
+    ClientSelfRevokePdnSerializer,
     ClientUpdateSerializer,
     ConfirmPdnSerializer,
     ContractConsentAuditSerializer,
     CreateClientSerializer,
     LegalDocumentVersionSerializer,
     MyCertificatePublicationActionSerializer,
+    RestoreAnonymizedAccountSerializer,
     UserSerializer,
 )
 from src.users.services import (
     ClientServiceError,
     DuplicateClientError,
     PersonInput,
-    archive_client_profile,
+    archive_and_revoke_client_profile,
     can_show_certificate_public_name,
     confirm_client_consent,
     confirm_client_pdn,
@@ -345,7 +352,11 @@ class ClientArchiveView(APIView):
             ClientProfile.objects.select_related("user"),
             pk=pk,
         )
-        archived = archive_client_profile(client_profile)
+        archived = archive_and_revoke_client_profile(
+            client_profile,
+            actor_user=request.user,
+            request=request,
+        )
         return Response(ClientProfileSerializer(archived).data, status=status.HTTP_200_OK)
 
 
@@ -713,3 +724,100 @@ class MyCertificatePublicationView(APIView):
             )
 
         return Response(_serialize_certificate_publication_subjects(actor_client))
+
+
+class ClientSelfRevokePdnView(APIView):
+    """Самостоятельный отзыв согласия на обработку ПДн клиентом или родителем."""
+
+    permission_classes = (IsStudent,)
+
+    def post(self, request: Request) -> Response:
+        """Отзывает согласие на обработку ПДн для самого клиента или его ребёнка.
+
+        Args:
+            request (Request): Авторизованный HTTP-запрос клиентского портала.
+
+        Returns:
+            Response: Сводка по отозванным записям, статусу обезличивания и активным основаниям.
+        """
+        actor_client: ClientProfile = request.user.client_profile
+        serializer = ClientSelfRevokePdnSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        subject_id = data.get("subject_client_id") or actor_client.id
+        subject = get_object_or_404(
+            ClientProfile.objects.select_related("user"),
+            pk=subject_id,
+        )
+        is_own = subject.id == actor_client.id
+        is_child = ClientRelationship.objects.filter(
+            parent_client=actor_client,
+            child_client=subject,
+        ).exists()
+        if not (is_own or is_child):
+            return Response(
+                {"detail": "Нет прав на отзыв согласия указанного клиента."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        revoked = revoke_client_consent(
+            actor_client,
+            contract_type=ContractType.PDN,
+            subject_client=subject,
+            sign_method=data["sign_method"],
+            request=request,
+        )
+        subject.refresh_from_db()
+        return Response(
+            {
+                "revoked_count": len(revoked),
+                "anonymized": subject.anonymized_at is not None,
+                "active_legal_bases": sorted(get_active_legal_bases(subject)),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class RestoreAnonymizedAccountView(APIView):
+    """Восстановление обезличенного профиля клиента по email в течение 180 дней."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+    throttle_classes = (AuthIPRateThrottle,)
+
+    def post(self, request: Request) -> Response:
+        """Ищет обезличенный профиль по хэшу email и восстанавливает доступ.
+
+        Args:
+            request (Request): Входящий HTTP-запрос с email и новыми данными клиента.
+
+        Returns:
+            Response: Идентификатор восстановленного профиля либо 404 при отсутствии/истечении срока.
+        """
+        serializer = RestoreAnonymizedAccountSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        restored = restore_anonymized_client_by_email(
+            email=data["email"],
+            first_name=data.get("first_name", ""),
+            last_name=data.get("last_name", ""),
+            middle_name=data.get("middle_name", ""),
+            primary_phone=data.get("primary_phone"),
+            password=data.get("password") or None,
+        )
+        if restored is None:
+            return Response(
+                {"detail": "Обезличенный профиль не найден или срок восстановления истёк."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(
+            {
+                "restored": True,
+                "client_id": restored.id,
+                "lifecycle_status": restored.lifecycle_status,
+            },
+            status=status.HTTP_200_OK,
+        )
