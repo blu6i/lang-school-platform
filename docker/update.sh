@@ -13,14 +13,17 @@ echo "[1/5] Обновление кода из Git (ветка: $BRANCH)..."
 git fetch origin "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 
-echo "[2/5] Последовательная пересборка и запуск контейнеров..."
+echo "[2/6] Последовательная пересборка и запуск контейнеров..."
 COMPOSE_PARALLEL_LIMIT=1 "${COMPOSE_CMD[@]}" up -d --build
 
-echo "[3/5] Применение миграций Django..."
+echo "[3/6] Перезапуск Nginx для обновления IP-адресов контейнеров..."
+"${COMPOSE_CMD[@]}" restart nginx
+
+echo "[4/6] Применение миграций Django..."
 "${COMPOSE_CMD[@]}" exec -T backend uv run python manage.py migrate --noinput
 
-echo "[4/5] Очистка устаревших Docker-образов..."
+echo "[5/6] Очистка устаревших Docker-образов..."
 docker image prune -f
 
-echo "[5/5] Текущий статус сервисов:"
+echo "[6/6] Текущий статус сервисов:"
 "${COMPOSE_CMD[@]}" ps
