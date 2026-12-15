@@ -99,3 +99,37 @@ def test_cookie_login_refresh_logout_and_portal_isolation(user_factory):
     reused = APIClient()
     reused.cookies["ls_cabinet_access"] = saved_access
     assert reused.get("/api/users/me/", HTTP_X_PORTAL="cabinet").status_code == 401
+
+
+@pytest.mark.django_db
+def test_cookie_secure_flag_respects_forwarded_proto(user_factory):
+    """При X-Forwarded-Proto=https выставляется Secure=True, при HTTP — без Secure."""
+    password = "StrongCookiePassword123!"
+    user = user_factory(
+        email=f"sec_{uuid4().hex[:6]}@example.com",
+        password=password,
+        first_name="Олег",
+        last_name="Тестов",
+    )
+    ClientProfile.objects.create(user=user, lifecycle_status=ClientLifecycleStatus.ACTIVE)
+
+    api = APIClient()
+    http_resp = api.post(
+        "/api/auth/login",
+        {"email": user.email, "password": password, "portal": "cabinet"},
+        format="json",
+        HTTP_X_PORTAL="cabinet",
+    )
+    assert http_resp.status_code == 200
+    assert not http_resp.cookies["ls_cabinet_access"]["secure"]
+
+    https_resp = api.post(
+        "/api/auth/login",
+        {"email": user.email, "password": password, "portal": "cabinet"},
+        format="json",
+        HTTP_X_PORTAL="cabinet",
+        HTTP_X_FORWARDED_PROTO="https",
+    )
+    assert https_resp.status_code == 200
+    assert https_resp.cookies["ls_cabinet_access"]["secure"] is True
+    assert https_resp.cookies["ls_cabinet_refresh"]["secure"] is True

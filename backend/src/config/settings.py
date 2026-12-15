@@ -188,6 +188,10 @@ PUBLIC_SITE_URL = os.getenv("PUBLIC_SITE_URL", "http://localhost").rstrip("/")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Доверяем заголовку X-Forwarded-Proto от внешнего Nginx (HTTPS на хосте -> Secure=True для cookie)
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
+
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_ALL_ORIGINS = DEBUG
 if not DEBUG:
