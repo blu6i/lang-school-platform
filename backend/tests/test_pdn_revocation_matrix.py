@@ -93,7 +93,6 @@ def pdn_env(db, user_factory, tmp_path, monkeypatch):
     # Целевой ученик (несовершеннолетний)
     child_email = f"{marker}_child@example.local"
     child_user = user_factory(
-        email=f"{marker}_child@example.com",
         email=child_email,
         first_name=f"{marker}_Имя",
         last_name=f"{marker}_Фамилия",
@@ -115,7 +114,6 @@ def pdn_env(db, user_factory, tmp_path, monkeypatch):
 
     # Родитель
     parent_user = user_factory(
-        email=f"{marker}_parent@example.com",
         email=f"{marker}_parent@example.local",
         first_name="Анна",
         last_name="Родителева",
@@ -133,7 +131,6 @@ def pdn_env(db, user_factory, tmp_path, monkeypatch):
 
     # Второй независимый клиент
     other_user = user_factory(
-        email=f"{marker}_other@example.com",
         email="other@example.local",
         first_name="Ольга",
         last_name="Независимая",
