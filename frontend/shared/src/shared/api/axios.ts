@@ -34,25 +34,28 @@ export interface StoredTokens {
 
 export const tokenStorage = {
   get(): StoredTokens | null {
+    return null;
+  },
+  set(_tokens: StoredTokens): void {
+    // Токены хранятся в HttpOnly-cookie на бэкенде; очищаем устаревший ключ в localStorage.
     try {
-      const raw = window.localStorage.getItem(activeStorageKey);
-      if (!raw) return null;
-      return JSON.parse(raw) as StoredTokens;
+      window.localStorage.removeItem(activeStorageKey);
     } catch {
-      return null;
+      // Игнорируем недоступность localStorage.
     }
   },
-  set(tokens: StoredTokens): void {
-    window.localStorage.setItem(activeStorageKey, JSON.stringify(tokens));
-  },
   clear(): void {
-    window.localStorage.removeItem(activeStorageKey);
+    try {
+      window.localStorage.removeItem(activeStorageKey);
+    } catch {
+      // Игнорируем недоступность localStorage.
+    }
   },
 };
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: false,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
@@ -60,39 +63,28 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   config.headers["X-Portal"] = activePortal;
-  const tokens = tokenStorage.get();
-  if (tokens?.access && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${tokens.access}`;
-  }
   return config;
 });
 
-let refreshPromise: Promise<StoredTokens | null> | null = null;
+let refreshPromise: Promise<boolean> | null = null;
 
-/** Обновляет пару JWT-токенов через refresh-токен и сохраняет их в локальном хранилище. */
-async function refreshAccessToken(): Promise<StoredTokens | null> {
-  const current = tokenStorage.get();
-  if (!current?.refresh) {
-    tokenStorage.clear();
-    return null;
-  }
-
+/** Обновляет пару JWT-токенов через HttpOnly refresh-cookie. */
+async function refreshAccessToken(): Promise<boolean> {
   try {
-    const response = await axios.post<StoredTokens>(
+    await axios.post(
       `${API_BASE_URL}/auth/refresh`,
-      { refresh: current.refresh },
+      {},
       {
+        withCredentials: true,
         headers: {
           "Content-Type": "application/json",
           "X-Portal": activePortal,
         },
       },
     );
-    tokenStorage.set(response.data);
-    return response.data;
+    return true;
   } catch {
-    tokenStorage.clear();
-    return null;
+    return false;
   }
 }
 
@@ -108,7 +100,8 @@ apiClient.interceptors.response.use(
       originalRequest &&
       !originalRequest._retry &&
       !originalRequest.url?.includes("/auth/login") &&
-      !originalRequest.url?.includes("/auth/refresh")
+      !originalRequest.url?.includes("/auth/refresh") &&
+      !originalRequest.url?.includes("/auth/logout")
     ) {
       originalRequest._retry = true;
       if (!refreshPromise) {
@@ -116,9 +109,8 @@ apiClient.interceptors.response.use(
           refreshPromise = null;
         });
       }
-      const nextTokens = await refreshPromise;
-      if (nextTokens?.access) {
-        originalRequest.headers.Authorization = `Bearer ${nextTokens.access}`;
+      const refreshed = await refreshPromise;
+      if (refreshed) {
         return apiClient(originalRequest);
       }
     }

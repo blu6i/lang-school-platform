@@ -17,9 +17,15 @@ class LoginSerializer(serializers.Serializer):
 
 
 class RefreshSerializer(serializers.Serializer):
-    """Валидирует тело запроса с refresh-токеном."""
+    """Валидирует тело запроса с опциональным refresh-токеном (либо берётся из cookie)."""
 
-    refresh = serializers.CharField(write_only=True, trim_whitespace=True)
+    refresh = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        default="",
+        write_only=True,
+        trim_whitespace=True,
+    )
 
 
 class LogoutSerializer(serializers.Serializer):

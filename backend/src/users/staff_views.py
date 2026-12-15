@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.authn import services as auth_services
+from src.authn.cookies import set_auth_cookies
 from src.authn.models import PortalScope
 from src.authn.throttles import AuthIPRateThrottle
 from src.core.pagination import StandardResultsSetPagination
@@ -351,7 +352,7 @@ class StaffInviteAcceptView(APIView):
             request=request,
             portal=PortalScope.CRM,
         )
-        return Response(
+        response = Response(
             {
                 "access": pair.access,
                 "refresh": pair.refresh,
@@ -361,3 +362,11 @@ class StaffInviteAcceptView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+        set_auth_cookies(
+            response,
+            portal=PortalScope.CRM,
+            access=pair.access,
+            refresh=pair.refresh,
+            request=request,
+        )
+        return response

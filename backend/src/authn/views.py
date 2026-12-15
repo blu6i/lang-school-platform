@@ -7,6 +7,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.authn import services
+from src.authn.cookies import (
+    clear_auth_cookies,
+    get_refresh_cookie_name,
+    set_auth_cookies,
+)
 from src.authn.models import PortalScope, RevocationReason, UserSession
 from src.authn.serializers import (
     AccountRestoreSerializer,
@@ -75,7 +80,7 @@ class LoginView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        return Response(
+        response = Response(
             {
                 "access": pair.access,
                 "refresh": pair.refresh,
@@ -85,6 +90,14 @@ class LoginView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+        set_auth_cookies(
+            response,
+            portal=portal,
+            access=pair.access,
+            refresh=pair.refresh,
+            request=request,
+        )
+        return response
 
 
 class RefreshView(APIView):
@@ -107,18 +120,33 @@ class RefreshView(APIView):
         serializer = RefreshSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        try:
-            pair = services.rotate_refresh(
-                raw_refresh=serializer.validated_data["refresh"],
-                request=request,
-            )
-        except (services.InvalidTokenError, services.TokenReuseError):
-            return Response(
+        portal = services.resolve_request_portal(request) or PortalScope.API
+        raw_refresh = (
+            (serializer.validated_data.get("refresh") or "").strip()
+            or request.COOKIES.get(get_refresh_cookie_name(portal), "")
+        )
+        if not raw_refresh:
+            response = Response(
                 {"detail": _INVALID_TOKEN_DETAIL},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+            clear_auth_cookies(response, portal=portal)
+            return response
 
-        return Response(
+        try:
+            pair = services.rotate_refresh(
+                raw_refresh=raw_refresh,
+                request=request,
+            )
+        except (services.InvalidTokenError, services.TokenReuseError):
+            response = Response(
+                {"detail": _INVALID_TOKEN_DETAIL},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+            clear_auth_cookies(response, portal=portal)
+            return response
+
+        response = Response(
             {
                 "access": pair.access,
                 "refresh": pair.refresh,
@@ -127,6 +155,14 @@ class RefreshView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+        set_auth_cookies(
+            response,
+            portal=portal,
+            access=pair.access,
+            refresh=pair.refresh,
+            request=request,
+        )
+        return response
 
 
 class LogoutView(APIView):
@@ -147,12 +183,19 @@ class LogoutView(APIView):
         serializer = LogoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        portal = services.resolve_request_portal(request) or PortalScope.API
+        raw_refresh = (
+            serializer.validated_data.get("refresh")
+            or request.COOKIES.get(get_refresh_cookie_name(portal))
+        )
         services.logout_with_optional_refresh(
-            raw_refresh=serializer.validated_data.get("refresh"),
+            raw_refresh=raw_refresh,
             current_access_token=request.auth,
             user=request.user,
         )
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        clear_auth_cookies(response, portal=portal)
+        return response
 
 
 class LogoutAllView(APIView):
@@ -174,7 +217,10 @@ class LogoutAllView(APIView):
             user=request.user,
             reason=RevocationReason.LOGOUT_ALL,
         )
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        portal = services.resolve_request_portal(request) or PortalScope.API
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        clear_auth_cookies(response, portal=portal)
+        return response
 
 
 class SessionListView(APIView):

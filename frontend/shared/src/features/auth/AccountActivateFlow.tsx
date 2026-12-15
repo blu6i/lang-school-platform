@@ -9,7 +9,7 @@ import {
 } from "../../entities/user/staffApi";
 import type { StaffInviteValidation } from "../../entities/user/staffTypes";
 import { RoleBadge } from "../../entities/user/ui/RoleBadge";
-import { getActivePortal, tokenStorage } from "../../shared/api/axios";
+import { getActivePortal } from "../../shared/api/axios";
 import { figmaIcons } from "../../shared/assets/icons";
 import { extractApiError } from "../../shared/lib/apiError";
 import { Button } from "../../shared/ui/button";
@@ -116,12 +116,11 @@ export function AccountActivateFlow({
     setFieldErrors({});
     setIsSubmitting(true);
     try {
-      const tokens = await acceptStaffInvite({
+      await acceptStaffInvite({
         token,
         password,
         password_confirm: passwordConfirm,
       });
-      tokenStorage.set(tokens);
       const user = await getCurrentUser();
       queryClient.setQueryData(["auth", "me", portal], user);
       onSuccess?.();

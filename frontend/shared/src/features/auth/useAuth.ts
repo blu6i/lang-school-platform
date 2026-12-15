@@ -31,14 +31,11 @@ export function useAuth() {
   const userQuery = useQuery({
     queryKey: ["auth", "me", portal],
     queryFn: async () => {
-      if (!tokenStorage.get()?.access) {
-        return null;
-      }
+      tokenStorage.clear();
       try {
         return await getCurrentUser();
       } catch (error) {
         if (axios.isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0)) {
-          tokenStorage.clear();
           return null;
         }
         throw error;
@@ -53,14 +50,8 @@ export function useAuth() {
         ...credentials,
         portal,
       });
-      tokenStorage.set(response.data);
-      try {
-        const user = await getCurrentUser();
-        return { user, tokens: response.data };
-      } catch (error) {
-        tokenStorage.clear();
-        throw error;
-      }
+      const user = await getCurrentUser();
+      return { user, tokens: response.data };
     },
     onSuccess: ({ user }) => {
       queryClient.setQueryData(["auth", "me", portal], user);
@@ -69,10 +60,9 @@ export function useAuth() {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      const tokens = tokenStorage.get();
       try {
-        if (tokens?.access) {
-          await apiClient.post("/auth/logout", { refresh: tokens.refresh });
+        if (userQuery.data) {
+          await apiClient.post("/auth/logout", {});
         }
       } finally {
         tokenStorage.clear();
@@ -95,7 +85,7 @@ export function useAuth() {
     isLoading: userQuery.isLoading,
     isError: userQuery.isError,
     retryAuth: userQuery.refetch,
-    hasStoredSession: Boolean(tokenStorage.get()?.access),
+    hasStoredSession: Boolean(userQuery.data),
     isAuthenticated: Boolean(userQuery.data),
     login: loginMutation.mutateAsync,
     logout: logoutMutation.mutateAsync,

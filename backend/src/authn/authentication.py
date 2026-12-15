@@ -8,6 +8,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import AuthenticationFailed, InvalidToken
 from rest_framework_simplejwt.tokens import Token
 
+from src.authn.cookies import get_access_cookie_name
 from src.authn.models import PortalScope, RevokedToken, UserSession
 from src.authn.services import resolve_request_portal
 from src.authn.tokens import normalize_jti
@@ -25,7 +26,7 @@ class StatefulJWTAuthentication(JWTAuthentication):
 
     def authenticate(self, request: Request) -> tuple[User, Token] | None:
         """
-        Аутентифицирует запрос и проверяет, что токен выдан для текущего домена/портала.
+        Аутентифицирует запрос по Bearer-заголовку или HttpOnly-cookie и проверяет портал.
 
         Args:
             request (Request): Входящий HTTP-запрос DRF.
@@ -33,12 +34,20 @@ class StatefulJWTAuthentication(JWTAuthentication):
         Returns:
             tuple[User, Token] | None: Пара `(user, validated_token)` или None.
         """
-        result = super().authenticate(request)
-        if result is None:
+        expected_portal = resolve_request_portal(request)
+        header = self.get_header(request)
+        if header is not None:
+            raw_token = self.get_raw_token(header)
+        else:
+            cookie_portal = expected_portal or PortalScope.API
+            cookie_val = request.COOKIES.get(get_access_cookie_name(cookie_portal))
+            raw_token = cookie_val.encode("utf-8") if cookie_val else None
+
+        if raw_token is None:
             return None
 
-        user, validated_token = result
-        expected_portal = resolve_request_portal(request)
+        validated_token = self.get_validated_token(raw_token)
+        user = self.get_user(validated_token)
         token_portal = str(validated_token.get("portal", PortalScope.API))
         if expected_portal in (PortalScope.CRM, PortalScope.CABINET) and (
             token_portal != expected_portal
