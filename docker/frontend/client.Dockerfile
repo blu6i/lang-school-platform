@@ -21,7 +21,15 @@ RUN printf 'server {\n\
     listen 80;\n\
     root /usr/share/nginx/html;\n\
     index index.html;\n\
+    location /assets/ {\n\
+        add_header Cache-Control "public, max-age=31536000, immutable";\n\
+        try_files $uri =404;\n\
+    }\n\
+    location = /index.html {\n\
+        add_header Cache-Control "no-store, no-cache, must-revalidate";\n\
+    }\n\
     location / {\n\
+        add_header Cache-Control "no-store, no-cache, must-revalidate";\n\
         try_files $uri $uri/ /index.html;\n\
     }\n\
 }\n' > /etc/nginx/conf.d/default.conf
