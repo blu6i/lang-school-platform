@@ -48,8 +48,6 @@ class StaffMemberSerializer(serializers.ModelSerializer):
             "phone",
             "birth_date",
             "role",
-            "hire_date",
-            "fire_date",
             "is_active",
             "account_status",
             "last_login",
@@ -103,7 +101,6 @@ class StaffCreateSerializer(serializers.Serializer):
     )
     email = serializers.EmailField()
     role = serializers.ChoiceField(choices=EmployeeRole.choices)
-    hire_date = serializers.DateField(required=False, allow_null=True, default=None)
     qualifications = StaffQualificationInputSerializer(
         many=True,
         required=False,
@@ -163,7 +160,6 @@ class StaffUpdateSerializer(serializers.Serializer):
     )
     email = serializers.EmailField()
     role = serializers.ChoiceField(choices=EmployeeRole.choices)
-    hire_date = serializers.DateField(required=False, allow_null=True, default=None)
 
 
 class StaffInviteAcceptSerializer(serializers.Serializer):

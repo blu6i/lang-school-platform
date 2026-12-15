@@ -13,8 +13,6 @@ export interface StaffMember {
   phone: string | null;
   birth_date: string | null;
   role: EmployeeRole;
-  hire_date: string | null;
-  fire_date: string | null;
   is_active: boolean;
   account_status: StaffAccountStatus;
   last_login: string | null;
@@ -53,7 +51,6 @@ export interface CreateStaffPayload {
   phone?: string | null;
   email: string;
   role: EmployeeRole;
-  hire_date?: string | null;
   qualifications?: StaffQualificationInput[];
 }
 
@@ -72,7 +69,6 @@ export interface UpdateStaffPayload {
   phone?: string | null;
   email: string;
   role: EmployeeRole;
-  hire_date?: string | null;
 }
 
 export interface ResendInviteResponse {

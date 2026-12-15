@@ -101,7 +101,6 @@ class TestStaffRegistrationAndRBAC:
                 "phone": "+79253456789",
                 "email": "kozlov@school.ru",
                 "role": EmployeeRole.METHODIST,
-                "hire_date": "2026-12-10",
             },
             format="json",
         )
@@ -333,4 +332,3 @@ class TestStaffRegistrationAndRBAC:
         assert resp.status_code == 201
         emp = resp.json()["employee"]
         assert emp["phone"] is None
-        assert emp["hire_date"] is None

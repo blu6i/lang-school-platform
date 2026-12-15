@@ -486,8 +486,6 @@ class EmployeeProfile(TimestampedModel):
         choices=EmployeeRole.choices,
         default=EmployeeRole.TEACHER,
     )
-    hire_date = models.DateField(null=True, blank=True)
-    fire_date = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:

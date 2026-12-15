@@ -126,7 +126,6 @@ class StaffListCreateView(APIView):
                 phone=data.get("phone"),
                 email=data["email"],
                 role=data["role"],
-                hire_date=data.get("hire_date"),
                 qualifications=serializer.to_qualification_inputs(),
                 created_by=request.user,
             )
@@ -193,7 +192,6 @@ class StaffDetailUpdateView(APIView):
                 phone=data.get("phone"),
                 email=data["email"],
                 role=data["role"],
-                hire_date=data.get("hire_date"),
             )
         except DuplicateStaffError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)

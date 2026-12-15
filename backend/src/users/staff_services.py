@@ -150,7 +150,6 @@ def create_employee(
     phone: str | None = None,
     email: str,
     role: str,
-    hire_date: date | None = None,
     qualifications: list[QualificationInput] | None = None,
     created_by: User | None = None,
 ) -> tuple[EmployeeProfile, str]:
@@ -164,7 +163,6 @@ def create_employee(
         phone (str): Контактный номер телефона.
         email (str): Адрес электронной почты для входа в CRM.
         role (str): Назначаемая роль из `EmployeeRole`.
-        hire_date (date | None): Дата найма.
         qualifications (list[QualificationInput] | None): Языковые компетенции преподавателя.
         created_by (User | None): Руководитель, создавший сотрудника.
 
@@ -225,7 +223,6 @@ def create_employee(
     employee = EmployeeProfile.objects.create(
         user=user,
         role=role,
-        hire_date=hire_date,
         is_active=True,
     )
 
@@ -257,7 +254,6 @@ def update_employee(
     phone: str | None = None,
     email: str,
     role: str,
-    hire_date: date | None = None,
 ) -> EmployeeProfile:
     """Обновляет профиль, контакты и роль сотрудника с проверкой инвариантов безопасности.
 
@@ -271,7 +267,6 @@ def update_employee(
         phone (str): Контактный телефон.
         email (str): Электронная почта.
         role (str): Новая роль сотрудника.
-        hire_date (date | None): Дата найма.
 
     Returns:
         EmployeeProfile: Обновлённый профиль сотрудника.
@@ -332,8 +327,7 @@ def update_employee(
 
     role_changed = employee.role != role
     employee.role = role
-    employee.hire_date = hire_date
-    employee.save(update_fields=["role", "hire_date", "updated_at"])
+    employee.save(update_fields=["role", "updated_at"])
 
     # При смене роли сбрасываем текущие сессии, чтобы пользователь переподключился с новой ролью.
     if role_changed:
@@ -372,9 +366,7 @@ def deactivate_employee(employee: EmployeeProfile, *, actor: User) -> EmployeePr
             )
 
     employee.is_active = False
-    if employee.fire_date is None:
-        employee.fire_date = date.today()
-    employee.save(update_fields=["is_active", "fire_date", "updated_at"])
+    employee.save(update_fields=["is_active", "updated_at"])
 
     employee.user.is_active = False
     employee.user.save(update_fields=["is_active"])
@@ -394,8 +386,7 @@ def restore_employee(employee: EmployeeProfile) -> EmployeeProfile:
         EmployeeProfile: Активированный профиль сотрудника.
     """
     employee.is_active = True
-    employee.fire_date = None
-    employee.save(update_fields=["is_active", "fire_date", "updated_at"])
+    employee.save(update_fields=["is_active", "updated_at"])
 
     employee.user.is_active = True
     employee.user.save(update_fields=["is_active"])
