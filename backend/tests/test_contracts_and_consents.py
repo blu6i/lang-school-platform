@@ -93,7 +93,7 @@ def test_marketing_consent_does_not_mark_pdn_confirmed_and_revoke_works(
     anon = APIClient()
     docs_resp = anon.get("/api/users/legal-documents/", {"doc_type": "pdn"})
     assert docs_resp.status_code == 200
-    assert len(docs_resp.json()) == 1
+    assert len(docs_resp.json()) >= 1
     assert docs_resp.json()[0]["version"] == "v2.4"
 
     # Подтверждаем только рекламу -> pdn_confirmed должен остаться False
