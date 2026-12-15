@@ -72,7 +72,7 @@ def _format_short_name(user: Any) -> str:
         parts.append(f"{first_name[0]}.")
     if middle_name:
         parts.append(f"{middle_name[0]}.")
-    return " ".join(parts) if parts else getattr(user, "username", "Сотрудник")
+    return " ".join(parts) if parts else (getattr(user, "email", None) or "Сотрудник")
 
 
 def _detect_schedule_conflicts(today: date) -> list[dict[str, Any]]:

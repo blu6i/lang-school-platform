@@ -18,7 +18,6 @@ export interface PaginatedResponse<T> {
 
 export interface User {
   id: number;
-  username: string | null;
   email: string | null;
   first_name: string;
   last_name: string;

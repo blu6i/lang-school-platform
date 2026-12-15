@@ -17,7 +17,6 @@ export const ClientLifecycleStatusSchema = z.enum([
 
 export const UserSchema = z.object({
   id: z.number(),
-  username: z.string().nullable(),
   email: z.string().nullable(),
   first_name: z.string(),
   last_name: z.string(),

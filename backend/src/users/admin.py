@@ -32,15 +32,6 @@ class CustomUserChangeForm(UserChangeForm):
         value = (self.cleaned_data.get("email") or "").strip().lower()
         return value or None
 
-    def clean_username(self) -> str | None:
-        """Возвращает `username` или `None`, чтобы избежать конфликта уникальности пустых строк.
-
-        Returns:
-            str | None: Логин либо `None`.
-        """
-        value = (self.cleaned_data.get("username") or "").strip()
-        return value or None
-
     def clean_primary_phone(self) -> str | None:
         """Возвращает телефон или `None`, чтобы избежать конфликта уникальности пустых строк.
 
@@ -90,7 +81,6 @@ class UserAdmin(BaseUserAdmin):
                     "middle_name",
                     "birth_date",
                     "primary_phone",
-                    "username",
                 )
             },
         ),

@@ -45,20 +45,13 @@ export function ProfilePage() {
         <>
           <div className="grid max-w-2xl grid-cols-1 gap-4 rounded-[12px] border border-[var(--border-subtle,#ebe8df)] bg-[var(--surface-card-base,white)] p-6 sm:grid-cols-2">
             <Input
-              label="Логин"
-              fieldType="login"
-              value={user.username ?? ""}
-              locked
-              readOnly
-            />
-            <Input
               label="Email"
               fieldType="email"
               value={user.email ?? ""}
               locked
               readOnly
             />
-            <div className="sm:col-span-2">
+            <div className="flex items-end">
               <PropertyItem label="Роль">
                 <StatusBadge status="active" label={user.role} />
               </PropertyItem>

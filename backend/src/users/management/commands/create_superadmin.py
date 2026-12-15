@@ -111,14 +111,12 @@ class Command(BaseCommand):
             if user is None:
                 user = User(
                     email=raw_email,
-                    username=raw_email,
                     first_name=first_name,
                     last_name=last_name,
                     middle_name=middle_name,
                 )
 
             user.email = raw_email
-            user.username = raw_email
             user.first_name = first_name
             user.last_name = last_name
             user.middle_name = middle_name

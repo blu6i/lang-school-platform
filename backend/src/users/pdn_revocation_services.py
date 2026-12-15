@@ -223,7 +223,6 @@ def apply_pdn_matrix_cleanup(client_profile: ClientProfile) -> dict[str, object]
             user.middle_name = ""
             user.birth_date = None
             user.email = None
-            user.username = None
             user.primary_phone = None
             user.is_active = False
             user.set_unusable_password()
@@ -235,7 +234,6 @@ def apply_pdn_matrix_cleanup(client_profile: ClientProfile) -> dict[str, object]
                     "middle_name",
                     "birth_date",
                     "email",
-                    "username",
                     "primary_phone",
                     "is_active",
                     "password",
@@ -419,7 +417,6 @@ def restore_anonymized_client_by_email(
             )
 
         user.email = normalized_email
-        user.username = normalized_email
         user.is_active = True
         if first_name.strip():
             user.first_name = first_name.strip()
@@ -616,7 +613,6 @@ def approve_account_recovery_request(
 
         if resolved_email:
             user.email = resolved_email
-            user.username = resolved_email
         user.is_active = True
         if first_name.strip() or profile.anonymized_at is not None:
             user.first_name = first_name.strip() or locked_req.first_name

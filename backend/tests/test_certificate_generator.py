@@ -22,7 +22,6 @@ def test_ensure_certificate_files_generates_png_and_pdf_once(
     settings.MEDIA_ROOT = tmp_path
 
     user = User.objects.create(
-        username="cert_student_1",
         email="cert1@example.com",
         first_name="Максим",
         last_name="Иванов",
@@ -73,7 +72,6 @@ def test_ensure_certificate_files_revoked_watermark(settings, tmp_path: Path) ->
     settings.MEDIA_ROOT = tmp_path
 
     user = User.objects.create(
-        username="cert_student_2",
         email="cert2@example.com",
         first_name="Анна",
         last_name="Смирнова",

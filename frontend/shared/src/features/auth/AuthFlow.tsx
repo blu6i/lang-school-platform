@@ -117,7 +117,7 @@ export function AuthFlow({
     const nextErrors: typeof fieldErrors = {};
     if (loginMethod === "email") {
       if (!identifier.trim()) {
-        nextErrors.identifier = "Введите почту или логин";
+        nextErrors.identifier = "Введите почту";
       }
     } else if (phoneDigits.length < 10) {
       nextErrors.phone = "Введите номер телефона";
@@ -242,7 +242,7 @@ export function AuthFlow({
                   : "flex h-[32px] flex-1 cursor-pointer items-center justify-center rounded-[8px] px-[12px] text-[13px] font-medium leading-[18px] text-[#4a5568] hover:text-[#1a202c]"
               }
             >
-              Почта, логин
+              Почта
             </button>
             <button
               type="button"
@@ -276,7 +276,7 @@ export function AuthFlow({
           {loginMethod === "email" ? (
             <div className="flex w-full flex-col gap-[6px]">
               <label className="flex items-center gap-[4px] text-[13px] font-medium leading-[18px]">
-                <span className="text-[#4a5568]">Почта или логин</span>
+                <span className="text-[#4a5568]">Почта</span>
                 <span className="text-[#c0392b]">*</span>
               </label>
               <div
@@ -288,11 +288,11 @@ export function AuthFlow({
               >
                 <img src={figmaIcons.login} alt="" className="size-[20px] shrink-0" />
                 <input
-                  type="text"
+                  type="email"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="ivanov@speakflow.ru или логин"
-                  autoComplete="username"
+                  placeholder="ivanov@speakflow.ru"
+                  autoComplete="email"
                   className="w-full bg-transparent text-[14px] leading-[20px] text-[#1a202c] placeholder:text-[#718096] focus:outline-none"
                 />
               </div>

@@ -71,7 +71,6 @@ def _build_group_fixture() -> dict[str, object]:
     )
 
     director_user = User.objects.create(
-        username="director_cert",
         email="dir_cert@example.com",
         first_name="Пётр",
         last_name="Петров",
@@ -80,7 +79,6 @@ def _build_group_fixture() -> dict[str, object]:
     director = EmployeeProfile.objects.create(user=director_user, role=EmployeeRole.ADMIN)
 
     teacher_user = User.objects.create(
-        username="teacher_cert",
         email="teacher_cert@example.com",
         first_name="Ольга",
         last_name="Соколова",
@@ -88,7 +86,6 @@ def _build_group_fixture() -> dict[str, object]:
     teacher = EmployeeProfile.objects.create(user=teacher_user, role=EmployeeRole.TEACHER)
 
     student_user = User.objects.create(
-        username="student_cert",
         email="student_cert@example.com",
         first_name="Максим",
         last_name="Иванов",

@@ -167,12 +167,7 @@ class User(AbstractUser):
         max_length=128,
         db_column="hash_password",
     )
-    username = models.CharField(
-        max_length=64,
-        unique=True,
-        null=True,
-        blank=True,
-    )
+    username = None
     email = models.EmailField(unique=True, null=True, blank=True)
     first_name = models.CharField(max_length=48, blank=True)
     last_name = models.CharField(max_length=48, blank=True)

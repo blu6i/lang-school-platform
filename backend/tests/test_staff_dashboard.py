@@ -43,13 +43,13 @@ def dashboard_seed(db, user_factory):
     StudyPlanLesson.objects.create(study_plan=plan, lesson_number=1, topic="Введение")
 
     employees = {}
-    for role, username in [
+    for role, email_prefix in [
         (EmployeeRole.ADMIN, "dash_admin"),
         (EmployeeRole.MANAGER, "dash_manager"),
         (EmployeeRole.METHODIST, "dash_methodist"),
         (EmployeeRole.TEACHER, "dash_teacher"),
     ]:
-        u = user_factory(username=username, first_name="Иван", last_name="Тестов")
+        u = user_factory(email=f"{email_prefix}@example.com", first_name="Иван", last_name="Тестов")
         employees[role] = EmployeeProfile.objects.create(
             user=u, role=role, is_active=True
         )
@@ -85,7 +85,7 @@ def dashboard_seed(db, user_factory):
         is_enrollment_open=True,
     )
 
-    student_user = user_factory(username="dash_student", first_name="Максим", last_name="Иванов")
+    student_user = user_factory(first_name="Максим", last_name="Иванов")
     student = ClientProfile.objects.create(user=student_user)
     GroupMember.objects.create(group=active_group, client=student, is_active=True)
 

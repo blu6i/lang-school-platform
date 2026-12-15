@@ -31,11 +31,10 @@ from src.users.models import (
 from src.users.services import confirm_client_consent, revoke_client_consent
 
 
-def _create_staff(username: str, role: str) -> tuple[User, EmployeeProfile]:
+def _create_staff(email_prefix: str, role: str) -> tuple[User, EmployeeProfile]:
     """Создаёт сотрудника с указанной ролью."""
     user = User.objects.create_user(
-        username=username,
-        email=f"{username}@example.com",
+        email=f"{email_prefix}@example.com",
         password="StrongPassword123!",
         first_name="Имя",
         last_name="Фамилия",
@@ -44,14 +43,13 @@ def _create_staff(username: str, role: str) -> tuple[User, EmployeeProfile]:
     return user, emp
 
 
-def _create_student(username: str, case_number: str) -> tuple[User, ClientProfile]:
+def _create_student(email_prefix: str, case_number: str) -> tuple[User, ClientProfile]:
     """Создаёт ученика с профилем клиента."""
     user = User.objects.create_user(
-        username=username,
-        email=f"{username}@example.com",
+        email=f"{email_prefix}@example.com",
         password="StrongPassword123!",
         first_name="Ученик",
-        last_name=username,
+        last_name=email_prefix,
     )
     client = ClientProfile.objects.create(user=user, case_number=case_number)
     return user, client

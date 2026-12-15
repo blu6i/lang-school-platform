@@ -315,7 +315,6 @@ class Command(BaseCommand):
     def _get_or_create_user(
         self,
         *,
-        username: str,
         email: str,
         last_name: str,
         first_name: str,
@@ -328,7 +327,6 @@ class Command(BaseCommand):
         """Создаёт или возвращает пользователя с заданным тестовым паролем.
 
         Args:
-            username: Логин.
             email: Почта.
             last_name: Фамилия.
             first_name: Имя.
@@ -342,9 +340,8 @@ class Command(BaseCommand):
             Созданный или найденный пользователь `User`.
         """
         user, created = User.objects.get_or_create(
-            username=username,
+            email=email,
             defaults={
-                "email": email,
                 "last_name": last_name,
                 "first_name": first_name,
                 "middle_name": middle_name,
@@ -370,7 +367,6 @@ class Command(BaseCommand):
             Словарь профилей сотрудников по ролям.
         """
         director_user = self._get_or_create_user(
-            username="demo_director",
             email="director@example.test",
             last_name="Руководитель",
             first_name="Тестовый",
@@ -385,7 +381,6 @@ class Command(BaseCommand):
         )
 
         manager_user = self._get_or_create_user(
-            username="demo_manager",
             email="manager@example.test",
             last_name="Администратор",
             first_name="Тестовый",
@@ -398,7 +393,6 @@ class Command(BaseCommand):
         )
 
         methodist_user = self._get_or_create_user(
-            username="demo_methodist",
             email="methodist@example.test",
             last_name="Методист",
             first_name="Тестовый",
@@ -411,7 +405,6 @@ class Command(BaseCommand):
         )
 
         teacher1_user = self._get_or_create_user(
-            username="demo_teacher_1",
             email="teacher1@example.test",
             last_name="Преподаватель",
             first_name="Первый",
@@ -430,7 +423,6 @@ class Command(BaseCommand):
         )
 
         teacher2_user = self._get_or_create_user(
-            username="demo_teacher_2",
             email="teacher2@example.test",
             last_name="Преподаватель",
             first_name="Второй",
@@ -466,7 +458,6 @@ class Command(BaseCommand):
             Словарь созданных профилей клиентов.
         """
         s1_user = self._get_or_create_user(
-            username="demo_student_1",
             email="student1@example.test",
             last_name="Слушатель",
             first_name="Первый",
@@ -490,7 +481,6 @@ class Command(BaseCommand):
         )
 
         s2_user = self._get_or_create_user(
-            username="demo_student_2",
             email="student2@example.test",
             last_name="Слушатель",
             first_name="Второй",
@@ -509,7 +499,6 @@ class Command(BaseCommand):
         confirm_client_consent(s2, contract_type=ContractType.PDN, sign_method=ConsentSignMethod.SMS_CODE)
 
         parent_user = self._get_or_create_user(
-            username="demo_parent",
             email="parent@example.test",
             last_name="Представитель",
             first_name="Тестовый",
@@ -526,7 +515,6 @@ class Command(BaseCommand):
         )
 
         child_user = self._get_or_create_user(
-            username="demo_child",
             email="child@example.test",
             last_name="Ребёнок",
             first_name="Тестовый",
@@ -576,7 +564,6 @@ class Command(BaseCommand):
         )
 
         s3_user = self._get_or_create_user(
-            username="demo_student_3",
             email="student3@example.test",
             last_name="Слушатель",
             first_name="Третий",
@@ -594,7 +581,6 @@ class Command(BaseCommand):
         )
 
         s4_user = self._get_or_create_user(
-            username="demo_student_4",
             email="student4@example.test",
             last_name="Слушатель",
             first_name="Четвёртый",
